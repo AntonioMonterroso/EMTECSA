@@ -812,7 +812,8 @@
     const fotos = $$(".banda-foto, .final-foto");
     const heroe = $("#inicio"), heroeIn = $(".heroe-in"), caps = $$(".heroe-cap");
     const escenas = $$(".heroe-foto"), lienzoHeroe = $("#lienzo-heroe"), CLAVES = [0, 0.15, 0.27, 1];
-    const RANGOS = { 1: [0.11, 0.2], 2: [0.225, 0.31], 5: [0.375, 0.49], 6: [0.635, 0.75], 4: [0.775, 0.89], 3: [0.95, 1.01] };
+    const RANGOS = { 1: [0.11, 0.2], 2: [0.225, 0.31], 5: [0.375, 0.49], 6: [0.635, 0.75], 4: [0.775, 0.89], 3: [0.885, 0.915] };
+    const marca = $(".heroe-marca");
     const suaveP = t => t * t * (3 - 2 * t);
     const pintarEscenas = ph => {
       if (lienzoHeroe.classList.contains("listo") && $(".heroe-fotos").classList.contains("tapadas")) return;
@@ -838,6 +839,13 @@
       heroeIn.classList.toggle("oculto", ph > 0.12);
       pintarEscenas(ph);
       caps.forEach(c => { const r = RANGOS[c.dataset.cap]; c.classList.toggle("activa", !!r && ph > r[0] && ph < r[1]); });
+      if (marca) {
+        const entra = suaveP(Math.max(0, Math.min(1, (ph - 0.912) / 0.038))), sale = suaveP(Math.max(0, Math.min(1, (ph - 0.972) / 0.028)));
+        marca.style.setProperty("--m-o", (entra * (1 - sale)).toFixed(3));
+        marca.style.setProperty("--m-s", (0.82 + 0.14 * entra + 0.05 * Math.max(0, Math.min(1, (ph - 0.95) / 0.022)) + 3.2 * sale * sale).toFixed(3));
+        marca.style.setProperty("--m-b", (12 * (1 - entra) + 18 * sale).toFixed(1) + "px");
+        marca.style.setProperty("--m-l", (0.5 * (1 - entra)).toFixed(3) + "em");
+      }
       let actual = -1;
       secciones.forEach((s, i) => { if (s && s.getBoundingClientRect().top < vh * 0.5) actual = i; });
       const enHeroe = rh.bottom > vh * 0.35;

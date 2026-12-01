@@ -459,6 +459,84 @@ function heroe(lienzo) {
   const relleno = new THREE.HemisphereLight(0x2a4470, 0x05080f, 0.45);
   const destello = new THREE.PointLight(0xcfe0ff, 0, 7, 2);
   scene.add(luna, farol, relleno, destello);
+  const relampago = new THREE.PointLight(0xcfdcff, 0, 500, 1.1);
+  scene.add(relampago);
+  const baseRelleno = relleno.intensity;
+  const rayos = [];
+  let sonido = null;
+  function trueno(dist) {
+    try {
+      sonido = sonido || new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = sonido;
+      if (ctx.state === "suspended") ctx.resume();
+      const t0 = ctx.currentTime + Math.min(1.1, 0.15 + dist / 140);
+      const ruido = (seg, cafe) => {
+        const n = Math.floor(ctx.sampleRate * seg), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+        let u = 0;
+        for (let i = 0; i < n; i++) { const r = Math.random() * 2 - 1; if (cafe) { u = (u + 0.02 * r) / 1.02; d[i] = u * 3.5; } else d[i] = r; }
+        const f = ctx.createBufferSource(); f.buffer = b; return f;
+      };
+      const golpe = ruido(0.5, false), gG = ctx.createGain(), fG = ctx.createBiquadFilter();
+      fG.type = "lowpass"; fG.frequency.value = 1800;
+      gG.gain.setValueAtTime(0.0001, t0);
+      gG.gain.exponentialRampToValueAtTime(0.55, t0 + 0.012);
+      gG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+      golpe.connect(fG).connect(gG).connect(ctx.destination);
+      golpe.start(t0);
+      const retumbo = ruido(4.2, true), gR = ctx.createGain(), fR = ctx.createBiquadFilter();
+      fR.type = "lowpass"; fR.frequency.setValueAtTime(700, t0); fR.frequency.exponentialRampToValueAtTime(140, t0 + 3.5);
+      gR.gain.setValueAtTime(0.0001, t0);
+      gR.gain.exponentialRampToValueAtTime(0.9, t0 + 0.08);
+      gR.gain.exponentialRampToValueAtTime(0.45, t0 + 0.7);
+      gR.gain.exponentialRampToValueAtTime(0.6, t0 + 1.1);
+      gR.gain.exponentialRampToValueAtTime(0.0001, t0 + 4);
+      retumbo.connect(fR).connect(gR).connect(ctx.destination);
+      retumbo.start(t0);
+    } catch (e) {}
+  }
+  function quebrado(a, b, partes, abre) {
+    const pts = [];
+    for (let i = 0; i <= partes; i++) {
+      const q = a.clone().lerp(b, i / partes);
+      if (i > 0 && i < partes) q.add(new THREE.Vector3((Math.random() - 0.5) * abre, (Math.random() - 0.5) * abre * 0.3, (Math.random() - 0.5) * abre));
+      pts.push(q);
+    }
+    return pts;
+  }
+  function lanzarRayo(arriba, abajo) {
+    const g = new THREE.Group(), mats = [];
+    const linea = (pts, fuerza) => {
+      const m = new THREE.LineBasicMaterial({ color: new THREE.Color(3.4 * fuerza, 3.8 * fuerza, 5 * fuerza), transparent: true, toneMapped: false, fog: false });
+      mats.push(m);
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m));
+    };
+    const tronco = quebrado(arriba, abajo, 26, 2.6);
+    linea(tronco, 1);
+    linea(tronco.map(q => q.clone().add(new THREE.Vector3(0.06, 0, 0.06))), 0.8);
+    for (let k = 0; k < 3; k++) {
+      const i = 4 + Math.floor(Math.random() * 14), de = tronco[i];
+      const fin = de.clone().add(new THREE.Vector3((Math.random() - 0.5) * 12, -4 - Math.random() * 6, (Math.random() - 0.5) * 12));
+      linea(quebrado(de, fin, 8, 1.6), 0.55);
+    }
+    scene.add(g);
+    relampago.position.copy(arriba).lerp(abajo, 0.4);
+    rayos.push({ g, mats, vida: 0 });
+    trueno(camara.position.distanceTo(abajo));
+  }
+  const rayoCam = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  (seccion || lienzo).addEventListener("click", e => {
+    if (QUIETO || !datos || e.target.closest("a, button, input, label")) return;
+    const r = lienzo.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom) return;
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    rayoCam.setFromCamera(ndc, camara);
+    const dir = rayoCam.ray.direction;
+    if (dir.y < 0.015) return;
+    const arriba = camara.position.clone().addScaledVector(dir, 90);
+    if (arriba.y < 8) return;
+    const abajo = arriba.clone().setY(0).add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8));
+    lanzarRayo(arriba, abajo);
+  });
 
   const suelo = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x060b13, roughness: 0.92 }));
   suelo.rotation.x = -Math.PI / 2;
@@ -561,9 +639,9 @@ function heroe(lienzo) {
     const campo = nuevos.campo.clone().setY(1.1), lampara = calle.punto.clone(), gen = nuevos.gen.clone().setY(1.0);
     const ancha = camara.aspect >= 0.85;
     const aLado = (pos, obj, k) => { if (!ancha) return obj.clone().add(new THREE.Vector3(0, -0.16 * obj.distanceTo(pos), 0)); const d = obj.clone().sub(pos); const der = d.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(); return obj.clone().addScaledVector(der, -k * d.length()); };
-    const pCampo = vista(campo, 19, 5.2, 0.32), pLamp = vista(lampara, 6.4, 0.35, -0.62), pGen = vista(gen, 11, 1.8, 0.3);
+    const pCampo = vista(campo, 25, 4.4, -0.42), pLamp = vista(lampara, 6.4, 0.35, -0.62), pGen = vista(gen, 11, 1.8, 0.3);
     const mLamp = ancha ? lampara.clone().add(new THREE.Vector3(0, -0.5, 0)) : lampara.clone().lerp(calle.panel, 0.5);
-    const vCampo = aLado(pCampo, campo, 0.24), vLamp = aLado(pLamp, mLamp, 0.3), vGen = aLado(pGen, gen, 0.22);
+    const vCampo = aLado(pCampo, campo, 0.2), vLamp = aLado(pLamp, mLamp, 0.3), vGen = aLado(pGen, gen, 0.22);
     const arriba = (a, b, h, t = 0.5) => a.clone().lerp(b, t).add(new THREE.Vector3(0, h, 0));
     const pTop = new THREE.Vector3(0, top - 0.2, 0).add(lado.clone().multiplyScalar(2.0)).add(cruz.clone().multiplyScalar(-1.5));
     const pFinal = new THREE.Vector3(6, 7.5, 11), mFinal = new THREE.Vector3(-22, 2.2, -30);
@@ -577,7 +655,7 @@ function heroe(lienzo) {
       { p: 0.66, pos: pGen, mira: vGen },
       { p: 0.72, pos: pGen.clone().lerp(gen, 0.08), mira: vGen },
       { p: 0.8, pos: pCampo, mira: vCampo },
-      { p: 0.86, pos: pCampo.clone().add(new THREE.Vector3(0, -0.3, 0)).lerp(campo, 0.06), mira: vCampo },
+      { p: 0.86, pos: pCampo.clone().lerp(campo, 0.03), mira: vCampo },
       { p: 1, pos: pFinal, mira: mFinal }
     ];
     curvaP = new THREE.CatmullRomCurve3(ruta.map(r => r.pos), false, "centripetal");
@@ -761,12 +839,24 @@ function heroe(lienzo) {
       cc.setXYZ(i, 3 * f, 2.3 * f, 1.2 * f);
     }
     cp.needsUpdate = true; cc.needsUpdate = true;
+    let luzRayo = 0;
+    for (let i = rayos.length - 1; i >= 0; i--) {
+      const z = rayos[i];
+      z.vida += dt;
+      const v = z.vida;
+      const o = v < 0.07 ? 1 : v < 0.12 ? 0.15 : v < 0.2 ? 0.85 : v < 0.26 ? 0.25 : Math.max(0, 0.7 - (v - 0.26) / 0.4);
+      z.mats.forEach(m => { m.opacity = o; });
+      luzRayo = Math.max(luzRayo, o);
+      if (v > 0.75) { scene.remove(z.g); z.g.traverse(q => { if (q.geometry) q.geometry.dispose(); }); z.mats.forEach(m => m.dispose()); rayos.splice(i, 1); }
+    }
+    relampago.intensity = luzRayo * 2600;
+    relleno.intensity = baseRelleno + luzRayo * 2.2;
     let wMax = 0, foco = null;
     const pesos = paradas.map(z => { const w = 1 - suave(lim(Math.abs(p - z.c) / 0.075, 0, 1)); if (w > wMax) { wMax = w; foco = z.obj; } return w; });
     if (pesos.length) {
       calle.luz.intensity = calle.base * (1 + 1.4 * pesos[0]);
       nuevos.luzGen.intensity = nuevos.baseGen * (0.6 + 1.6 * pesos[1]);
-      nuevos.luzCampo.intensity = nuevos.baseCampo * (0.6 + 0.5 * pesos[2]);
+      nuevos.luzCampo.intensity = nuevos.baseCampo * (0.55 + 0.25 * pesos[2]);
     }
     if (dof) {
       dof.enabled = wMax > 0.02;
