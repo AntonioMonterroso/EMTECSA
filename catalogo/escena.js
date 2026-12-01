@@ -1103,7 +1103,7 @@ function giro(tipo, n = 24, tam = 220) {
 }
 
 
-const TAM_TIPO = { "transformador": 1.45, "banco": 2.1, "poste-concreto": 2.6, "poste-madera": 2.6, "cruceta-metal": 1.9, "cruceta-madera": 1.9, "soporte": 1.1, "aislador-poste": 0.95, "aislador-suspension": 1.25, "aislador-carrete": 0.6, "cortacircuitos": 1.15, "fusible": 0.8, "perno": 0.85, "tornillo-ojo": 0.85, "grillete": 0.6, "grapa": 0.75, "conector": 0.6, "pica": 1.6 };
+const TAM_TIPO = { "transformador": 1.45, "banco": 2.1, "poste-concreto": 2.6, "poste-madera": 2.6, "cruceta-metal": 1.9, "cruceta-madera": 1.9, "soporte": 1.1, "aislador-poste": 0.95, "aislador-suspension": 1.25, "aislador-carrete": 0.6, "cortacircuitos": 1.15, "fusible": 0.8, "perno": 0.85, "tornillo-ojo": 0.85, "grillete": 0.6, "grapa": 0.75, "conector": 0.6, "pica": 1.6, "tuerca": 0.45, "arandela": 0.55, "alargadera": 0.7, "grapa-amarre": 0.95, "retencion": 1.2, "cinta": 0.7, "grapa-tierra": 0.9, "triplex": 1.1, "conector-estribo": 0.7, "ampact": 0.5, "terminal": 0.6, "conductor-tierra": 0.9, "tubo-portafusible": 0.9, "motor": 1.1, "motor-monofasico": 0.95, "estator": 0.9, "panel-solar": 1.6, "sistema-solar": 2.4, "lampara-solar": 2, "lampara-calle": 1.2, "inversor": 1, "generador": 2, "filtro": 0.6, "bateria": 0.8, "avr": 0.6, "caja": 0.9 };
 let esc = null;
 function escenario(caja, alElegir) {
   const PISO = 0;

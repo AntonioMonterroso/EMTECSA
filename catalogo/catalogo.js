@@ -7,6 +7,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const QUIETO = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const FINO = matchMedia("(hover: hover) and (pointer: fine)").matches;
+  const QUIETO_AR = FINO && !("ontouchstart" in window);
   const PROD = Object.fromEntries(D.productos.map(p => [p.id, p]));
   const LINEA = Object.fromEntries(D.lineas.map(l => [l.id, l]));
   const DEPTOS = ["Guatemala", "Alta Verapaz", "Baja Verapaz", "Chimaltenango", "Chiquimula", "El Progreso", "Escuintla", "Huehuetenango", "Izabal", "Jalapa", "Jutiapa", "Petén", "Quetzaltenango", "Quiché", "Retalhuleu", "Sacatepéquez", "San Marcos", "Santa Rosa", "Sololá", "Suchitepéquez", "Totonicapán", "Zacapa"];
@@ -14,7 +15,9 @@
   const leerLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
   const ponerLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
-  let carrito = leerLS("emtecsa.carrito", []);
+  let carrito = leerLS("emtecsa.carrito", []).filter(it => PROD[it.id]);
+  const vivas = () => D.lineas.filter(l => !l.oculto);
+  const NUMEROS = ["Cero", "Una", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez", "Once", "Doce", "Trece", "Catorce", "Quince"];
   let notaObra = leerLS("emtecsa.nota", "");
   const filtro = { linea: "todo", texto: "" };
 
@@ -139,11 +142,12 @@
 
   function pintarLineas() {
     const caja = $("#lineas-lista");
-    caja.innerHTML = D.lineas.map((l, i) => `
+    const t = $("#t-lineas"); if (t && t.firstChild) { const n = vivas().length; t.firstChild.textContent = `${NUMEROS[n] || n} ${n === 1 ? "línea" : "líneas"}.`; }
+    caja.innerHTML = vivas().map((l, i) => `
       <button class="linea revela" type="button" style="--d:${i}" data-linea="${l.id}" aria-label="Ver ${esc(l.nombre)} en el catálogo">
         <img class="linea-foto" src="${l.foto}" alt="" loading="lazy" decoding="async">
         <img class="linea-modelo" data-modelo="${l.modelo}" alt="">
-        <span class="linea-txt"><span class="num-c">${l.n}</span><h3>${esc(l.nombre)}</h3><p>${esc(l.texto)}</p><span class="ver">Ver productos ${ico("arrow", 16)}</span></span>
+        <span class="linea-txt"><span class="num-c">${String(i + 1).padStart(2, "0")}</span><h3>${esc(l.nombre)}</h3><p>${esc(l.texto)}</p><span class="ver">Ver productos ${ico("arrow", 16)}</span></span>
       </button>`).join("");
     $$(".linea", caja).forEach(el => {
       inclinar(el, 7);
@@ -153,7 +157,7 @@
   }
 
   function pintarChips() {
-    const ops = [{ id: "todo", nombre: "Todo" }, ...D.lineas];
+    const ops = [{ id: "todo", nombre: "Todo" }, ...vivas()];
     $("#chips").innerHTML = ops.map(o => `<button class="e-chip" type="button" data-f="${o.id}" aria-pressed="${filtro.linea === o.id}">${esc(o.nombre)}</button>`).join("");
   }
   function ponerFiltro(id) {
@@ -172,7 +176,7 @@
   function normal(s) { return String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
   function pintarProductos(animar) {
     const t = normal(filtro.texto.trim());
-    const lista = D.productos.filter(p => (filtro.linea === "todo" || p.linea === filtro.linea) && (!t || normal([p.nombre, p.detalle, LINEA[p.linea].nombre, ...(p.opciones || []).flatMap(o => o.valores), ...(p.ficha || []).flat()].join(" ")).includes(t)));
+    const lista = D.productos.filter(p => !p.oculto && (filtro.linea === "todo" || p.linea === filtro.linea) && (!t || normal([p.nombre, p.detalle, LINEA[p.linea].nombre, ...(p.opciones || []).flatMap(o => o.valores), ...(p.ficha || []).flat()].join(" ")).includes(t)));
     $("#sin-resultados").hidden = lista.length > 0;
     $("#productos-lista").innerHTML = lista.map((p, i) => {
       const precio = p.modo === "precio"
@@ -195,7 +199,8 @@
     $$("#productos-lista img[data-modelo]").forEach(img => { if (!img.classList.contains("listo")) img.addEventListener("load", () => img.classList.add("listo")); });
   }
 
-  let fichaActual = null, visor = null, ultimoFoco = null;
+  let fichaActual = null, visor = null, ultimoFoco = null, ar = null;
+  const cargarAR = () => ar || (ar = import("./ar.js").then(async m => ({ m, modo: await m.soporte() })).catch(() => ({ m: null, modo: null })));
   function abrirFicha(id) {
     const p = PROD[id];
     fichaActual = { id, opciones: Object.fromEntries((p.opciones || []).map(o => [o.id, o.valores[0]])), cant: 1 };
@@ -239,6 +244,14 @@
     bp.hidden = true;
     bp.setAttribute("aria-pressed", "false");
     bp.lastChild.textContent = "Ver piezas";
+    const bar = $("#ver-ar");
+    bar.hidden = true;
+    bar.disabled = false;
+    if (window.EMT3D && !QUIETO_AR) cargarAR().then(({ m, modo }) => {
+      if (!m || !modo || !fichaActual || fichaActual.id !== id) return;
+      bar.hidden = false;
+      if (modo === "ios") window.EMT3D.listo.then(() => m.usdz(p.modelo)).catch(() => {});
+    });
     if (window.EMT3D) {
       visor = window.EMT3D.abrirVisor($("#ficha-visor"), p.modelo);
       const revisar = () => { if (visor) bp.hidden = !visor.tienePartes(); };
@@ -411,7 +424,7 @@
   function sugerencias() {
     const ya = new Set(carrito.map(it => it.id));
     const lineas = [...new Set(carrito.map(it => PROD[it.id].linea))];
-    const ids = [...new Set(lineas.flatMap(l => JUNTOS[l] || []))].filter(id => PROD[id] && !ya.has(id)).slice(0, 4);
+    const ids = [...new Set(lineas.flatMap(l => JUNTOS[l] || []))].filter(id => PROD[id] && !PROD[id].oculto && !ya.has(id)).slice(0, 4);
     if (!ids.length) return "";
     return `<section class="sugeridos"><h3>También le puede servir</h3>
       <div class="sug-grilla">${ids.map(id => { const p = PROD[id]; return `<article class="sug-tarjeta">
@@ -888,7 +901,7 @@
 
   function marquesina() {
     if (!$("#marquesina")) return;
-    const t = D.lineas.map(l => `<span>${esc(l.nombre)}<i></i></span>`).join("");
+    const t = vivas().map(l => `<span>${esc(l.nombre)}<i></i></span>`).join("");
     $("#marquesina").innerHTML = t + t + t + t;
   }
 
@@ -1024,6 +1037,19 @@
       b.lastChild.textContent = si ? "Armar" : "Ver piezas";
       if (visor) visor.despiezar(si);
     });
+    $("#ver-ar").addEventListener("click", async e => {
+      const b = e.currentTarget;
+      if (!fichaActual || b.disabled) return;
+      const p = PROD[fichaActual.id];
+      b.disabled = true;
+      try {
+        const { m, modo } = await cargarAR();
+        await window.EMT3D.listo;
+        if (modo === "ios") await m.abrirIOS(p.modelo);
+        else if (modo === "android") await m.abrirAndroid(p.modelo);
+      } catch (er) { aviso("No se pudo abrir la cámara. Revise el permiso e intente otra vez.", "x"); }
+      b.disabled = false;
+    });
     $("#ficha").addEventListener("click", e => { if (e.target.closest("[data-cerrar-ficha]") || e.target === $("#ficha")) cerrarFicha(); });
     $("#velo").addEventListener("click", () => { if (!$("#ficha").hidden) cerrarFicha(); else cerrarCarrito(); });
     addEventListener("keydown", e => {
@@ -1045,6 +1071,17 @@
     }
     if (D.modoPrueba) A.sw();
     addEventListener("emt3d-listo", iniciar3D, { once: true });
+    if (window.EMT_LIGADO) window.EMT_LIGADO.listo.then(cambio => {
+      if (!cambio) return;
+      D.productos.forEach(p => { PROD[p.id] = p; });
+      D.lineas.forEach(l => { LINEA[l.id] = l; });
+      if (filtro.linea !== "todo" && !vivas().some(l => l.id === filtro.linea)) filtro.linea = "todo";
+      pintarLineas(); pintarChips(); pintarProductos(false); marquesina();
+      $$("#lineas-lista .revela").forEach(el => el.classList.add("visto"));
+      const faltan = [...new Set([...D.lineas.map(l => l.modelo), ...D.productos.map(p => p.modelo)])].filter(x => x && !mini[x]);
+      const hacer = () => faltan.reduce((pr, x) => pr.then(() => window.EMT3D.miniatura(x).then(u => pintarMini(x, u)).catch(() => {})), Promise.resolve());
+      if (window.EMT3D) hacer(); else addEventListener("emt3d-listo", hacer, { once: true });
+    });
     setTimeout(() => { if (!window.EMT3D) sin3D(); }, 9000);
   });
 })();

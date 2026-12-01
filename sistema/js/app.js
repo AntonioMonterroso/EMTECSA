@@ -874,6 +874,7 @@
         <datalist id="unidades">${UNIDADES.map(u => `<option value="${u}">`).join("")}</datalist>
         <label class="f-campo">Descripción<input name="descripcion" value="${esc(m0.descripcion)}" autocomplete="off" data-orto></label>
         ${selLinea(m0.linea || lineaCat, c)}
+        <label class="f-check"><input type="checkbox" name="publico" ${mat && mat.publico !== false ? "checked" : ""}><span>En el catálogo público</span></label>
         ${verCosto ? campoMonto("costo", "Costo (precio de compra)", m0.costo, "Lo que le cuesta a EMTECSA.") : ""}
         ${verAum ? `<div class="f-campo"><span>Precio al cliente</span><div class="seg ancho" role="group" aria-label="Forma del precio al cliente">${MODOS_VENTA.map(([k2, n]) => `<button type="button" data-vm="${k2}" aria-pressed="${(m0.venta_modo || "") === k2}">${n}</button>`).join("")}</div></div>
         <div data-vm-precio ${m0.venta_modo === "precio" ? "" : "hidden"}>${campoMonto("precio", "Precio al cliente por unidad", m0.precio)}</div>
@@ -905,7 +906,7 @@
         prev();
       },
       alGuardar: async (f) => {
-        const datos = { id: mat ? mat.id : null, codigo: f.codigo.value, descripcion: f.descripcion.value, unidad: f.unidad.value, linea: f.linea.value,costo: verCosto ? numero(f.costo.value) : (mat ? mat.costo : null), venta_modo: mat ? mat.venta_modo : null, precio: mat ? mat.precio : null, venta_pct: mat ? mat.venta_pct : null };
+        const datos = { id: mat ? mat.id : null, codigo: f.codigo.value, descripcion: f.descripcion.value, unidad: f.unidad.value, linea: f.linea.value, publico: f.publico.checked, costo: verCosto ? numero(f.costo.value) : (mat ? mat.costo : null), venta_modo: mat ? mat.venta_modo : null, precio: mat ? mat.precio : null, venta_pct: mat ? mat.venta_pct : null };
         if (verAum) { datos.venta_modo = f._modo() || null; datos.precio = numero(f.precio.value); datos.venta_pct = numero(f.venta_pct.value); }
         const idM = await D.guardarMaterial(datos);
         if (fichaNueva) { aviso("Subiendo la ficha técnica…"); await D.ponerFicha(idM, fichaNueva); }
@@ -934,6 +935,7 @@
         <label class="f-campo" data-mt>Fases<select name="fases"><option value="1" ${Number(e0.fases) === 1 ? "selected" : ""}>Monofásica</option><option value="3" ${Number(e0.fases) === 3 ? "selected" : ""}>Trifásica</option></select></label>
         <label class="f-campo" data-kva ${e0.clase === "transformador" ? "" : "hidden"}>kVA<input name="kva" inputmode="decimal" value="${e0.kva == null ? "" : esc(e0.kva)}" autocomplete="off"></label></div>
         <div data-mano-c>${campoMonto("mano", "Mano de obra", e0.mano_obra, "Por cada una que se instala.")}</div>
+        <label class="f-check"><input type="checkbox" name="publico" ${e0.publico ? "checked" : ""}><span>En el catálogo público</span></label>
         <div data-con-mats>
         <div class="f-sub"><h3>Materiales</h3><span class="suave" data-n></span></div>
         <div class="f-mats" data-filas></div>
@@ -998,7 +1000,7 @@
       },
       alGuardar: async (f) => {
         const kva = f.clase.value === "transformador" ? numero(f.kva.value) : null;
-        const datos = { id: nuevo ? null : est.id, codigo: f.codigo.value, nombre: f.nombre.value, voltaje_kv: Number(f.kv.value), clase: f.clase.value, fases: Number(f.fases.value), conductor: e0.conductor, kva, mano_obra: numero(f.mano.value), linea: f.linea.value, materiales: f.clase.value === "servicio" ? [] : filas.map(r => ({ material_id: r.material.id, cantidad: Number(r.cantidad) })) };
+        const datos = { id: nuevo ? null : est.id, codigo: f.codigo.value, nombre: f.nombre.value, voltaje_kv: Number(f.kv.value), clase: f.clase.value, fases: Number(f.fases.value), conductor: e0.conductor, kva, mano_obra: numero(f.mano.value), linea: f.linea.value, publico: f.publico.checked, materiales: f.clase.value === "servicio" ? [] : filas.map(r => ({ material_id: r.material.id, cantidad: Number(r.cantidad) })) };
         const id = await D.guardarEstructura(datos);
         abiertos.add(id);
         cerrarCapas(); aviso(nuevo ? "Estructura agregada." : "Estructura guardada."); await refrescar();

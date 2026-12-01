@@ -633,6 +633,308 @@ function bateria() {
   return rot(g, 0.25, -0.55, 0);
 }
 
+class Helice extends THREE.Curve {
+  constructor(r, alto, vueltas, fase = 0) { super(); this.r = r; this.alto = alto; this.vueltas = vueltas; this.fase = fase; }
+  getPoint(t, out = new THREE.Vector3()) { const a = this.fase + t * this.vueltas * Math.PI * 2; return out.set(Math.cos(a) * this.r, -this.alto / 2 + t * this.alto, Math.sin(a) * this.r); }
+}
+
+function matsExtra() {
+  const m = matsNuevos();
+  if (m.extra) return m;
+  m.galvDoble = m.galv.clone(); m.galvDoble.side = THREE.DoubleSide;
+  m.aluDoble = m.alu.clone(); m.aluDoble.side = THREE.DoubleSide;
+  m.azulAmpact = new THREE.MeshPhysicalMaterial({ color: 0x2f62b3, metalness: 0.2, roughness: 0.35, clearcoat: 0.7 });
+  m.grisMotor = new THREE.MeshPhysicalMaterial({ color: 0x7d8a96, metalness: 0.35, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+  m.fibra = new THREE.MeshPhysicalMaterial({ color: 0x6e4a2a, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.15 });
+  m.estano = new THREE.MeshPhysicalMaterial({ color: 0xc4c8cc, metalness: 0.9, roughness: 0.3 });
+  m.extra = true;
+  return m;
+}
+
+function hexagono(r, h, rh, mat) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  s.closePath();
+  const hueco = new THREE.Path(); hueco.absarc(0, 0, rh, 0, Math.PI * 2, true); s.holes.push(hueco);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 40 });
+  geo.translate(0, 0, -h / 2);
+  return malla(geo, mat);
+}
+
+function tuercaGalv() {
+  const m = matsExtra(), g = new THREE.Group();
+  const hx = new THREE.Group();
+  hx.add(hexagono(0.42, 0.34, 0.2, m.galv));
+  const r = roscas(0.36, 0.19, m.galvOsc, 0.05); r.rotation.x = Math.PI / 2; hx.add(r);
+  g.add(rot(en(hx, -0.42, -0.1, 0.25), 0.35, 0.45, 0));
+  const ojo = new THREE.Group();
+  const aro = malla(new THREE.TorusGeometry(0.34, 0.09, 24, 64), m.galv); aro.scale.set(1, 1.2, 1); ojo.add(en(aro, 0, 0.62, 0));
+  ojo.add(en(cil(0.19, 0.22, 0.34, m.galv, 40), 0, 0.08, 0));
+  ojo.add(en(torno([[0.22, 0], [0.3, 0.05], [0.3, 0.1], [0.13, 0.22]], m.galv, 48), 0, 0.2, 0));
+  ojo.add(en(cil(0.11, 0.11, 0.36, m.galvOsc, 24), 0, 0.08, 0));
+  g.add(rot(en(ojo, 0.5, -0.05, -0.2), 0, 0.5, -0.1));
+  return g;
+}
+
+function arandelas() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(rot(en(arandela(0.13, 0.4, 0.06, m.galv), -0.62, -0.2, 0.25), 0.12, 0, 0.05));
+  const pres = malla(new THREE.TubeGeometry(new Helice(0.22, 0.07, 0.93), 64, 0.05, 4, false), m.galvOsc);
+  g.add(en(pres, 0.2, -0.2, 0.45));
+  const s = new THREE.Shape();
+  s.moveTo(-0.35, -0.35); s.lineTo(0.35, -0.35); s.lineTo(0.35, 0.35); s.lineTo(-0.35, 0.35); s.closePath();
+  const h = new THREE.Path(); h.absarc(0, 0, 0.12, 0, Math.PI * 2, true); s.holes.push(h);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 32 });
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - 0.45 * p.getX(i) * p.getX(i));
+  geo.computeVertexNormals();
+  g.add(rot(en(malla(geo, m.galv), 0.35, 0.25, -0.35), -1.0, 0.35, 0));
+  return g;
+}
+
+function alargadera() {
+  const m = matsExtra(), g = new THREE.Group();
+  const V = (x, y) => new THREE.Vector3(x, y, 0);
+  const c = new THREE.CurvePath();
+  c.add(new THREE.LineCurve3(V(-0.2, 0.62), V(-0.2, -0.62)));
+  c.add(new THREE.CubicBezierCurve3(V(-0.2, -0.62), V(-0.2, -0.9), V(0.2, -0.9), V(0.2, -0.62)));
+  c.add(new THREE.LineCurve3(V(0.2, -0.62), V(0.2, 0.62)));
+  c.add(new THREE.CubicBezierCurve3(V(0.2, 0.62), V(0.2, 0.9), V(-0.2, 0.9), V(-0.2, 0.62)));
+  g.add(malla(new THREE.TubeGeometry(c, 160, 0.075, 20, true), m.galv));
+  g.add(rot(en(cil(0.05, 0.05, 0.62, m.galvOsc, 20), 0, 0.55, 0), 0, 0, Math.PI / 2));
+  g.add(rot(en(cil(0.1, 0.1, 0.06, m.galvOsc, 6), -0.31, 0.55, 0), 0, 0, Math.PI / 2));
+  g.add(rot(en(tuerca(0.09, 0.08, m.galvOsc), 0.3, 0.55, 0), 0, 0, Math.PI / 2));
+  g.add(rot(en(cil(0.018, 0.018, 0.16, m.acero, 8), 0.38, 0.55, 0), Math.PI / 2, 0, 0));
+  return rot(g, 0.15, 0.6, 0.25);
+}
+
+function grapaAmarre() {
+  const m = matsExtra(), g = new THREE.Group();
+  const cuerpo = malla(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 48, 1, true, Math.PI / 2, Math.PI), m.aluDoble);
+  cuerpo.rotation.z = Math.PI / 2;
+  g.add(cuerpo);
+  g.add(en(caja(1.4, 0.08, 0.06, m.alu), 0, -0.22, 0));
+  g.add(rot(en(malla(new THREE.TorusGeometry(0.2, 0.035, 12, 40, Math.PI), m.alu), -0.75, 0, 0), 0, Math.PI / 2, Math.PI));
+  for (const x of [-0.45, 0, 0.45]) {
+    g.add(rot(en(malla(new THREE.TorusGeometry(0.17, 0.025, 12, 32, Math.PI), m.galv), x, 0.03, 0), 0, Math.PI / 2, 0));
+    g.add(en(caja(0.12, 0.05, 0.5, m.alu), x, -0.02, 0));
+    for (const z of [-0.17, 0.17]) g.add(en(tuerca(0.045, 0.05, m.galv), x, 0.02, z));
+  }
+  g.add(en(caja(0.5, 0.06, 0.2, m.alu), 0.98, -0.02, 0));
+  g.add(rot(en(malla(new THREE.TorusGeometry(0.11, 0.045, 14, 32), m.alu), 1.3, -0.02, 0), Math.PI / 2, 0, 0));
+  g.add(rot(en(cil(0.065, 0.065, 2.1, m.galvOsc, 20), -0.75, -0.06, 0), 0, 0, Math.PI / 2));
+  const salto = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.3, -0.06, 0), new THREE.Vector3(0.6, -0.08, 0.02), new THREE.Vector3(0.75, -0.2, 0.12), new THREE.Vector3(0.7, -0.62, 0.22), new THREE.Vector3(0.45, -0.95, 0.25)]);
+  g.add(malla(new THREE.TubeGeometry(salto, 60, 0.062, 16, false), m.galvOsc));
+  return rot(g, 0.25, -0.5, 0.15);
+}
+
+function retencion() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(en(cil(0.06, 0.06, 1.75, m.galvOsc, 20), 0, -0.8, 0));
+  for (let i = 0; i < 6; i++) g.add(en(malla(new THREE.TubeGeometry(new Helice(0.085, 1.45, 2.6, (i / 6) * Math.PI * 2), 140, 0.022, 8, false), m.galv), 0, -0.7, 0));
+  for (const lado of [-1, 1]) {
+    const lazo = new THREE.CatmullRomCurve3([new THREE.Vector3(0.06 * lado, 0.02, 0), new THREE.Vector3(0.2 * lado, 0.35, 0), new THREE.Vector3(0.24 * lado, 0.7, 0), new THREE.Vector3(0.08 * lado, 0.95, 0), new THREE.Vector3(0, 0.98, 0)]);
+    for (const dz of [-0.03, 0.03]) g.add(en(malla(new THREE.TubeGeometry(lazo, 60, 0.024, 8, false), m.galv), 0, 0, dz));
+  }
+  g.add(rot(en(malla(new THREE.TorusGeometry(0.1, 0.035, 12, 32), m.galv), 0, 1.02, 0), 0, Math.PI / 2, 0));
+  g.add(en(cil(0.05, 0.05, 0.25, m.galvOsc, 20), 0, 1.2, 0));
+  return rot(g, 0.1, 0.4, -0.35);
+}
+
+function cintaAcero() {
+  const m = matsExtra(), g = new THREE.Group();
+  const rollo = new THREE.Group();
+  for (let i = 0; i < 8; i++) rollo.add(malla(new THREE.CylinderGeometry(0.34 + i * 0.035, 0.34 + i * 0.035, 0.18, 72, 1, true), m.galvDoble));
+  rollo.add(en(caja(1.1, 0.18, 0.012, m.galv), 0.55, 0, -0.6));
+  g.add(rot(rollo, Math.PI / 2, 0, 0));
+  const hebilla = new THREE.Group();
+  hebilla.add(caja(0.26, 0.05, 0.24, m.acero));
+  hebilla.add(en(caja(0.26, 0.12, 0.04, m.acero), 0, 0.06, -0.1));
+  hebilla.add(en(caja(0.26, 0.04, 0.12, m.acero), 0, 0.11, -0.05));
+  g.add(rot(en(hebilla, 0.55, -0.48, 0.55), 0, 0.5, 0));
+  return rot(g, 0.3, -0.4, 0);
+}
+
+function grapaTierra() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(en(cil(0.07, 0.07, 1.3, m.cobre, 28), 0, -0.1, 0));
+  g.add(en(malla(new THREE.ConeGeometry(0.07, 0.16, 28), m.cobre), 0, -0.83, 0).rotateX(Math.PI));
+  g.add(en(cil(0.16, 0.16, 0.34, m.laton, 36), 0, 0.3, 0));
+  g.add(en(caja(0.3, 0.3, 0.24, m.laton), 0.2, 0.3, 0));
+  g.add(rot(en(cil(0.05, 0.05, 0.16, m.laton, 6), 0.2, 0.52, 0), 0, 0, 0));
+  g.add(rot(en(malla(new THREE.CylinderGeometry(0.06, 0.06, 0.24, 24, 1, false, 0, Math.PI), m.laton), 0.34, 0.3, 0), Math.PI / 2, 0, 0));
+  const cable = new THREE.CatmullRomCurve3([new THREE.Vector3(0.33, 0.3, -0.7), new THREE.Vector3(0.33, 0.3, 0), new THREE.Vector3(0.36, 0.42, 0.35), new THREE.Vector3(0.5, 0.95, 0.5)]);
+  g.add(malla(new THREE.TubeGeometry(cable, 60, 0.04, 12, false), m.cobre));
+  return rot(g, 0.1, -0.6, 0.15);
+}
+
+function triplex() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(cil(0.07, 0.07, 2.3, m.alu, 24));
+  for (const f of [0, Math.PI]) {
+    const h = new Helice(0.16, 2.2, 1.4, f);
+    g.add(malla(new THREE.TubeGeometry(h, 200, 0.09, 20, false), m.negro));
+    const p = h.getPoint(1);
+    g.add(en(cil(0.055, 0.055, 0.16, m.alu, 16), p.x, p.y + 0.06, p.z));
+  }
+  return rot(g, 0.2, 0, -0.95);
+}
+
+function conectorEstribo() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(rot(en(cil(0.07, 0.07, 1.8, m.galvOsc, 20), 0, 0.42, 0), Math.PI / 2, 0, 0));
+  g.add(rot(en(malla(new THREE.TorusGeometry(0.11, 0.05, 14, 32, Math.PI), m.laton), 0, 0.42, 0), 0, 0, 0));
+  g.add(en(caja(0.12, 0.82, 0.2, m.laton), -0.13, 0.02, 0));
+  g.add(en(caja(0.38, 0.12, 0.2, m.laton), 0.02, -0.4, 0));
+  g.add(en(cil(0.045, 0.045, 0.9, m.acero, 20), 0.1, -0.1, 0));
+  const r = roscas(0.6, 0.048, m.acero, 0.035); r.position.set(0.1, -0.2, 0); g.add(r);
+  g.add(en(cil(0.09, 0.09, 0.05, m.acero, 32), 0.1, 0.34, 0));
+  g.add(en(malla(new THREE.TorusGeometry(0.14, 0.035, 14, 36), m.acero), 0.1, -0.75, 0));
+  return rot(g, 0.15, -0.55, 0);
+}
+
+function cargaAmpact() {
+  const m = matsExtra(), g = new THREE.Group();
+  const bala = mat => {
+    const b = new THREE.Group();
+    b.add(torno([[0, 0], [0.12, 0], [0.12, 0.5], [0.105, 0.56], [0.06, 0.6], [0, 0.6]], m.laton, 48));
+    b.add(en(cil(0.13, 0.13, 0.1, mat, 48), 0, 0.02, 0));
+    b.add(en(cil(0.124, 0.124, 0.06, mat, 48), 0, 0.42, 0));
+    b.add(en(cil(0.04, 0.04, 0.012, m.acero, 24), 0, -0.035, 0));
+    return b;
+  };
+  g.add(rot(en(bala(m.azulAmpact), -0.25, 0, 0.1), 0, 0, -1.25));
+  g.add(rot(en(bala(m.rojo), 0.25, 0.05, -0.2), 0.2, 0.6, -1.1));
+  return g;
+}
+
+function terminal() {
+  const m = matsExtra(), g = new THREE.Group();
+  const uno = (mat, conAisl) => {
+    const t = new THREE.Group();
+    t.add(en(cil(0.15, 0.15, 0.7, mat, 40), 0, 0.35, 0));
+    t.add(en(torno([[0.15, 0], [0.12, 0.08], [0.07, 0.14], [0.05, 0.16]], mat, 40), 0, 0.7, 0));
+    const s = new THREE.Shape();
+    const w = 0.2, l = 0.55, rr = 0.2;
+    s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, l - rr); s.absarc(0, l - rr, w, 0, Math.PI, false); s.lineTo(-w, 0);
+    const h = new THREE.Path(); h.absarc(0, l - rr, 0.075, 0, Math.PI * 2, true); s.holes.push(h);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 32 });
+    geo.translate(0, 0, -0.035);
+    t.add(en(malla(geo, mat), 0, 0.8, 0));
+    for (let i = 0; i < 2; i++) t.add(en(cil(0.158, 0.158, 0.04, m.galvOsc, 40), 0, 0.2 + i * 0.25, 0));
+    if (conAisl) { t.add(en(cil(0.11, 0.11, 0.5, m.galvOsc, 24), 0, -0.2, 0)); t.add(en(cil(0.13, 0.13, 0.4, m.negro, 24), 0, -0.6, 0)); }
+    return t;
+  };
+  g.add(rot(en(uno(m.estano, true), -0.3, 0, 0), 0, 0.2, 0.25));
+  g.add(rot(en(uno(m.cobre, false), 0.4, -0.15, -0.2), 0, -0.4, -0.2));
+  return g;
+}
+
+function conductorTierra() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(malla(new THREE.TubeGeometry(new Helice(0.55, 0.42, 6), 600, 0.035, 10, false), m.cobre));
+  const fin = new Helice(0.55, 0.42, 6).getPoint(1);
+  const sale = new THREE.CatmullRomCurve3([fin, new THREE.Vector3(fin.x + 0.1, fin.y + 0.15, fin.z + 0.3), new THREE.Vector3(fin.x + 0.45, fin.y + 0.4, fin.z + 0.6)]);
+  g.add(malla(new THREE.TubeGeometry(sale, 40, 0.035, 10, false), m.cobre));
+  return rot(g, 0.55, 0, 0.1);
+}
+
+function tuboPortafusible() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(cil(0.1, 0.1, 1.6, m.fibra, 36));
+  g.add(en(cil(0.13, 0.13, 0.2, m.laton, 40), 0, 0.85, 0));
+  g.add(en(cil(0.09, 0.1, 0.08, m.laton, 32), 0, 0.98, 0));
+  g.add(en(malla(new THREE.TorusGeometry(0.12, 0.03, 12, 32), m.laton), 0, 1.15, 0));
+  g.add(en(cil(0.135, 0.135, 0.24, m.laton, 40), 0, -0.82, 0));
+  g.add(rot(en(cil(0.045, 0.045, 0.5, m.laton, 20), 0, -0.82, 0), 0, 0, Math.PI / 2));
+  g.add(en(caja(0.1, 0.22, 0.16, m.laton), 0.17, -0.98, 0));
+  const cola = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.94, 0), new THREE.Vector3(0.02, -1.15, 0.03), new THREE.Vector3(0.12, -1.3, 0.08)]);
+  g.add(malla(new THREE.TubeGeometry(cola, 30, 0.022, 8, false), m.galv));
+  return rot(g, 0, 0.3, -0.4);
+}
+
+function modulo() {
+  const m = matsNuevos(), p = new THREE.Group();
+  p.add(caja(1.0, 0.035, 1.64, m.vidrio));
+  p.add(en(caja(1.06, 0.07, 0.04, m.alu), 0, -0.01, 0.84));
+  p.add(en(caja(1.06, 0.07, 0.04, m.alu), 0, -0.01, -0.84));
+  p.add(en(caja(0.04, 0.07, 1.72, m.alu), 0.52, -0.01, 0));
+  p.add(en(caja(0.04, 0.07, 1.72, m.alu), -0.52, -0.01, 0));
+  return p;
+}
+
+function sistemaSolar() {
+  const m = matsExtra(), g = new THREE.Group();
+  const arreglo = new THREE.Group();
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) arreglo.add(en(modulo(), (i - 1) * 1.1, 0, (j - 0.5) * 1.72));
+  for (const z of [-1.3, 0, 1.3]) arreglo.add(en(caja(3.4, 0.05, 0.05, m.alu), 0, -0.06, z));
+  rot(arreglo, 0.42, 0, 0);
+  g.add(en(arreglo, 0, 1.0, 0));
+  for (const x of [-1.4, 0, 1.4]) {
+    g.add(en(caja(0.06, 0.55, 0.06, m.alu), x, 0.3, 1.25));
+    g.add(en(caja(0.06, 1.75, 0.06, m.alu), x, 0.9, -1.25));
+    g.add(en(rot(caja(0.05, 2.7, 0.05, m.alu), 0.85, 0, 0), x, 0.85, 0));
+  }
+  const inv = inversor();
+  inv.scale.setScalar(0.75);
+  g.add(en(inv, 2.35, 0.55, -0.5));
+  g.add(en(caja(0.08, 1.1, 0.08, m.galvOsc), 2.35, 0.3, -0.68));
+  const tubo = new THREE.CatmullRomCurve3([new THREE.Vector3(1.7, 0.6, -1.0), new THREE.Vector3(2.0, 0.3, -0.9), new THREE.Vector3(2.3, 0.1, -0.6)]);
+  g.add(malla(new THREE.TubeGeometry(tubo, 30, 0.035, 10, false), m.negro));
+  return rot(g, 0, 0.55, 0);
+}
+
+function lamparaCalle() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(caja(1.5, 0.12, 0.56, m.pinturaOsc));
+  g.add(en(caja(1.4, 0.03, 0.5, m.vidrio), 0, 0.075, 0));
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) g.add(en(caja(0.26, 0.02, 0.15, m.led), -0.35 + i * 0.32, -0.07, -0.09 + j * 0.18));
+  g.add(en(cil(0.04, 0.05, 0.03, m.negro, 20), 0.6, 0.1, 0.2));
+  g.add(rot(en(cil(0.06, 0.06, 0.6, m.galv, 24), -1.0, 0, 0), 0, 0, Math.PI / 2));
+  const abraz = new THREE.Group();
+  abraz.add(cil(0.12, 0.12, 0.26, m.galv, 32));
+  for (const y of [-0.08, 0.08]) abraz.add(en(malla(new THREE.TorusGeometry(0.13, 0.02, 10, 32), m.galvOsc), 0, y, 0).rotateX(Math.PI / 2));
+  g.add(en(abraz, -1.35, 0, 0));
+  g.add(en(cil(0.09, 0.09, 0.9, m.galv, 28), -1.35, -0.2, 0));
+  return rot(g, 0.25, -0.5, 0.08);
+}
+
+function motorMono() {
+  const m = matsExtra(), g = motor();
+  g.traverse(o => { if (o.isMesh && o.material === m.azulMotor) o.material = m.grisMotor; });
+  const cap = new THREE.Group();
+  cap.add(rot(cil(0.13, 0.13, 0.46, m.grisMotor, 40), 0, 0, Math.PI / 2));
+  for (const x of [-0.23, 0.23]) cap.add(rot(en(malla(new THREE.SphereGeometry(0.13, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m.grisMotor), x, 0, 0), 0, 0, x < 0 ? Math.PI / 2 : -Math.PI / 2));
+  g.add(en(cap, -0.3, 0.52, 0.12));
+  return g;
+}
+
+function cajaEmtecsa() {
+  const m = matsExtra(), g = new THREE.Group();
+  const azul = new THREE.MeshPhysicalMaterial({ color: 0x102440, metalness: 0.2, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.3 });
+  g.add(caja(1.2, 0.9, 0.9, azul));
+  g.add(en(caja(1.22, 0.08, 0.92, m.laton), 0, 0.2, 0));
+  g.add(en(caja(1.24, 0.06, 0.94, azul), 0, 0.48, 0));
+  for (const x of [-0.62, 0.62]) for (const z of [-0.46, 0.46]) g.add(en(caja(0.05, 0.92, 0.05, m.laton), x, 0, z));
+  g.add(en(caja(0.36, 0.2, 0.01, m.laton), 0, -0.12, 0.456));
+  return rot(g, 0.2, -0.55, 0);
+}
+
+function avr() {
+  const m = matsExtra(), g = new THREE.Group();
+  g.add(caja(0.95, 0.24, 0.72, m.negro));
+  for (let i = 0; i < 9; i++) g.add(en(caja(0.88, 0.2, 0.022, m.alu), 0, 0.22, -0.32 + i * 0.08));
+  g.add(en(caja(0.9, 0.04, 0.7, m.alu), 0, 0.12, 0));
+  g.add(en(caja(0.8, 0.1, 0.14, m.pinturaOsc), 0, -0.02, 0.43));
+  for (let i = 0; i < 7; i++) {
+    g.add(en(cil(0.03, 0.03, 0.04, m.acero, 16), -0.33 + i * 0.11, 0.05, 0.43));
+    g.add(en(caja(0.012, 0.012, 0.05, m.negro), -0.33 + i * 0.11, 0.075, 0.43));
+  }
+  for (let i = 0; i < 3; i++) g.add(rot(en(cil(0.045, 0.045, 0.05, m.azulAmpact, 20), 0.49, -0.02, -0.2 + i * 0.16), 0, 0, Math.PI / 2));
+  g.add(en(caja(0.3, 0.005, 0.18, m.placa), -0.25, -0.122, 0.15));
+  return rot(g, 0.35, -0.55, 0);
+}
+
 const FAB = {
   "transformador": () => { const t = pz("transformer_01"); return t ? envolver(t) : transformador(); },
   "banco": () => (PZ ? bancoReal() : banco()),
@@ -659,7 +961,25 @@ const FAB = {
   "inversor": inversor,
   "generador": generador,
   "filtro": filtro,
-  "bateria": bateria
+  "bateria": bateria,
+  "tuerca": tuercaGalv,
+  "arandela": arandelas,
+  "alargadera": alargadera,
+  "grapa-amarre": grapaAmarre,
+  "retencion": retencion,
+  "cinta": cintaAcero,
+  "grapa-tierra": grapaTierra,
+  "triplex": triplex,
+  "conector-estribo": conectorEstribo,
+  "ampact": cargaAmpact,
+  "terminal": terminal,
+  "conductor-tierra": conductorTierra,
+  "tubo-portafusible": tuboPortafusible,
+  "sistema-solar": sistemaSolar,
+  "lampara-calle": lamparaCalle,
+  "motor-monofasico": motorMono,
+  "avr": avr,
+  "caja": cajaEmtecsa
 };
 
 function partesDe(raiz) {

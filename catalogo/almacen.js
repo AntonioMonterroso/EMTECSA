@@ -130,5 +130,19 @@
     if (nube) return rpc("catalogo_empresa", {});
     try { const d = JSON.parse(localStorage.getItem("emtecsa.sistema.cotizaciones")); return (d && d.ajustes && d.ajustes.empresa) || null; } catch (x) { return null; }
   }
-  window.EMT_ALMACEN = { nube, empresa, siguienteNumero, guardar, leer, todos, guardarArchivo, leerArchivo, emitir, alOir: f => oyentes.add(f), avisar, sw, q };
+  async function catalogoSistema() {
+    if (nube) return rpc("catalogo_publico", {});
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem("emtecsa.sistema.catalogo")); } catch (x) {}
+    if (!d || !Array.isArray(d.materiales)) return null;
+    const ests = d.estructuras || [];
+    return {
+      conocidos: [...d.materiales, ...ests].map(x => x.codigo),
+      publicos: [
+        ...d.materiales.filter(m => m.activo !== false && m.publico !== false).map(m => ({ codigo: m.codigo, nombre: m.descripcion, unidad: m.unidad || null, linea: (m.linea || "").trim() || "Media tensión", servicio: false })),
+        ...ests.filter(e => e.activo !== false && e.publico === true).map(e => ({ codigo: e.codigo, nombre: e.nombre, unidad: null, linea: (e.linea || "").trim() || "Media tensión", servicio: e.clase === "servicio" }))
+      ]
+    };
+  }
+  window.EMT_ALMACEN = { nube, empresa, catalogoSistema, siguienteNumero, guardar, leer, todos, guardarArchivo, leerArchivo, emitir, alOir: f => oyentes.add(f), avisar, sw, q };
 })();

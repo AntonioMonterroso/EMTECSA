@@ -55,7 +55,7 @@ window.EMT_DATOS = (() => {
   function base() {
     const S = window.EMTECSA_SEMILLA || { materiales: [], estructuras: [] };
     const idDe = {};
-    const materiales = S.materiales.map((m, i) => { idDe[m.codigo] = i + 1; return { id: i + 1, codigo: m.codigo, descripcion: m.descripcion, unidad: m.unidad, costo: m.costo, precio: m.precio, venta_modo: null, venta_pct: null, activo: true }; });
+    const materiales = S.materiales.map((m, i) => { idDe[m.codigo] = i + 1; return { id: i + 1, codigo: m.codigo, descripcion: m.descripcion, unidad: m.unidad, costo: m.costo, precio: m.precio, venta_modo: null, venta_pct: null, activo: true, publico: true }; });
     const estructuras = S.estructuras.map((e, i) => ({
       id: i + 1, codigo: e.codigo, nombre: e.nombre, voltaje_kv: e.kv, clase: e.clase, fases: e.fases, conductor: e.conductor, kva: e.kva, mano_obra: null, activo: true,
       materiales: e.materiales.map(([c, cantidad]) => [idDe[c], cantidad])
@@ -219,8 +219,8 @@ window.EMT_DATOS = (() => {
     if (cache && !forzar) return cache;
     if (!nube) return (cache = armar(leerLocal()));
     const [m, e, pv] = await Promise.all([
-      sb.from("materiales").select("id, codigo, descripcion, unidad, precio, venta_modo, linea, activo").order("descripcion"),
-      sb.from("estructuras").select("id, codigo, nombre, voltaje_kv, clase, fases, conductor, kva, mano_obra, linea, activo, estructura_materiales (cantidad, material_id)").order("codigo"),
+      sb.from("materiales").select("id, codigo, descripcion, unidad, precio, venta_modo, linea, activo, publico").order("descripcion"),
+      sb.from("estructuras").select("id, codigo, nombre, voltaje_kv, clase, fases, conductor, kva, mano_obra, linea, activo, publico, estructura_materiales (cantidad, material_id)").order("codigo"),
       sb.rpc("privado_materiales")
     ]);
     if (m.error || e.error) throw new Error("No se pudo leer el catálogo.");
@@ -244,7 +244,7 @@ window.EMT_DATOS = (() => {
     const modo = m.venta_modo === "precio" || m.venta_modo === "pct" ? m.venta_modo : null;
     if (modo === "precio" && m.precio == null) throw new Error("Escriba el precio al cliente o escoja otra forma.");
     if (modo === "pct" && m.venta_pct == null) throw new Error("Escriba el porcentaje de aumento o escoja otra forma.");
-    return { codigo, descripcion, unidad: limpio(m.unidad) || null, linea: limpio(m.linea) || "Media tensión", costo: m.costo, precio: modo === "precio" ? m.precio : null, venta_modo: modo, venta_pct: modo === "pct" ? m.venta_pct : null };
+    return { codigo, descripcion, unidad: limpio(m.unidad) || null, linea: limpio(m.linea) || "Media tensión", publico: !!m.publico, costo: m.costo, precio: modo === "precio" ? m.precio : null, venta_modo: modo, venta_pct: modo === "pct" ? m.venta_pct : null };
   }
   function revisarEstructura(e, lista) {
     const codigo = limpio(e.codigo).toUpperCase(), nombre = limpio(e.nombre);
@@ -257,7 +257,7 @@ window.EMT_DATOS = (() => {
     if (serv && e.mano_obra == null) throw new Error("Escriba el precio del servicio.");
     if (!serv && !e.materiales.length) throw new Error("Agregue al menos un material.");
     if (e.materiales.some(r => !(r.cantidad > 0))) throw new Error("Cada material necesita una cantidad mayor que cero.");
-    return { codigo, nombre, voltaje_kv: mt ? Number(e.voltaje_kv) : null, clase: e.clase, fases: mt ? Number(e.fases) : null, conductor: mt ? e.conductor || null : null, kva: e.kva == null ? null : Number(e.kva), mano_obra: e.mano_obra, linea: limpio(e.linea) || "Media tensión" };
+    return { codigo, nombre, voltaje_kv: mt ? Number(e.voltaje_kv) : null, clase: e.clase, fases: mt ? Number(e.fases) : null, conductor: mt ? e.conductor || null : null, kva: e.kva == null ? null : Number(e.kva), mano_obra: e.mano_obra, linea: limpio(e.linea) || "Media tensión", publico: !!e.publico };
   }
 
   async function guardarMaterial(m) {
