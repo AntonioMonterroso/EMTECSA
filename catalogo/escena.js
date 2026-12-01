@@ -6,6 +6,7 @@ import { EffectComposer } from "./vendor/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "./vendor/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "./vendor/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "./vendor/jsm/postprocessing/OutputPass.js";
+import { BokehPass } from "./vendor/jsm/postprocessing/BokehPass.js";
 import { Reflector } from "./vendor/jsm/objects/Reflector.js";
 import { Line2 } from "./vendor/jsm/lines/Line2.js";
 import { LineMaterial } from "./vendor/jsm/lines/LineMaterial.js";
@@ -356,27 +357,73 @@ function farolCalle(scene, nivel) {
   brazo.position.set(-0.5, 4.55, 0);
   const cabeza = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.12, 20), metal);
   cabeza.position.set(-1.0, 4.5, 0);
-  const foco = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.05, 0.6), toneMapped: false }));
+  const foco = new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.45, 1.55), toneMapped: false }));
   foco.rotation.x = Math.PI / 2;
   foco.position.set(-1.0, 4.43, 0);
   g.add(poste, brazo, cabeza, foco);
+  const P = piezas().mats;
+  const solar = new THREE.Group();
+  solar.add(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.04, 0.72), P.vidrio));
+  for (const z of [-0.37, 0.37]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.19, 0.06, 0.03), P.alu); b.position.z = z; solar.add(b); }
+  for (const x of [-0.59, 0.59]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.77), P.alu); b.position.x = x; solar.add(b); }
+  solar.rotation.set(0, 0, 0.42);
+  solar.position.set(0.05, 4.92, 0);
+  const soporte = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), metal);
+  soporte.position.set(0, 4.7, 0);
+  const caja = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.16), metal);
+  caja.position.set(0.12, 3.4, 0);
+  g.add(solar, soporte, caja);
   const cono = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.4, 40, 1, true), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { uT: { value: 0 } },
     vertexShader: "varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
-    fragmentShader: "uniform float uT; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(abs(dot(vN, vV)), 1.6); float a = pow(vUv.y, 1.8) * f * (0.16 + 0.02 * sin(uT * 3.0)); gl_FragColor = vec4(vec3(1.0, 0.68, 0.36) * a, a); }"
+    fragmentShader: "uniform float uT; varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(abs(dot(vN, vV)), 1.6); float a = pow(vUv.y, 1.8) * f * (0.16 + 0.02 * sin(uT * 3.0)); gl_FragColor = vec4(vec3(0.82, 0.9, 1.0) * a, a); }"
   }));
   cono.position.set(-1.0, 2.25, 0);
   cono.visible = false;
   g.add(cono);
-  const luz = new THREE.SpotLight(0xffa860, nivel === 0 ? 40 : 70, 16, 0.75, 0.8, 2);
+  const luz = new THREE.SpotLight(0xdfe9ff, nivel === 0 ? 40 : 70, 16, 0.75, 0.8, 2);
   luz.position.set(-1.0, 4.4, 0);
   luz.target.position.set(-1.6, 0, -0.6);
   g.add(luz, luz.target);
   g.position.set(-4.2, 0, 3.4);
   g.rotation.y = Math.PI + 0.35;
   scene.add(g);
-  return { g, cono };
+  g.updateMatrixWorld(true);
+  return { g, cono, luz, base: luz.intensity, punto: foco.getWorldPosition(new THREE.Vector3()), panel: solar.getWorldPosition(new THREE.Vector3()) };
+}
+
+function paisajeNuevo(scene, nivel) {
+  const g = new THREE.Group();
+  const filas = nivel === 0 ? 2 : 3, cols = nivel === 0 ? 4 : 6;
+  const base = crearModelo("panel-solar", 3.4);
+  asentar(base, 0);
+  for (let r = 0; r < filas; r++) for (let c = 0; c < cols; c++) {
+    const p = c + r === 0 ? base : base.clone();
+    p.position.set(-39 + c * 2.5 + r * 0.8, p.position.y, -36 - r * 4);
+    p.rotation.y = 0.1;
+    g.add(p);
+  }
+  const luzCampo = new THREE.PointLight(0xb9ccff, nivel === 0 ? 180 : 300, 36, 2);
+  luzCampo.position.set(-28, 13, -30);
+  g.add(luzCampo);
+  const gen = crearModelo("generador", 3.0);
+  gen.position.set(-19, 0, -31);
+  gen.rotation.y = 1.2;
+  asentar(gen, 0);
+  const mot = crearModelo("motor", 1.4);
+  mot.position.set(-16.8, 0, -28.4);
+  mot.rotation.y = 0.5;
+  asentar(mot, 0);
+  const luzGen = new THREE.PointLight(0xffc27a, nivel === 0 ? 14 : 24, 10, 2);
+  luzGen.position.set(-17.4, 3.2, -29.2);
+  const foco = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.7, 1.1), toneMapped: false }));
+  foco.position.copy(luzGen.position);
+  g.add(gen, mot, luzGen, foco);
+  scene.add(g);
+  const campo = new THREE.Box3();
+  g.children.filter(o => o.isGroup && o !== gen && o !== mot).forEach(o => campo.expandByObject(o));
+  return { g, luzCampo, baseCampo: luzCampo.intensity, luzGen, baseGen: luzGen.intensity, campo: campo.getCenter(new THREE.Vector3()), gen: new THREE.Box3().setFromObject(gen).getCenter(new THREE.Vector3()).lerp(new THREE.Box3().setFromObject(mot).getCenter(new THREE.Vector3()), 0.35) };
 }
 
 function heroe(lienzo) {
@@ -396,6 +443,7 @@ function heroe(lienzo) {
   scene.add(domo);
   const montes = volcanes(scene, nivel);
   const calle = farolCalle(scene, nivel);
+  const nuevos = paisajeNuevo(scene, nivel);
   const aves = bandada(scene, nivel === 0 ? 4 : 7);
   const posadas = [];
   const envEscena = new THREE.Scene();
@@ -498,7 +546,7 @@ function heroe(lienzo) {
   const polvo = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(polvoPos, 3)), new THREE.PointsMaterial({ color: 0xffe9bf, size: 0.022, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(polvo);
 
-  let ruta = null;
+  let ruta = null, paradas = [], curvaP = null, curvaM = null;
   function armarRuta() {
     const tr = datos.trafo.clone();
     const lado = new THREE.Vector3(tr.x, 0, tr.z);
@@ -506,19 +554,45 @@ function heroe(lienzo) {
     lado.normalize();
     const cruz = new THREE.Vector3(-lado.z, 0, lado.x);
     const top = datos.tope;
+    const vista = (obj, dist, alto, giro) => {
+      const d = new THREE.Vector3(6.3 - obj.x, 0, 5.8 - obj.z).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), giro);
+      return obj.clone().add(d.multiplyScalar(dist)).add(new THREE.Vector3(0, alto, 0));
+    };
+    const campo = nuevos.campo.clone().setY(1.1), lampara = calle.punto.clone(), gen = nuevos.gen.clone().setY(1.0);
+    const ancha = camara.aspect >= 0.85;
+    const aLado = (pos, obj, k) => { if (!ancha) return obj.clone().add(new THREE.Vector3(0, -0.16 * obj.distanceTo(pos), 0)); const d = obj.clone().sub(pos); const der = d.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(); return obj.clone().addScaledVector(der, -k * d.length()); };
+    const pCampo = vista(campo, 19, 5.2, 0.32), pLamp = vista(lampara, 6.4, 0.35, -0.62), pGen = vista(gen, 11, 1.8, 0.3);
+    const mLamp = ancha ? lampara.clone().add(new THREE.Vector3(0, -0.5, 0)) : lampara.clone().lerp(calle.panel, 0.5);
+    const vCampo = aLado(pCampo, campo, 0.24), vLamp = aLado(pLamp, mLamp, 0.3), vGen = aLado(pGen, gen, 0.22);
+    const arriba = (a, b, h, t = 0.5) => a.clone().lerp(b, t).add(new THREE.Vector3(0, h, 0));
+    const pTop = new THREE.Vector3(0, top - 0.2, 0).add(lado.clone().multiplyScalar(2.0)).add(cruz.clone().multiplyScalar(-1.5));
+    const pFinal = new THREE.Vector3(6, 7.5, 11), mFinal = new THREE.Vector3(-22, 2.2, -30);
     ruta = [
       { p: 0, pos: new THREE.Vector3(6.3, 1.7, 5.8), mira: new THREE.Vector3(-0.3, top * 0.62, -0.5) },
-      { p: 0.34, pos: tr.clone().add(lado.clone().multiplyScalar(2.9)).add(cruz.clone().multiplyScalar(1.6)).add(new THREE.Vector3(0, 0.55, 0)), mira: tr.clone().add(new THREE.Vector3(0, 0.15, 0)) },
-      { p: 0.64, pos: new THREE.Vector3(0, top - 0.2, 0).add(lado.clone().multiplyScalar(2.0)).add(cruz.clone().multiplyScalar(-1.5)), mira: new THREE.Vector3(0, top - 0.6, 0) },
-      { p: 1, pos: new THREE.Vector3(10, 8.5, 14), mira: new THREE.Vector3(-24, 1.5, -30) }
+      { p: 0.15, pos: tr.clone().add(lado.clone().multiplyScalar(2.9)).add(cruz.clone().multiplyScalar(1.6)).add(new THREE.Vector3(0, 0.55, 0)), mira: tr.clone().add(new THREE.Vector3(0, 0.15, 0)) },
+      { p: 0.27, pos: pTop, mira: new THREE.Vector3(0, top - 0.6, 0) },
+      { p: 0.4, pos: pLamp, mira: vLamp },
+      { p: 0.46, pos: pLamp.clone().lerp(lampara, 0.08), mira: vLamp },
+      { p: 0.57, pos: arriba(pLamp, pGen, 2.6), mira: vGen.clone().add(new THREE.Vector3(0, 2.4, 0)) },
+      { p: 0.66, pos: pGen, mira: vGen },
+      { p: 0.72, pos: pGen.clone().lerp(gen, 0.08), mira: vGen },
+      { p: 0.8, pos: pCampo, mira: vCampo },
+      { p: 0.86, pos: pCampo.clone().add(new THREE.Vector3(0, -0.3, 0)).lerp(campo, 0.06), mira: vCampo },
+      { p: 1, pos: pFinal, mira: mFinal }
     ];
+    curvaP = new THREE.CatmullRomCurve3(ruta.map(r => r.pos), false, "centripetal");
+    curvaM = new THREE.CatmullRomCurve3(ruta.map(r => r.mira), false, "centripetal");
+    paradas = [{ c: 0.43, obj: mLamp }, { c: 0.69, obj: gen }, { c: 0.83, obj: campo }];
   }
 
-  let composer = null, bloom = null;
+  let composer = null, bloom = null, dof = null;
   function armarComposer() {
     if (nivel === 0) { composer = null; return; }
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: nivel === 2 ? 4 : 2 }));
     composer.addPass(new RenderPass(scene, camara));
+    dof = new BokehPass(scene, camara, { focus: 10, aperture: 0, maxblur: 0.009 });
+    dof.enabled = false;
+    composer.addPass(dof);
     bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.78);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
@@ -537,7 +611,11 @@ function heroe(lienzo) {
     camara.fov = camara.aspect < 0.85 ? 46 : 32;
     camara.updateProjectionMatrix();
     for (const c of cables) c.mat.resolution.set(ancho, alto);
+    const ancha = camara.aspect >= 0.85;
+    if (datos && ruta && ancha !== rutaAncha) armarRuta();
+    rutaAncha = ancha;
   }
+  let rutaAncha = null;
   medir();
   new ResizeObserver(medir).observe(lienzo);
   addEventListener("pointermove", e => {
@@ -563,8 +641,9 @@ function heroe(lienzo) {
     let k = 0;
     while (k < ruta.length - 2 && p > ruta[k + 1].p) k++;
     const f = suave(lim((p - ruta[k].p) / (ruta[k + 1].p - ruta[k].p), 0, 1));
-    tmpP.copy(ruta[k].pos).lerp(ruta[k + 1].pos, f);
-    tmpM.copy(ruta[k].mira).lerp(ruta[k + 1].mira, f);
+    const u = (k + f) / (ruta.length - 1);
+    curvaP.getPoint(u, tmpP);
+    curvaM.getPoint(u, tmpM);
   }
 
   function rayo() {
@@ -615,7 +694,7 @@ function heroe(lienzo) {
     puntero.y += (puntero.ty - puntero.y) * (1 - Math.exp(-dt * 2.5));
     const pMeta = progreso();
     if (pSuave < 0) pSuave = typeof window.__emtClaveFoto === "number" ? window.__emtClaveFoto : pMeta;
-    pSuave += (pMeta - pSuave) * (1 - Math.exp(-dt * 3.2));
+    pSuave += (pMeta - pSuave) * (1 - Math.exp(-dt * 2.2));
     const p = pSuave;
     const entrada = QUIETO ? 1 : salida(lim(t / 2.6, 0, 1));
     enRuta(p);
@@ -682,6 +761,17 @@ function heroe(lienzo) {
       cc.setXYZ(i, 3 * f, 2.3 * f, 1.2 * f);
     }
     cp.needsUpdate = true; cc.needsUpdate = true;
+    let wMax = 0, foco = null;
+    const pesos = paradas.map(z => { const w = 1 - suave(lim(Math.abs(p - z.c) / 0.075, 0, 1)); if (w > wMax) { wMax = w; foco = z.obj; } return w; });
+    if (pesos.length) {
+      calle.luz.intensity = calle.base * (1 + 1.4 * pesos[0]);
+      nuevos.luzGen.intensity = nuevos.baseGen * (0.6 + 1.6 * pesos[1]);
+      nuevos.luzCampo.intensity = nuevos.baseCampo * (0.6 + 0.5 * pesos[2]);
+    }
+    if (dof) {
+      dof.enabled = wMax > 0.02;
+      if (dof.enabled) { dof.uniforms.focus.value = camara.position.distanceTo(foco); dof.uniforms.aperture.value = 0.0011 * wMax; }
+    }
     if (composer) composer.render(); else renderer.render(scene, camara);
   }
 

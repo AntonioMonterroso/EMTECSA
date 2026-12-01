@@ -697,5 +697,5 @@ export function crearModelo(tipo, tam = 2.2) {
 }
 
 export function piezas() {
-  return { mats: mats(), transformador, aisladorPoste, crucetaMetal, cortacircuitos, cil, caja, en, rot };
+  return { mats: matsNuevos(), transformador, aisladorPoste, crucetaMetal, cortacircuitos, cil, caja, en, rot };
 }

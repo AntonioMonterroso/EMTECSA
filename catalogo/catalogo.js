@@ -811,7 +811,8 @@
     const pasos = $("#pasos");
     const fotos = $$(".banda-foto, .final-foto");
     const heroe = $("#inicio"), heroeIn = $(".heroe-in"), caps = $$(".heroe-cap");
-    const escenas = $$(".heroe-foto"), lienzoHeroe = $("#lienzo-heroe"), CLAVES = [0, 0.34, 0.64, 1];
+    const escenas = $$(".heroe-foto"), lienzoHeroe = $("#lienzo-heroe"), CLAVES = [0, 0.15, 0.27, 1];
+    const RANGOS = { 1: [0.11, 0.2], 2: [0.225, 0.31], 5: [0.375, 0.49], 6: [0.635, 0.75], 4: [0.775, 0.89], 3: [0.95, 1.01] };
     const suaveP = t => t * t * (3 - 2 * t);
     const pintarEscenas = ph => {
       if (lienzoHeroe.classList.contains("listo") && $(".heroe-fotos").classList.contains("tapadas")) return;
@@ -836,9 +837,7 @@
       const ph = QUIETO ? 0 : Math.max(0, Math.min(1, -rh.top / Math.max(1, rh.height - vh)));
       heroeIn.classList.toggle("oculto", ph > 0.12);
       pintarEscenas(ph);
-      caps[0].classList.toggle("activa", ph > 0.26 && ph < 0.46);
-      caps[1].classList.toggle("activa", ph > 0.56 && ph < 0.76);
-      caps[2].classList.toggle("activa", ph > 0.88);
+      caps.forEach(c => { const r = RANGOS[c.dataset.cap]; c.classList.toggle("activa", !!r && ph > r[0] && ph < r[1]); });
       let actual = -1;
       secciones.forEach((s, i) => { if (s && s.getBoundingClientRect().top < vh * 0.5) actual = i; });
       const enHeroe = rh.bottom > vh * 0.35;
@@ -996,6 +995,7 @@
     quitarEntrada();
 
     $("#chips").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) ponerFiltro(b.dataset.f); });
+    document.addEventListener("click", e => { const a = e.target.closest("[data-linea-ir]"); if (!a) return; e.preventDefault(); e.stopPropagation(); ponerFiltro(a.dataset.lineaIr); irA("#productos"); }, true);
     let tb;
     $("#buscar").addEventListener("input", e => { clearTimeout(tb); tb = setTimeout(() => { filtro.texto = e.target.value; pintarProductos(true); }, 140); });
     $("#productos-lista").addEventListener("click", e => {
