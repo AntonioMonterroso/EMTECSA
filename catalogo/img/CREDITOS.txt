@@ -16,3 +16,7 @@ Modelos y texturas 3D de Poly Haven (polyhaven.com), licencia CC0: uso libre, ta
 modelos/postes.glb             Modular Electricity Poles (piezas: poste de madera armado, transformador, crucetas, aisladores, cortacircuitos, tornillería), reducido a texturas de 1024
 modelos/texturas/concrete_wall_009-*  Concrete Wall 009
 modelos/texturas/rough_pine_door-*    Rough Pine Door
+motor-electrico.webp      images.unsplash.com/photo-1563456020111-f02d832ae94c
+paneles-solares.webp      images.unsplash.com/photo-1509391366360-2e959784a276
+lampara-solar.webp        images.unsplash.com/photo-1740805276608-ef60e2e468ba
+generador.webp            images.unsplash.com/photo-1780445392484-38a4852a1fd8

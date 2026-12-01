@@ -448,6 +448,191 @@ function bancoReal() {
   return g;
 }
 
+function matsNuevos() {
+  const m = mats();
+  if (m.nuevos) return m;
+  m.azulMotor = new THREE.MeshPhysicalMaterial({ color: 0x2c5b8c, metalness: 0.35, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+  m.acero = new THREE.MeshPhysicalMaterial({ color: 0xc9ced4, metalness: 1, roughness: 0.18 });
+  m.vidrio = new THREE.MeshPhysicalMaterial({ map: celdas(), color: 0xffffff, metalness: 0.2, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 });
+  m.led = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xfff1cc, emissiveIntensity: 1.6, roughness: 0.3 });
+  m.blanco = new THREE.MeshPhysicalMaterial({ color: 0xeef1f4, metalness: 0.1, roughness: 0.35, clearcoat: 0.6 });
+  m.amarillo = new THREE.MeshPhysicalMaterial({ color: 0xe0a92a, metalness: 0.2, roughness: 0.4, clearcoat: 0.6 });
+  m.pantalla = new THREE.MeshStandardMaterial({ color: 0x0d1a26, emissive: 0x2f7fb8, emissiveIntensity: 0.6, roughness: 0.2 });
+  m.rojo = new THREE.MeshStandardMaterial({ color: 0xb8312f, roughness: 0.45 });
+  m.nuevos = true;
+  return m;
+}
+
+function celdas() {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 832;
+  const x = c.getContext("2d");
+  x.fillStyle = "#c9d1da";
+  x.fillRect(0, 0, c.width, c.height);
+  const col = 6, fil = 10, mg = 10, w = (c.width - mg * (col + 1)) / col, h = (c.height - mg * (fil + 1)) / fil;
+  for (let i = 0; i < col; i++) for (let j = 0; j < fil; j++) {
+    const px = mg + i * (w + mg), py = mg + j * (h + mg);
+    const g = x.createLinearGradient(px, py, px + w, py + h);
+    g.addColorStop(0, "#0f2a52"); g.addColorStop(1, "#081a36");
+    x.fillStyle = g; x.fillRect(px, py, w, h);
+    x.fillStyle = "rgba(210,220,232,0.55)";
+    for (let k = 1; k <= 3; k++) x.fillRect(px + (w * k) / 4 - 1, py, 2, h);
+    x.fillStyle = "rgba(210,220,232,0.25)";
+    for (let k = 1; k < 8; k++) x.fillRect(px, py + (h * k) / 8, w, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function motor() {
+  const m = matsNuevos(), g = new THREE.Group();
+  const cuerpo = new THREE.Group();
+  cuerpo.add(torno(aletas(-0.55, 1.1, 14, 0.42, 0.5, 0.03), m.azulMotor, 64));
+  cuerpo.add(en(cil(0.47, 0.44, 0.12, m.azulMotor, 64), 0, 0.61, 0));
+  cuerpo.add(en(cil(0.44, 0.47, 0.12, m.azulMotor, 64), 0, -0.61, 0));
+  const tapa = torno([[0, 0], [0.44, 0], [0.45, 0.06], [0.43, 0.3], [0.3, 0.38], [0, 0.4]], m.pinturaOsc, 64);
+  cuerpo.add(en(tapa, 0, -0.98, 0));
+  tapa.rotation.x = Math.PI;
+  for (let i = 0; i < 18; i++) { const r = caja(0.012, 0.3, 0.06, m.negro); r.position.set(Math.cos((i / 18) * Math.PI * 2) * 0.43, -0.82, Math.sin((i / 18) * Math.PI * 2) * 0.43); r.rotation.y = -(i / 18) * Math.PI * 2; cuerpo.add(r); }
+  cuerpo.add(en(cil(0.09, 0.09, 0.06, m.acero, 32), 0, 0.7, 0));
+  cuerpo.add(en(cil(0.06, 0.06, 0.42, m.acero, 32), 0, 0.93, 0));
+  cuerpo.add(en(caja(0.02, 0.3, 0.025, m.negro), 0.06, 0.98, 0));
+  rot(cuerpo, 0, 0, -Math.PI / 2);
+  g.add(cuerpo);
+  const caj = new THREE.Group();
+  caj.add(caja(0.36, 0.2, 0.34, m.azulMotor));
+  caj.add(en(caja(0.38, 0.03, 0.36, m.azulMotor), 0, 0.115, 0));
+  for (const [x, z] of [[-0.15, -0.14], [0.15, -0.14], [-0.15, 0.14], [0.15, 0.14]]) caj.add(en(cil(0.015, 0.015, 0.02, m.acero, 12), x, 0.14, z));
+  caj.add(en(rot(cil(0.05, 0.05, 0.1, m.negro, 24), 0, 0, Math.PI / 2), 0.22, 0, 0));
+  g.add(en(caj, 0.05, 0.56, 0));
+  g.add(en(caja(0.26, 0.012, 0.16, m.placa), -0.25, 0.47, 0.25));
+  for (const x of [-0.3, 0.3]) {
+    const pata = new THREE.Group();
+    pata.add(en(caja(0.12, 0.3, 0.7, m.azulMotor), 0, -0.4, 0));
+    pata.add(en(caja(0.2, 0.05, 0.9, m.azulMotor), 0, -0.57, 0));
+    for (const z of [-0.36, 0.36]) pata.add(en(cil(0.035, 0.035, 0.06, m.acero, 6), 0, -0.53, z));
+    g.add(en(pata, x, 0, 0));
+  }
+  g.add(rot(en(malla(new THREE.TorusGeometry(0.07, 0.018, 12, 28), m.acero), 0, 0.6, 0), 0, Math.PI / 2, 0));
+  return g;
+}
+
+function estator() {
+  const m = matsNuevos(), g = new THREE.Group();
+  const ext = 0.8, int = 0.5, largo = 0.7;
+  const forma = new THREE.Shape(); forma.absarc(0, 0, ext, 0, Math.PI * 2, false);
+  const hueco = new THREE.Path(); hueco.absarc(0, 0, int, 0, Math.PI * 2, true); forma.holes.push(hueco);
+  const nucleo = malla(new THREE.ExtrudeGeometry(forma, { depth: largo, bevelEnabled: false, curveSegments: 72 }), m.galvOsc);
+  nucleo.position.z = -largo / 2;
+  g.add(nucleo);
+  for (let k = 0; k < 9; k++) g.add(en(malla(new THREE.TorusGeometry((ext + int) / 2 + 0.16, 0.012, 8, 96), m.galv), 0, 0, -largo / 2 + (k * largo) / 8));
+  const n = 24;
+  for (const lado of [-1, 1]) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const b = malla(new THREE.TorusGeometry(0.11, 0.045, 10, 20, Math.PI), m.cobre);
+      b.position.set(Math.cos(a) * (int + 0.08), Math.sin(a) * (int + 0.08), lado * (largo / 2));
+      b.rotation.set(0, lado > 0 ? 0 : Math.PI, a + Math.PI / 2);
+      g.add(b);
+    }
+    g.add(en(malla(new THREE.TorusGeometry(int + 0.1, 0.06, 16, 96), m.cobre), 0, 0, lado * (largo / 2 + 0.06)));
+  }
+  for (let i = 0; i < 3; i++) { const c = cil(0.022, 0.022, 0.5, [m.rojo, m.negro, m.amarillo][i], 12); c.position.set(0.55 + i * 0.07, 0.62, 0.55); c.rotation.x = Math.PI / 2.6; g.add(c); }
+  return rot(g, 0.35, -0.6, 0);
+}
+
+function panelSolar() {
+  const m = matsNuevos(), g = new THREE.Group();
+  const p = new THREE.Group();
+  p.add(caja(1.0, 0.035, 1.64, m.vidrio));
+  p.add(en(caja(1.06, 0.07, 0.04, m.alu), 0, -0.01, 0.84));
+  p.add(en(caja(1.06, 0.07, 0.04, m.alu), 0, -0.01, -0.84));
+  p.add(en(caja(0.04, 0.07, 1.72, m.alu), 0.52, -0.01, 0));
+  p.add(en(caja(0.04, 0.07, 1.72, m.alu), -0.52, -0.01, 0));
+  p.add(en(caja(0.16, 0.04, 0.12, m.negro), 0, -0.06, -0.55));
+  rot(p, 0.5, 0, 0);
+  g.add(en(p, 0, 0.55, 0));
+  for (const x of [-0.4, 0.4]) {
+    g.add(en(caja(0.05, 0.05, 1.6, m.alu), x, -0.3, 0));
+    g.add(en(caja(0.045, 0.46, 0.045, m.alu), x, -0.07, 0.62));
+    g.add(en(caja(0.045, 1.12, 0.045, m.alu), x, 0.26, -0.62));
+    g.add(en(rot(caja(0.035, 1.7, 0.035, m.alu), -0.82, 0, 0), x, 0.28, 0));
+  }
+  return rot(g, 0, 0.6, 0);
+}
+
+function lamparaSolar() {
+  const m = matsNuevos(), g = new THREE.Group();
+  g.add(en(cil(0.05, 0.07, 2.2, m.galv, 32), 0, -0.3, 0));
+  const brazo = cil(0.03, 0.03, 0.85, m.galv, 24);
+  g.add(en(rot(brazo, 0, 0, -1.25), 0.4, 0.7, 0));
+  const cab = new THREE.Group();
+  const carcasa = malla(new THREE.SphereGeometry(0.5, 48, 16), m.blanco);
+  carcasa.scale.set(0.9, 0.16, 0.42);
+  cab.add(carcasa);
+  const led = caja(0.55, 0.02, 0.26, m.led);
+  cab.add(en(led, 0.05, -0.06, 0));
+  g.add(en(rot(cab, 0, 0, 0.12), 1.05, 0.86, 0));
+  const pan = new THREE.Group();
+  pan.add(caja(0.7, 0.03, 0.5, m.vidrio));
+  pan.add(en(caja(0.74, 0.05, 0.03, m.alu), 0, -0.01, 0.26));
+  pan.add(en(caja(0.74, 0.05, 0.03, m.alu), 0, -0.01, -0.26));
+  g.add(en(rot(pan, 0, 0, 0.45), -0.12, 0.98, 0));
+  g.add(en(caja(0.2, 0.3, 0.14, m.blanco), 0.0, 0.45, 0.1));
+  return rot(g, 0, -0.5, 0);
+}
+
+function inversor() {
+  const m = matsNuevos(), g = new THREE.Group();
+  g.add(caja(0.9, 1.2, 0.3, m.blanco));
+  g.add(en(caja(0.92, 0.05, 0.32, m.pinturaOsc), 0, 0.6, 0));
+  g.add(en(caja(0.38, 0.22, 0.02, m.pantalla), 0, 0.25, 0.16));
+  for (let i = 0; i < 3; i++) g.add(en(cil(0.025, 0.025, 0.02, [m.led, m.amarillo, m.rojo][i], 16), -0.12 + i * 0.12, 0.05, 0.16).rotateX(Math.PI / 2));
+  for (let i = 0; i < 4; i++) g.add(en(cil(0.045, 0.045, 0.1, m.negro, 20), -0.27 + i * 0.18, -0.65, 0.02));
+  for (let i = 0; i < 6; i++) g.add(en(caja(0.6, 0.012, 0.02, m.pinturaOsc), 0, -0.25 - i * 0.05, 0.155));
+  return rot(g, 0, -0.45, 0);
+}
+
+function generador() {
+  const m = matsNuevos(), g = new THREE.Group();
+  g.add(en(caja(1.9, 1.0, 0.95, m.amarillo), 0, 0.1, 0));
+  g.add(en(caja(2.0, 0.12, 1.0, m.negro), 0, -0.46, 0));
+  g.add(en(caja(1.95, 0.05, 1.0, m.amarillo), 0, 0.62, 0));
+  for (const x of [-0.55, 0.35]) {
+    g.add(en(caja(0.7, 0.8, 0.01, m.amarillo), x, 0.1, 0.481));
+    for (let i = 0; i < 8; i++) g.add(en(caja(0.55, 0.02, 0.01, m.pinturaOsc), x, -0.15 + i * 0.07, 0.49));
+    g.add(en(caja(0.04, 0.12, 0.04, m.negro), x + 0.3, 0.1, 0.5));
+  }
+  g.add(en(caja(0.26, 0.2, 0.02, m.pantalla), 0.8, 0.35, 0.485));
+  g.add(en(cil(0.06, 0.06, 0.25, m.galvOsc, 24), 0.7, 0.78, -0.2));
+  for (let i = 0; i < 4; i++) g.add(en(caja(0.12, 0.06, 0.14, m.negro), -0.85 + (i % 2) * 1.7, -0.55, i < 2 ? 0.35 : -0.35));
+  return rot(g, 0, -0.55, 0);
+}
+
+function filtro() {
+  const m = matsNuevos(), g = new THREE.Group();
+  g.add(torno([[0, 0], [0.32, 0], [0.36, 0.05], [0.36, 0.86], [0.33, 0.92], [0.12, 0.95], [0, 0.95]], m.azulMotor, 64));
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; const r = caja(0.03, 0.08, 0.05, m.azulMotor); r.position.set(Math.cos(a) * 0.37, 0.85, Math.sin(a) * 0.37); r.rotation.y = -a; g.add(r); }
+  g.add(en(cil(0.34, 0.34, 0.05, m.acero, 64), 0, -0.02, 0));
+  g.add(en(cil(0.28, 0.28, 0.03, m.negro, 64), 0, -0.05, 0));
+  g.add(en(cil(0.09, 0.09, 0.06, m.acero, 32), 0, -0.07, 0));
+  g.add(en(caja(0.3, 0.3, 0.005, m.placa), 0, 0.45, 0.355));
+  return rot(g, Math.PI, 0.3, 0.35);
+}
+
+function bateria() {
+  const m = matsNuevos(), g = new THREE.Group();
+  g.add(caja(1.0, 0.7, 0.55, m.negro));
+  g.add(en(caja(1.02, 0.08, 0.57, m.pinturaOsc), 0, 0.39, 0));
+  g.add(en(cil(0.06, 0.07, 0.12, m.rojo, 24), 0.33, 0.48, 0));
+  g.add(en(cil(0.06, 0.07, 0.12, m.galvOsc, 24), -0.33, 0.48, 0));
+  g.add(en(caja(0.5, 0.18, 0.005, m.amarillo), 0, 0.08, 0.278));
+  g.add(en(rot(malla(new THREE.TorusGeometry(0.22, 0.018, 10, 32, Math.PI), m.negro), 0, 0, 0), 0, 0.43, 0));
+  return rot(g, 0.25, -0.55, 0);
+}
+
 const FAB = {
   "transformador": () => { const t = pz("transformer_01"); return t ? envolver(t) : transformador(); },
   "banco": () => (PZ ? bancoReal() : banco()),
@@ -466,7 +651,15 @@ const FAB = {
   "aislador-suspension": () => { const r = pz("insulator_02"); return r ? envolver(r, 0, -0.9, 0) : aisladorSuspension(); },
   "aislador-carrete": aisladorCarrete,
   "cortacircuitos": () => { const r = pz("fuse_01"); return r ? envolver(r, 0, -0.6, 0) : cortacircuitos(); },
-  "fusible": fusible
+  "fusible": fusible,
+  "motor": motor,
+  "estator": estator,
+  "panel-solar": panelSolar,
+  "lampara-solar": lamparaSolar,
+  "inversor": inversor,
+  "generador": generador,
+  "filtro": filtro,
+  "bateria": bateria
 };
 
 function partesDe(raiz) {

@@ -285,7 +285,11 @@
     cruceros: ["ai-poste", "he-perno", "he-tornillo", "he-arandela"],
     herrajes: ["he-tuerca", "he-arandela", "ai-suspension", "he-retencion"],
     aislamiento: ["ai-tubo", "ai-fusible", "he-grillete", "he-grapa-susp"],
-    conexion: ["co-cuna", "co-ampact", "co-pica", "co-grapa-tierra"]
+    conexion: ["co-cuna", "co-ampact", "co-pica", "co-grapa-tierra"],
+    solar: ["so-inversor", "so-sistema", "la-calle"],
+    lamparas: ["la-poste", "so-panel"],
+    motores: ["mo-rebobinado", "mo-monofasico", "mo-trifasico"],
+    generadores: ["ge-filtro", "ge-bateria", "ge-avr", "ge-mantenimiento"]
   };
   const giroUrl = {};
   function ponerGiro(el, tipo) {
