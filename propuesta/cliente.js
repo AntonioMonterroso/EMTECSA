@@ -261,10 +261,10 @@
       ${o.extras.length ? `<p class="esc-t">Extras · si los quiere</p>${o.extras.map(x => `<label class="esc-f"><input type="checkbox" name="ex" value="${esc(x.id)}" ${el.eleccion.extras.includes(x.id) ? "checked" : ""}><span><b>${esc(x.nombre)}</b></span><b class="e-cifra">+ ${esc(M(x.monto))}</b></label>`).join("")}` : ""}</div>`;
   }
   function partidasHTML(d) {
-    const fila = p => `<div class="pr"><span class="pr-d"><b>${esc(p.d)}</b><small>${esc(cant(p.c))} × ${esc(M(p.u))}</small></span><b class="e-cifra">${esc(M(p.t))}</b></div>`;
+    const fila = p => `<div class="pr"><span class="pr-d"><b>${esc(p.d)}</b></span><b class="e-cifra">${esc(cant(p.c))}</b></div>`;
     if (!d.opciones) return d.partidas.map(fila).join("");
     const gs = Object.keys(d.opciones.grupos);
-    return gs.map(g => { const l = d.partidas.filter(p => (p.g || "") === g); if (!l.length) return ""; return `<p class="gr-t ${g ? (g[0] === "o" ? "op" : "ex") : ""}"><span>${esc(d.opciones.grupos[g])}</span><small>${esc(M(l.reduce((a, p) => a + p.t, 0)))}</small></p>` + l.map(fila).join(""); }).join("");
+    return gs.map(g => { const l = d.partidas.filter(p => (p.g || "") === g); if (!l.length) return ""; return `<p class="gr-t ${g ? (g[0] === "o" ? "op" : "ex") : ""}"><span>${esc(d.opciones.grupos[g])}</span></p>` + l.map(fila).join(""); }).join("");
   }
 
   const pctT = n => `${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}\u00a0%`;
@@ -284,9 +284,9 @@
     if (!(Number(d.version) > 1) || !cm) return "";
     const fila = (sig, x, extra) => `<div class="pr"><span class="pr-d"><b>${sig} ${esc(x.d)}</b><small>${extra}</small></span></div>`;
     const lis = [
-      ...(cm.agregados || []).map(x => fila("+", x, `Se agregó: ${esc(cant(x.c))} × ${esc(M(x.u))} = ${esc(M(x.t))}`)),
-      ...(cm.quitados || []).map(x => fila("−", x, `Se quitó: era ${esc(cant(x.c))} × ${esc(M(x.u))} = ${esc(M(x.t))}`)),
-      ...(cm.cambiados || []).map(x => fila("•", x, `${x.antes.c !== x.ahora.c ? `Cantidad: ${esc(cant(x.antes.c))} → ${esc(cant(x.ahora.c))}. ` : ""}${x.antes.u !== x.ahora.u ? `Precio: ${esc(M(x.antes.u))} → ${esc(M(x.ahora.u))}. ` : ""}Total del renglón: ${esc(M(x.antes.t))} → ${esc(M(x.ahora.t))}`))
+      ...(cm.agregados || []).map(x => fila("+", x, `Se agregó · cantidad ${esc(cant(x.c))}`)),
+      ...(cm.quitados || []).map(x => fila("−", x, `Se quitó · era cantidad ${esc(cant(x.c))}`)),
+      ...(cm.cambiados || []).map(x => fila("•", x, `Cantidad: ${esc(cant(x.antes.c))} → ${esc(cant(x.ahora.c))}`))
     ];
     const cambioT = cm.total_antes != null && cm.total_ahora != null && cm.total_antes !== cm.total_ahora;
     const n = lis.length + (cm.otros || []).length;
@@ -350,7 +350,8 @@
     const prop = arch.find(a => a.cual === "propuesta"), expd = arch.find(a => a.cual === "expediente");
     const fila = (k, v, cl = "") => `<div class="${cl}"><span>${k}</span><b>${esc(v)}</b></div>`;
     const lista = l => `<ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
-    const cond = [["Forma de pago", d.condiciones && d.condiciones.forma_pago], ["Tiempo de entrega", d.condiciones && d.condiciones.tiempo_entrega], ["Garantía", d.condiciones && d.condiciones.garantia]].filter(x => x[1]);
+    const cd = d.condiciones || {};
+    const cond = [["Forma de pago", cd.forma_pago], ["Tiempo de entrega", [cd.tiempo_entrega, cd.tiempo_entrega && cd.nota_entrega].filter(Boolean).join(" ")], ["Garantía", cd.garantia], ...(cd.lista && cd.lista.length ? [["Condiciones generales", cd.lista]] : [])].filter(x => x[1] && x[1].length);
     const nPart = d.partidas.length + (d.cargos || []).length;
     raiz.innerHTML = `
       <section class="hero-c">
@@ -383,15 +384,15 @@
         </aside>
         <div class="princ">
           ${versionHTML()}
-          <details class="pc-caja plg" ${window.innerWidth >= 900 ? "open" : ""}><summary><span><h2>Detalle de precios</h2><small>${nPart} ${nPart === 1 ? "renglón" : "renglones"}</small></span><span class="chev">${ico("chev", 18)}</span></summary>
+          <details class="pc-caja plg" ${window.innerWidth >= 900 ? "open" : ""}><summary><span><h2>Lo que se cotiza</h2><small>${nPart} ${nPart === 1 ? "renglón" : "renglones"} · cantidad a la derecha</small></span><span class="chev">${ico("chev", 18)}</span></summary>
             <div class="part">${partidasHTML(d)}
-              ${(d.cargos || []).map(g => `<div class="pr"><span class="pr-d"><b>${esc(g.d)}</b><small>Transporte y equipo</small></span><b class="e-cifra">${esc(M(g.m))}</b></div>`).join("")}</div>
+              ${(d.cargos || []).map(g => `<div class="pr"><span class="pr-d"><b>${esc(g.d)}</b><small>Transporte y equipo</small></span></div>`).join("")}</div>
             <div class="tots">${d.opciones ? `<p class="suave chico" style="margin:0 0 4px">${d.opciones.lista.length ? "Los totales de cada opción están arriba, junto al botón de aprobar." : "Los extras se suman al total si los escoge."}</p>` : ""}${d.opciones && d.opciones.lista.length ? "" : fila("Subtotal", M(t.subtotal + (t.cargos || 0)))}${t.imp_pct != null ? fila(`Imprevistos y administración ${cant(t.imp_pct)} %`, M(t.imprevistos)) : ""}${t.descuento ? fila(`Descuento${t.desc_pct != null ? " " + cant(t.desc_pct) + " %" : ""}`, "− " + M(t.descuento)) : ""}${t.con_iva ? fila("Total sin IVA", M(t.neto)) + fila("IVA 12 %", M(t.iva)) : ""}${fila(t.con_iva ? "Total con IVA" : "Total", M(t.total), "g")}</div>
           </details>
           ${d.incluye.length || d.excluye.length ? `<details class="pc-caja plg"><summary><span><h2>Lo que incluye</h2><small>${d.incluye.length} ${d.incluye.length === 1 ? "punto" : "puntos"}${d.excluye.length ? ` · ${d.excluye.length} no incluidos` : ""}</small></span><span class="chev">${ico("chev", 18)}</span></summary>
-            ${d.incluye.length ? `<div class="alc"><h3>Incluye</h3>${lista(d.incluye)}</div>` : ""}${d.excluye.length ? `<div class="alc no"><h3>No incluye</h3>${lista(d.excluye)}</div>` : ""}</details>` : ""}
+            ${d.incluye.length ? `<div class="alc"><h3>Incluye</h3>${lista(d.incluye)}</div>` : ""}${d.excluye.length ? `<div class="alc no"><h3>No incluye</h3>${lista(d.excluye)}${d.nota_excluye ? `<p class="suave chico alc-nota">${esc(d.nota_excluye)}</p>` : ""}</div>` : ""}</details>` : ""}
           ${cond.length || d.notas ? `<details class="pc-caja plg"><summary><span><h2>Condiciones</h2><small>${cond.map(x => x[0]).join(" · ") || "Notas"}</small></span><span class="chev">${ico("chev", 18)}</span></summary>
-            <dl class="cond">${cond.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}${d.notas ? `<div><dt>Notas</dt><dd>${esc(d.notas)}</dd></div>` : ""}</dl></details>` : ""}
+            <dl class="cond">${cond.map(([k, v]) => `<div><dt>${k}</dt><dd>${Array.isArray(v) ? lista(v) : esc(v)}</dd></div>`).join("")}${d.notas ? `<div><dt>Notas</dt><dd>${esc(d.notas)}</dd></div>` : ""}</dl></details>` : ""}
           ${contratosHTML()}
           ${cambiosHTML()}
           ${estimacionesHTML()}

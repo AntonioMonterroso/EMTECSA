@@ -121,22 +121,32 @@ window.EMT_DOCUMENTOS = (() => {
 
   async function armarContrato(o, d0, alCambiar) {
     const { modal, esc, cerrarCapas, aviso } = A();
-    const plantilla = await D.plantillaContrato();
+    const pls = { formal: await D.plantillaContrato("formal"), informal: await D.plantillaContrato("informal") };
     const base = d0 ? d0.datos : { ...(await D.datosContrato(o)), numero: ((await D.proximosNumeros().catch(() => ({}))).ct || {}).siguiente || "" };
+    let tipoC = (d0 && d0.datos.tipo_contrato) || "formal";
     let editado = !!d0;
     modal({
       titulo: d0 ? `Cambiar el contrato ${d0.numero}` : "Contrato de obra", guardarTxt: "Guardar",
-      cuerpo: `<div class="f-fila"><label class="f-campo">Representante del cliente<input name="rep" value="${esc(base.cliente_representante || "")}" autocomplete="off"></label><label class="f-campo">Puesto<input name="puesto" value="${esc(base.cliente_puesto || "")}" autocomplete="off" placeholder="Gerente general"></label></div>
-        <label class="f-campo">Texto del contrato<textarea name="texto" rows="16" class="contrato-t">${esc(d0 ? d0.datos.texto : D.llenarContrato(plantilla, base))}</textarea><small>Ya trae los datos de la obra. Lo que diga «______» falta llenarlo. El texto base se cambia en Empresa.</small></label>`,
+      cuerpo: `<div class="f-campo"><span>Tipo de contrato</span><div class="seg ancho" role="group" aria-label="Tipo de contrato"><button type="button" data-tipo-c="formal" aria-pressed="${tipoC === "formal"}">Formal · 6 hojas</button><button type="button" data-tipo-c="informal" aria-pressed="${tipoC === "informal"}">Informal · 2 hojas</button></div></div>
+        <div class="f-fila"><label class="f-campo">Representante legal del cliente<input name="rep" value="${esc(base.cliente_representante || "")}" autocomplete="off"></label><label class="f-campo">Calidad con que actúa<input name="puesto" value="${esc(base.cliente_puesto || "")}" autocomplete="off" placeholder="Gerente General y Representante Legal"></label></div>
+        <label class="f-campo">DPI del representante legal<input name="dpi" value="${esc(base.cliente_rep_dpi || "")}" inputmode="numeric" autocomplete="off" placeholder="0000 00000 0000"></label>
+        <label class="f-campo">Texto del contrato<textarea name="texto" rows="16" class="contrato-t" data-orto>${esc(d0 ? d0.datos.texto : D.llenarContrato(pls[tipoC], base))}</textarea><small>Ya trae los datos de la empresa cliente y de la obra. Lo que diga «______» falta llenarlo. Los textos base se cambian en Empresa.</small></label>`,
       alAbrir: (f, mm) => {
         mm.classList.add("modal-ancho");
         f.texto.addEventListener("input", () => { editado = true; });
-        const rehacer = () => { if (editado) return; f.texto.value = D.llenarContrato(plantilla, { ...base, cliente_representante: f.rep.value, cliente_puesto: f.puesto.value }); };
-        f.rep.addEventListener("input", rehacer); f.puesto.addEventListener("input", rehacer);
+        const llenarTxt = () => { f.texto.value = D.llenarContrato(pls[tipoC], { ...base, cliente_representante: f.rep.value, cliente_puesto: f.puesto.value, cliente_rep_dpi: f.dpi.value }); };
+        const rehacer = () => { if (!editado) llenarTxt(); };
+        f.rep.addEventListener("input", rehacer); f.puesto.addEventListener("input", rehacer); f.dpi.addEventListener("input", rehacer);
+        mm.addEventListener("click", ev => {
+          const b = ev.target.closest("[data-tipo-c]"); if (!b || b.dataset.tipoC === tipoC) return;
+          const cambiar = () => { tipoC = b.dataset.tipoC; mm.querySelectorAll("[data-tipo-c]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); editado = false; llenarTxt(); };
+          if (!editado || b.dataset.confirma) { delete b.dataset.confirma; cambiar(); return; }
+          b.dataset.confirma = "1"; aviso("Tóquelo otra vez para cambiarlo: el texto se arma de nuevo y se pierde lo que cambió a mano.", "mal");
+        });
       },
       alGuardar: async f => {
         const texto = f.texto.value.trim(); if (texto.length < 50) throw new Error("El contrato quedó muy corto.");
-        const id = await D.guardarDocumento(o, { id: d0 ? d0.id : null, tipo: "contrato", datos: { ...base, cliente_representante: f.rep.value.trim(), cliente_puesto: f.puesto.value.trim(), texto, ...(d0 ? { numero: d0.numero } : {}) } });
+        const id = await D.guardarDocumento(o, { id: d0 ? d0.id : null, tipo: "contrato", datos: { ...base, tipo_contrato: tipoC, cliente_representante: f.rep.value.trim(), cliente_puesto: f.puesto.value.trim(), cliente_rep_dpi: f.dpi.value.trim(), texto, ...(d0 ? { numero: d0.numero } : {}) } });
         if (!d0 && base.numero) { const dn = await D.docObra(id); if (dn.numero !== base.numero && texto.includes(base.numero)) await D.guardarDocumento(o, { id, tipo: "contrato", datos: { ...dn.datos, texto: texto.split(base.numero).join(dn.numero) } }); }
         cerrarCapas(); aviso("Contrato guardado."); if (alCambiar) await alCambiar(); abrir(o, id, alCambiar);
       }

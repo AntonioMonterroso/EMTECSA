@@ -116,6 +116,9 @@ window.EMT_COTIZACIONES = (() => {
     const obraId = await D.obraDeCotizacion(id);
     const puedeObra = D.puede(p, "editarObra");
     const c = JSON.parse(JSON.stringify(orig));
+    const empT = await D.empresa().catch(() => ({}));
+    c.condiciones = c.condiciones || {};
+    if (c.estado === "borrador" && !Array.isArray(c.condiciones.lista)) c.condiciones = { ...D.textosDe(empT), ...c.condiciones };
     let sucio = false;
     const fijo = () => c.estado !== "borrador" || !puede;
     const marcar = () => { sucio = true; const s = $("[data-estado-guardado]", v); if (s) { s.textContent = "Cambios sin guardar"; s.className = "guardado sin"; } };
@@ -132,6 +135,7 @@ window.EMT_COTIZACIONES = (() => {
         </div>
         <nav class="pasos4" data-pasos4 aria-label="Pasos de la cotización"></nav>
         <div class="pasos-cot" data-pasos data-en-paso="4"></div>
+        <div class="desc-aut-caja" data-aprob data-en-paso="4"></div>
         <div class="desc-aut-caja" data-desc-aut></div>
         <div class="nota-fija" data-nota-fija data-en-paso="4" hidden>${ico("shield", 18)}<span></span></div>
         <section class="caja prev-cot" data-en-paso="4">
@@ -154,7 +158,7 @@ window.EMT_COTIZACIONES = (() => {
             <section class="caja" data-en-paso="2">
               <div class="caja-cab"><h2>Lo que se cotiza</h2><span class="suave" data-n-part></span>${puede ? `<button class="s-btn suave-b chico" type="button" data-opciones>${ico("layers", 14)}Opciones y extras</button>` : ""}</div>
               <div class="partidas" data-partidas></div>
-              <div class="f-agregar"><label class="agregar-a" data-agregar-a-l hidden><span>Agregar a</span><select data-agregar-a></select></label><span class="f-busca">${ico("search", 15)}<input data-busca-est placeholder="Agregar: escriba estructura, kV o kVA" autocomplete="off" aria-label="Agregar estructura"></span><div class="f-res" data-res-est hidden></div></div>
+              <div class="f-agregar"><label class="agregar-a" data-agregar-a-l hidden><span>Agregar a</span><select data-agregar-a></select></label><span class="f-busca">${ico("search", 15)}<input data-busca-est placeholder="Agregar: escriba estructura, kV o kVA" autocomplete="off" aria-label="Agregar estructura"></span><div class="f-res" data-res-est hidden></div></div>${puede ? `<button class="s-btn suave-b chico mano-b" type="button" data-mano>${ico("hammer", 14)}Agregar mano de obra</button>` : ""}
             </section>
             <details class="caja plegable" data-pl="cargos" data-en-paso="3" ${ab("cargos", true)}><summary><span class="pl-t"><h2>Transporte y equipo</h2><span class="suave" data-res-cargos></span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
               <div class="cargos" data-cargos></div>
@@ -163,11 +167,15 @@ window.EMT_COTIZACIONES = (() => {
             <p class="mas-t" data-en-paso="4">Más</p>
             <details class="caja plegable" data-pl="pdf" data-en-paso="4" ${ab("pdf", false)}><summary><span class="pl-t"><h2>Lo que dice la propuesta</h2><span class="suave" data-res-pdf></span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
               <div class="f-campo"><span>Foto de la portada</span><div class="fotos-p" role="radiogroup" aria-label="Foto de la portada">${window.EMT_PDF.FOTOS.map(([id, n]) => `<label class="foto-p"><input type="radio" name="foto" value="${id}" data-foto ${(c.foto || "torre-luna-2") === id ? "checked" : ""}><img src="../img/${id}.jpg" alt="" loading="lazy"><span>${esc(n)}</span></label>`).join("")}</div></div>
-              <div class="f-fila"><label class="f-campo">El trabajo incluye<textarea data-c="alcance_incluye" rows="4" placeholder="Uno por línea">${esc(c.alcance_incluye || "")}</textarea></label>
-              <label class="f-campo">No incluye<textarea data-c="alcance_excluye" rows="4" placeholder="Uno por línea">${esc(c.alcance_excluye || "")}</textarea></label></div>
-              <label class="f-campo">Forma de pago<textarea data-cond="forma_pago" rows="2">${esc((c.condiciones || {}).forma_pago || "")}</textarea></label>
-              <div class="f-fila"><label class="f-campo">Tiempo de entrega<textarea data-cond="tiempo_entrega" rows="2">${esc((c.condiciones || {}).tiempo_entrega || "")}</textarea></label>
-              <label class="f-campo">Garantía<textarea data-cond="garantia" rows="2">${esc((c.condiciones || {}).garantia || "")}</textarea></label></div>
+              <div class="f-campo"><span>El trabajo incluye</span><div class="inc-auto" data-inc-auto></div><small>Sale solo de lo que se cotiza. Quite la marca a lo que no quiera mostrar.</small></div>
+              <label class="f-campo">Además incluye<textarea data-c="alcance_incluye" rows="2" placeholder="Uno por línea">${esc(c.alcance_incluye || "")}</textarea></label>
+              <label class="f-campo">No incluye<textarea data-c="alcance_excluye" rows="4" placeholder="Uno por línea">${esc(c.alcance_excluye || "")}</textarea></label>
+              <label class="f-campo">Nota debajo de «No incluye»<textarea data-cond="nota_excluye" rows="2">${esc(c.condiciones.nota_excluye || "")}</textarea></label>
+              <label class="f-campo">Forma de pago<textarea data-cond="forma_pago" rows="2">${esc(c.condiciones.forma_pago || "")}</textarea></label>
+              <div class="f-fila"><label class="f-campo">Tiempo de entrega<textarea data-cond="tiempo_entrega" rows="2">${esc(c.condiciones.tiempo_entrega || "")}</textarea></label>
+              <label class="f-campo">Garantía<textarea data-cond="garantia" rows="2">${esc(c.condiciones.garantia || "")}</textarea></label></div>
+              <label class="f-campo">Desde cuándo corre el tiempo de entrega<textarea data-cond="nota_entrega" rows="3">${esc(c.condiciones.nota_entrega || "")}</textarea></label>
+              <div class="f-campo"><span>Condiciones generales</span><div class="cargos" data-cond-lista></div>${puede ? `<button class="s-btn suave-b chico" type="button" data-cond-agregar>${ico("plus", 14)}Agregar condición</button>` : ""}</div>
             </div></details>
             </fieldset>
             <details class="caja plegable" data-pl="expediente" data-en-paso="4" ${ab("expediente", false)}><summary><span class="pl-t"><h2>Expediente</h2><span class="suave" data-res-exp>Todo en un solo PDF</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-exp></div></details>
@@ -244,7 +252,32 @@ window.EMT_COTIZACIONES = (() => {
       }
       if (a.estado === "rechazado") box.innerHTML = `<p class="desc-aut">${ico("alerta", 15)}<span>Gerencia no autorizó ${esc(descTxt(a))} de descuento${a.nota ? `: «${esc(a.nota)}»` : ""}. Cambie el descuento o pida otra vez.</span></p>`;
     };
+    const puedeAprobar = D.puede(p, "aprobarCotizacion");
+    const mismoTotal = a => a && Math.abs(Number(a.total) - Number(k.total)) < 0.005;
+    const aprobOk = () => puedeAprobar || (c.aprobacion && c.aprobacion.estado === "aprobada" && mismoTotal(c.aprobacion));
+    const pintarAprob = () => {
+      const box = $("[data-aprob]", v); if (!box) return;
+      const a = c.aprobacion;
+      if (c.estado !== "borrador" || !a) { box.innerHTML = ""; return; }
+      if (a.estado === "aprobada") { box.innerHTML = mismoTotal(a) ? `<p class="desc-aut verde">${ico("check", 15)}<span>Aprobada por ${esc(a.por || "gerencia")}. Ya se puede mandar al cliente.</span></p>` : `<p class="desc-aut">${ico("alerta", 15)}<span>El total cambió desde que gerencia la aprobó. Hay que pedir la aprobación otra vez.</span></p>`; return; }
+      if (a.estado === "regresada") { box.innerHTML = `<p class="desc-aut">${ico("alerta", 15)}<span>Gerencia la regresó${a.nota ? `: «${esc(a.nota)}»` : ""}. Haga los cambios y pida la aprobación otra vez.</span></p>`; return; }
+      if (a.estado === "pendiente") box.innerHTML = `<div class="desc-aut azul">${ico("clock", 15)}<span>${puedeAprobar ? `${esc(a.pedido_por || "Ventas")} pide aprobar esta cotización por ${esc(Q(a.total))}.${a.nota ? ` «${esc(a.nota)}»` : ""}` : `Esperando que gerencia apruebe la cotización.`}</span>${puedeAprobar ? `<span class="fila-b"><button class="s-btn suave-b chico" type="button" data-aprob-no>Regresar</button><button class="s-btn lleno chico" type="button" data-aprob-si>Aprobar</button></span>` : ""}</div>`;
+    };
+    const revisarAprobacion = async () => {
+      if (aprobOk()) return true;
+      const a = c.aprobacion;
+      if (a && a.estado === "pendiente" && mismoTotal(a)) { aviso("La cotización está esperando la aprobación de gerencia.", "mal"); return false; }
+      A().modal({ titulo: "Pedir aprobación a gerencia", guardarTxt: "Pedir aprobación",
+        cuerpo: `<p class="suave" style="font-size:15px">Antes de mandarla al cliente, gerencia la revisa. Le llega el aviso en Hoy y en el teléfono. Cuando la apruebe, aquí mismo la puede mandar.</p><label class="f-campo">Nota para gerencia <small>opcional</small><input name="nota" autocomplete="off" placeholder="Por ejemplo: el cliente pide respuesta hoy"></label>`,
+        alGuardar: async f => {
+          const ap = { estado: "pendiente", pedido_por: A().sesion().perfil.nombre, pedido_por_id: A().sesion().perfil.id || null, fecha: new Date().toISOString(), total: k.total, nota: f.nota.value.trim() || null };
+          await D.ponerAprobacion(c.id, ap); c.aprobacion = ap; orig.aprobacion = ap;
+          A().cerrarCapas(); aviso("Listo: se le pidió a gerencia."); pintarAprob(); pintarPasos4();
+        } });
+      return false;
+    };
     const revisarAntesDeMandar = async () => {
+      if (!(await revisarAprobacion())) return false;
       if (D.puede(p, "autorizarDescuento") || D.descuentoAutorizado(c)) return true;
       const r = await D.revisarDescuento(c.id);
       if (!r || !r.bajo) return true;
@@ -258,7 +291,7 @@ window.EMT_COTIZACIONES = (() => {
     const congelar = () => {
       const kb = D.calcularCotizacion({ ...c, estado: "borrador" }, cat, { todo: true });
       c.precios_fijos = Object.fromEntries(kb.materiales.map(m => [m.material.id, { costo: m.costoU, precio: m.precioU, origen: m.origen, pct: m.pct }]));
-      c.partidas = kb.partidas.map(pp => ({ estructura_id: pp.estructura_id || null, material_id: pp.material_id || null, materiales: pp.materiales || null, descripcion: pp.descripcion, cantidad: pp.cantidad, costo_materiales: pp.costo_materiales, mano_obra: pp.mano_obra, precio_unitario: pp.precio_unitario, del_plano: !!pp.del_plano, grupo: pp.grupo || null }));
+      c.partidas = kb.partidas.map(pp => ({ estructura_id: pp.estructura_id || null, material_id: pp.material_id || null, materiales: pp.materiales || null, descripcion: pp.descripcion, cantidad: pp.cantidad, costo_materiales: pp.costo_materiales, mano_obra: pp.mano_obra, precio_unitario: pp.precio_unitario, del_plano: !!pp.del_plano, grupo: pp.grupo || null, tipo: pp.tipo || null }));
     };
     const partBox = $("[data-partidas]", v), cargoBox = $("[data-cargos]", v), resEst = $("[data-res-est]", v), buscaEst = $("[data-busca-est]", v);
     let k = D.calcularCotizacion(c, cat);
@@ -270,7 +303,7 @@ window.EMT_COTIZACIONES = (() => {
       $("[data-pasos4]", v).innerHTML = PASOS4.map(([n, t]) => `<button type="button" data-ir-paso="${n}" class="${Number(n) === paso ? "ahora" : h[n] ? "hecho" : ""}" ${Number(n) === paso ? 'aria-current="step"' : ""}><i>${h[n] && Number(n) !== paso ? ico("check", 12, 2.8) : n}</i><span>${t}</span></button>`).join("");
       const sig = $("[data-sig]", v);
       if (paso < 4) { sig.hidden = false; sig.innerHTML = `Siguiente<span class="sig-paso">: ${esc(PASOS4[paso][1])}</span>`; sig.setAttribute("aria-label", "Siguiente: " + PASOS4[paso][1]); sig.dataset.accion = "siguiente"; }
-      else if (c.estado === "borrador" && puede && D.puede(p, "verEnlaces")) { sig.hidden = false; sig.textContent = "Mandar al cliente"; sig.removeAttribute("aria-label"); sig.dataset.accion = "mandar"; }
+      else if (c.estado === "borrador" && puede && D.puede(p, "verEnlaces")) { sig.hidden = false; sig.textContent = aprobOk() ? "Mandar al cliente" : c.aprobacion && c.aprobacion.estado === "pendiente" && mismoTotal(c.aprobacion) ? "Esperando aprobación" : "Pedir aprobación"; sig.removeAttribute("aria-label"); sig.dataset.accion = "mandar"; }
       else if (orig.estado === "aprobada" && c.estado === "aprobada" && !obraId && puedeObra) { sig.hidden = false; sig.textContent = "Crear la obra"; sig.removeAttribute("aria-label"); sig.dataset.accion = "obra"; }
       else { sig.hidden = false; sig.textContent = "Ver la propuesta"; sig.removeAttribute("aria-label"); sig.dataset.accion = "ver"; }
       const hb = $(".cab-v [data-crear-obra]", v); if (hb) hb.hidden = sig.dataset.accion === "obra";
@@ -286,6 +319,7 @@ window.EMT_COTIZACIONES = (() => {
     const guardarCot = async () => {
       const bs = $$("[data-guardar-cot], [data-sig]", v); bs.forEach(b => { b.disabled = true; });
       try {
+        if (puede && c.estado === "borrador" && window.EMT_ORTO && !(await window.EMT_ORTO.revisar($$("[data-c=titulo], [data-c=alcance_incluye], [data-c=alcance_excluye], [data-c=notas], [data-cond]", v)))) return false;
         if (c.estado === "borrador") congelar();
         await D.guardarCotizacion(c, D.calcularCotizacion(c, cat));
         if (verAum && c.estado === "borrador") await D.guardarAumentoDefecto(c.aumento_pct);
@@ -298,6 +332,7 @@ window.EMT_COTIZACIONES = (() => {
 
     const pintarTotales = () => {
       k = D.calcularCotizacion(c, cat, verEsc());
+      pintarInc();
       pintarOpcRes();
       pintarPasos4();
       k.partidas.forEach((pp, i) => { if (abiertas.has(i)) { const x = partBox.querySelector(`[data-pm-x="${i}"]`); if (x) x.textContent = "× " + cant(pp.cantidad); (pp.mats || []).forEach((r, j) => { const t2 = partBox.querySelector(`[data-pm-tot="${i}:${j}"]`); if (t2) t2.textContent = cant(r.cantidad * (Number(pp.cantidad) || 0)); }); } const el = partBox.querySelector(`[data-ptot="${i}"]`); if (el) el.textContent = Q(pp.total); const u = partBox.querySelector(`[data-punit="${i}"]`); if (u) u.textContent = Q(pp.precio_unitario); });
@@ -310,6 +345,7 @@ window.EMT_COTIZACIONES = (() => {
         + fila(c.iva ? "Total con IVA" : "Total", Q(k.total), "g")
         + (c.moneda === "USD" && Number(c.tipo_cambio) > 0 ? fila(`En dólares · Q ${Number(c.tipo_cambio).toLocaleString("en-US", { maximumFractionDigits: 5 })} por US$1`, "US$ " + (Math.round(k.total / Number(c.tipo_cambio) * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }), "usd") : "");
       pintarDescAut();
+      pintarAprob();
       const ib = $("[data-interno]", v);
       if (ib) ib.innerHTML = `<small>${ico("ojoNo", 13)}Solo para gerencia</small>` + fila("Costo de materiales", Q(k.costoMat)) + fila("Mano de obra", Q(k.manoObra)) + fila("Ganancia estimada", Q(k.ganancia), k.ganancia < 0 ? "mal" : "");
       const avisos = [];
@@ -352,11 +388,11 @@ window.EMT_COTIZACIONES = (() => {
     const repintarPartidas = () => { k = D.calcularCotizacion(c, cat, verEsc()); pintarPartidas(); marcar(); pintarTotales(); };
     const verEsc = () => hayOp() ? { opcion: verOp || (c.eleccion && c.eleccion.opcion) || ((c.opciones.lista || [])[0] || {}).id || null, extras: verX || (c.eleccion && c.eleccion.extras) || [] } : null;
     const filaP = (pp, i) => `
-        <div class="partida"><span class="icono ${pp.material_id ? "gris" : pp.estructura && pp.estructura.clase === "transformador" ? "laton" : "azul"} chico">${ico(pp.material_id ? "box" : pp.estructura && pp.estructura.clase === "transformador" ? "zap" : "torre", 15)}</span>
-          <span class="p-nom" ${pp.estructura ? `data-pver="${i}" role="button" tabindex="0" aria-expanded="${abiertas.has(i)}" title="Ver sus materiales"` : ""}><b>${pp.estructura ? `<span class="p-chev ${abiertas.has(i) ? "abierta" : ""}">${ico("chev", 13, 2.4)}</span>` : ""}${esc(pp.descripcion)}${pp.ajustada ? ' <span class="chip azul chico-c">Ajustada</span>' : ""}${pp.del_plano ? ' <span class="chip gris chico-c">Del plano</span>' : ""}${hayOp() && puede && !fijo() ? ` <button type="button" class="chip-g" data-pgrupo="${i}">Mover</button>` : ""}</b><small>${pp.material_id ? (pp.material ? esc(pp.material.codigo) + " · material suelto" : "Ya no está en el catálogo") : pp.estructura ? esc(pp.estructura.codigo + " · " + cant(pp.estructura.voltaje_kv) + " kV") : "Ya no está en el catálogo"} · <span data-punit="${i}">${esc(Q(pp.precio_unitario))}</span> c/u${pp.faltCosto ? ` · <span class="falta">${pp.faltCosto} sin costo</span>` : ""}</small></span>
+        <div class="partida"><span class="icono ${pp.tipo === "mano" ? "laton" : pp.material_id ? "gris" : pp.estructura && pp.estructura.clase === "transformador" ? "laton" : "azul"} chico">${ico(pp.tipo === "mano" ? "hammer" : pp.material_id ? "box" : pp.estructura && pp.estructura.clase === "transformador" ? "zap" : pp.estructura && pp.estructura.clase === "servicio" ? "wrench" : "torre", 15)}</span>
+          <span class="p-nom" ${pp.estructura ? `data-pver="${i}" role="button" tabindex="0" aria-expanded="${abiertas.has(i)}" title="Ver sus materiales"` : ""}><b>${pp.estructura ? `<span class="p-chev ${abiertas.has(i) ? "abierta" : ""}">${ico("chev", 13, 2.4)}</span>` : ""}${esc(pp.descripcion)}${pp.ajustada ? ' <span class="chip azul chico-c">Ajustada</span>' : ""}${pp.del_plano ? ' <span class="chip gris chico-c">Del plano</span>' : ""}${hayOp() && puede && !fijo() ? ` <button type="button" class="chip-g" data-pgrupo="${i}">Mover</button>` : ""}</b><small>${pp.material_id ? (pp.material ? esc(pp.material.codigo) + " · material suelto" : "Ya no está en el catálogo") : pp.tipo === "mano" ? "Mano de obra" : pp.estructura ? esc([pp.estructura.codigo, pp.estructura.clase === "servicio" ? "Servicio" : pp.estructura.voltaje_kv != null ? cant(pp.estructura.voltaje_kv) + " kV" : D.lineaDe(pp.estructura)].join(" · ")) : "Ya no está en el catálogo"} · <span data-punit="${i}">${esc(Q(pp.precio_unitario))}</span> c/u${pp.faltCosto ? ` · <span class="falta">${pp.faltCosto} sin costo</span>` : ""}</small></span>
           <label class="f-cant"><span class="sr">Cantidad</span><input inputmode="decimal" value="${esc(cant(pp.cantidad))}" data-pcant="${i}" autocomplete="off"></label>
           <b class="e-cifra p-tot" data-ptot="${i}">${esc(Q(pp.total))}</b>
-          <button class="s-ib p-aj" type="button" aria-label="${pp.estructura ? `Ajustar o quitar ${esc(pp.descripcion)}` : `Quitar ${esc(pp.descripcion)}`}" data-pajustar="${i}">${ico("pen", 15)}</button>
+          <button class="s-ib p-aj" type="button" aria-label="${pp.estructura || pp.tipo === "mano" ? `Cambiar o quitar ${esc(pp.descripcion)}` : `Quitar ${esc(pp.descripcion)}`}" data-pajustar="${i}">${ico("pen", 15)}</button>
           <span class="p-qu"></span></div>${pp.estructura && abiertas.has(i) ? panelMats(pp, i) : ""}`;
     const pintarPartidas = () => {
       const sel = $("[data-agregar-a]", v), lab = $("[data-agregar-a-l]", v);
@@ -383,13 +419,60 @@ window.EMT_COTIZACIONES = (() => {
     const editarCargo = i => {
       const g0 = i >= 0 ? c.cargos[i] : { descripcion: "", monto: 0 };
       const m = A().modal({ titulo: i >= 0 ? "Cambiar transporte o equipo" : "Agregar transporte o equipo",
-        cuerpo: `<label class="f-campo">Descripción<input name="desc" value="${esc(g0.descripcion)}" placeholder="Flete, grúa, camión canasta…" autocomplete="off"></label>${A().campoMonto("monto", "Monto", i >= 0 ? g0.monto : "")}`,
+        cuerpo: `<label class="f-campo">Descripción<input name="desc" value="${esc(g0.descripcion)}" placeholder="Flete, grúa, camión canasta…" autocomplete="off" data-orto></label>${A().campoMonto("monto", "Monto", i >= 0 ? g0.monto : "")}`,
         quitar: i >= 0 ? () => { c.cargos.splice(i, 1); A().cerrarCapas(); pintarCargos(); marcar(); pintarTotales(); } : null,
         alGuardar: async f => {
           const desc = f.desc.value.trim(); if (!desc) throw new Error("Escriba qué es: flete, grúa, camión canasta…");
           const monto = numero(f.monto.value); if (monto == null || !(monto >= 0)) throw new Error("Escriba el monto.");
           if (i >= 0) c.cargos[i] = { ...g0, descripcion: desc, monto }; else c.cargos.push({ descripcion: desc, monto });
           A().cerrarCapas(); pintarCargos(); marcar(); pintarTotales();
+        } });
+      A().formatoAlSalir(m);
+    };
+    const llaveP = pp => String(pp.descripcion || "").trim().toLowerCase();
+    const pintarInc = () => {
+      const box = $("[data-inc-auto]", v); if (!box) return;
+      const fuera = new Set((c.condiciones.incluye_fuera || []).map(x => String(x).toLowerCase())), vistos = new Set();
+      const l = k.partidas.filter(pp => pp.incluida !== false && !pp.grupo && llaveP(pp) && !vistos.has(llaveP(pp)) && vistos.add(llaveP(pp)));
+      box.innerHTML = l.length ? l.map(pp => `<label class="inc-f"><input type="checkbox" data-inc-k="${esc(llaveP(pp))}" ${fuera.has(llaveP(pp)) ? "" : "checked"}><span>${pp.tipo === "mano" || Number(pp.cantidad) === 1 ? "" : `<b class="e-cifra">${esc(cant(pp.cantidad))} ×</b> `}${esc(pp.descripcion)}</span></label>`).join("") : `<p class="suave" style="font-size:13.5px;margin:0">Cuando agregue lo que se cotiza, sale aquí.</p>`;
+    };
+    const condL = () => (Array.isArray(c.condiciones.lista) ? c.condiciones.lista : []);
+    const pintarCondL = () => {
+      const box = $("[data-cond-lista]", v); if (!box) return;
+      const l = condL();
+      box.innerHTML = l.length ? l.map((t, i) => `<div class="cargo-f"><span class="cargo-d">${esc(t)}</span><span></span><button class="s-ib" type="button" aria-label="Cambiar o quitar la condición" data-cond-edit="${i}">${ico("pen", 15)}</button></div>`).join("") : `<p class="suave" style="font-size:13.5px;margin:0">Sin condiciones generales.</p>`;
+    };
+    const ponerCond = l => { c.condiciones = { ...c.condiciones, lista: l }; pintarCondL(); marcar(); };
+    const editarCond = i => {
+      const l = condL().slice();
+      A().modal({ titulo: "Condición", guardarTxt: "Guardar", quitarTxt: "Quitar de la propuesta",
+        cuerpo: `<label class="f-campo">Texto<textarea name="t" rows="3" data-orto>${esc(l[i] || "")}</textarea></label>`,
+        quitar: () => { l.splice(i, 1); A().cerrarCapas(); ponerCond(l); },
+        alGuardar: async f => { const t = f.t.value.trim(); if (!t) throw new Error("Escriba la condición o quítela."); l[i] = t; A().cerrarCapas(); ponerCond(l); } });
+    };
+    const agregarCond = () => {
+      const ya = new Set(condL().map(x => x.trim().toLowerCase()));
+      const fijas = D.renglones(empT.condiciones_fijas).filter(x => !ya.has(x.toLowerCase()));
+      A().modal({ titulo: "Agregar condición", guardarTxt: "Agregar",
+        cuerpo: `${fijas.length ? `<div class="f-campo"><span>De la lista de la empresa</span><div class="inc-auto">${fijas.map((t, j) => `<label class="inc-f"><input type="checkbox" name="fija" value="${j}"><span>${esc(t)}</span></label>`).join("")}</div></div>` : ""}<label class="f-campo">${fijas.length ? "O escriba otra" : "Condición"}<textarea name="t" rows="3" data-orto placeholder="Por ejemplo: los precios no incluyen trabajos en horario nocturno."></textarea></label>`,
+        alGuardar: async f => {
+          const nuevas = [...f.querySelectorAll("[name=fija]:checked")].map(x => fijas[Number(x.value)]);
+          const t = f.t.value.trim(); if (t) nuevas.push(t);
+          if (!nuevas.length) throw new Error("Marque una de la lista o escriba la condición.");
+          A().cerrarCapas(); ponerCond([...condL(), ...nuevas]);
+        } });
+    };
+    const editarMano = i => {
+      const pp = i >= 0 ? c.partidas[i] : null;
+      const m = A().modal({ titulo: pp ? "Mano de obra" : "Agregar mano de obra", guardarTxt: pp ? "Guardar" : "Agregar", quitarTxt: "Quitar de la cotización",
+        cuerpo: `<label class="f-campo">Descripción<input name="desc" value="${esc(pp ? pp.descripcion : "Mano de obra de instalación")}" autocomplete="off" data-orto></label>${A().campoMonto("monto", "Monto", pp ? pp.precio_unitario : "", "Lo que se cobra por esta mano de obra. El cliente solo ve el total de la propuesta.")}`,
+        quitar: pp ? () => { A().cerrarCapas(); quitarPartida(i); aviso("Se quitó de la cotización."); } : null,
+        alGuardar: async f => {
+          const desc = f.desc.value.trim(); if (!desc) throw new Error("Escriba qué mano de obra es.");
+          const monto = numero(f.monto.value); if (monto == null || !(monto > 0)) throw new Error("Escriba el monto.");
+          if (pp) Object.assign(c.partidas[i], { descripcion: desc, precio_unitario: monto, mano_obra: monto });
+          else c.partidas.push({ estructura_id: null, material_id: null, materiales: null, descripcion: desc, cantidad: 1, precio_unitario: monto, mano_obra: monto, tipo: "mano", grupo: hayOp() ? destino || null : null });
+          A().cerrarCapas(); k = D.calcularCotizacion(c, cat); pintarPartidas(); marcar(); pintarTotales();
         } });
       A().formatoAlSalir(m);
     };
@@ -467,10 +550,10 @@ window.EMT_COTIZACIONES = (() => {
     };
 
     const enlO = { box: $("[data-enlace]", v), c, cli, cat, emp: await D.empresa(), puede, hayEnlace: false, sucio: () => sucio,
-      prepararEnvio: async () => { if (sucio) { await D.guardarCotizacion(c, D.calcularCotizacion(c, cat)); sucio = false; } if (!(await revisarAntesDeMandar())) throw new Error("El descuento necesita la autorización de gerencia."); if (c.estado === "borrador") { congelar(); c.estado = "enviada"; } const kk = D.calcularCotizacion(c, cat); await D.guardarCotizacion(c, kk); sucio = false; return { c, k: kk }; },
+      prepararEnvio: async () => { if (sucio) { await D.guardarCotizacion(c, D.calcularCotizacion(c, cat)); sucio = false; } if (!(await revisarAntesDeMandar())) throw new Error("Primero hace falta la aprobación de gerencia."); if (c.estado === "borrador") { congelar(); c.estado = "enviada"; } const kk = D.calcularCotizacion(c, cat); await D.guardarCotizacion(c, kk); sucio = false; return { c, k: kk }; },
       recargar: () => A().quieto(() => editor(v, id)),
       alAprobar: async () => { if (!sucio) await A().quieto(() => editor(v, id)); else { c.estado = "aprobada"; pintarPasos(); aplicarFijo(); await window.EMT_ENLACES.panel(enlO); } } };
-    pintarPasos(); pintarPartidas(); pintarCargos(); pintarTotales(); aplicarFijo(); irPaso(paso);
+    pintarPasos(); pintarPartidas(); pintarCargos(); pintarCondL(); pintarTotales(); aplicarFijo(); irPaso(paso);
     if (D.puede(p, "verEnlaces")) window.EMT_ENLACES.panel(enlO).then(() => pintarPasos()).catch(() => {});
     const segCtx = { c, cli, puede, sucio: () => sucio, recargar: () => A().quieto(() => editor(v, id)), recargarSeg: () => pintarSeg(), marcarRechazada: () => { const b = $('[data-estado="rechazada"]', v); if (b) b.click(); } };
     const pintarSeg = () => window.EMT_SEGUIMIENTO ? window.EMT_SEGUIMIENTO.seccion($("[data-seg]", v), segCtx).catch(() => {}) : null;
@@ -515,10 +598,10 @@ window.EMT_COTIZACIONES = (() => {
     const buscar = () => {
       const q = buscaEst.value.toLowerCase().trim();
       if (!q) { resEst.hidden = true; return; }
-      const l = cat.estructuras.filter(e => e.activo !== false && (e.nombre + " " + e.codigo + " " + e.voltaje_kv + " kv " + (e.kva || "") + " kva").toLowerCase().includes(q)).slice(0, 6);
-      const lm = cat.materiales.filter(m => m.activo !== false && (m.descripcion + " " + m.codigo).toLowerCase().includes(q)).slice(0, 6);
+      const l = cat.estructuras.filter(e => e.activo !== false && (e.nombre + " " + e.codigo + " " + (e.voltaje_kv != null ? e.voltaje_kv + " kv " : "") + (e.kva || "") + " kva " + D.lineaDe(e) + (e.clase === "servicio" ? " servicio" : "")).toLowerCase().includes(q)).slice(0, 8);
+      const lm = cat.materiales.filter(m => m.activo !== false && (m.descripcion + " " + m.codigo + " " + D.lineaDe(m)).toLowerCase().includes(q)).slice(0, 6);
       resEst.hidden = false;
-      resEst.innerHTML = (l.length ? `<p class="res-t">Estructuras</p>` + l.map(e => { const pe = D.precioEstructura(e, c.aumento_pct, c.precios); return `<button type="button" data-add-est="${e.id}"><b>${esc(e.nombre)}</b><small>${esc(e.codigo)} · ${cant(e.voltaje_kv)} kV · ${esc(Q(pe.unitario))} c/u${pe.faltCosto ? " · faltan costos" : ""}</small></button>`; }).join("") : "")
+      resEst.innerHTML = (l.length ? `<p class="res-t">Lo que vende</p>` + l.map(e => { const pe = D.precioEstructura(e, c.aumento_pct, c.precios); return `<button type="button" data-add-est="${e.id}"><b>${esc(e.nombre)}</b><small>${esc([e.codigo, e.clase === "servicio" ? "Servicio" : e.voltaje_kv != null ? cant(e.voltaje_kv) + " kV" : D.lineaDe(e), Q(pe.unitario) + " c/u"].join(" · "))}${pe.faltCosto ? " · faltan costos" : ""}</small></button>`; }).join("") : "")
         + (lm.length ? `<p class="res-t">Materiales sueltos</p>` + lm.map(m => `<button type="button" data-add-mat="${m.id}"><b>${esc(m.descripcion)}</b><small>${esc(m.codigo)} · ${(z => z.precio == null ? "sin costo" : esc(Q(z.precio)) + " c/u")(D.precioPieza(m, c.aumento_pct, c.precios))}</small></button>`).join("") : "")
         || `<p class="suave">No hay estructuras ni materiales con «${esc(buscaEst.value)}».</p>`;
     };
@@ -527,6 +610,7 @@ window.EMT_COTIZACIONES = (() => {
     const quitarPartida = i => { c.partidas.splice(i, 1); k = D.calcularCotizacion(c, cat); pintarPartidas(); marcar(); pintarTotales(); };
     const ajustar = i => {
       const pp = k.partidas[i], part = c.partidas[i];
+      if (part.tipo === "mano") { editarMano(i); return; }
       if (!pp.estructura) { A().modal({ titulo: pp.descripcion, guardarTxt: "Listo", quitar: () => { A().cerrarCapas(); quitarPartida(i); aviso("Se quitó de la cotización."); }, quitarTxt: "Quitar de la cotización", cuerpo: `<p class="suave" style="font-size:14px;margin:0">La cantidad se cambia en la misma fila.</p>`, alGuardar: async () => A().cerrarCapas() }); return; }
       const base = pp.estructura.materiales.map(r => ({ material: r.material, cantidad: r.cantidad }));
       let filas = pp.mats.map(r => ({ material: r.material, cantidad: r.cantidad }));
@@ -612,6 +696,8 @@ window.EMT_COTIZACIONES = (() => {
 
     };
     v.onchange = async e => {
+      const ik = e.target.closest("[data-inc-k]");
+      if (ik) { const f = new Set(c.condiciones.incluye_fuera || []); if (ik.checked) f.delete(ik.dataset.incK); else f.add(ik.dataset.incK); c.condiciones = { ...c.condiciones, incluye_fuera: [...f] }; marcar(); return; }
       const t = e.target;
       if (t.dataset.pmCant != null) {
         const [i, j] = t.dataset.pmCant.split(":").map(Number);
@@ -734,6 +820,9 @@ window.EMT_COTIZACIONES = (() => {
       const pa = e.target.closest("[data-pajustar]"); if (pa && !pa.closest("fieldset:disabled")) ajustar(Number(pa.dataset.pajustar));
       const q = e.target.closest("[data-pquitar]"); if (q) quitarPartida(Number(q.dataset.pquitar));
       if (e.target.closest("[data-nuevo-cargo]")) editarCargo(-1);
+      if (e.target.closest("[data-mano]") && !e.target.closest("fieldset:disabled")) editarMano(-1);
+      if (e.target.closest("[data-cond-agregar]") && !e.target.closest("fieldset:disabled")) agregarCond();
+      const cde = e.target.closest("[data-cond-edit]"); if (cde && !cde.closest("fieldset:disabled")) editarCond(Number(cde.dataset.condEdit));
       const ge = e.target.closest("[data-gedit]"); if (ge) editarCargo(Number(ge.dataset.gedit));
       const dt = e.target.closest("[data-dtipo]"); if (dt && !dt.closest("fieldset:disabled")) { c.descuento_tipo = dt.dataset.dtipo; $$("[data-dtipo]", v).forEach(b => b.setAttribute("aria-pressed", String(b === dt))); marcar(); pintarTotales(); }
       const es = e.target.closest("[data-estado]");
@@ -759,6 +848,14 @@ window.EMT_COTIZACIONES = (() => {
       }
       if (e.target.closest("[data-guardar-cot]")) { if (await guardarCot()) aviso("Cotización guardada."); return; }
       if (e.target.closest("[data-usd-hoy]") && !e.target.closest("fieldset:disabled")) { await usarCambioHoy(); marcar(); pintarTotales(); return; }
+      const az = e.target.closest("[data-aprob-si], [data-aprob-no]");
+      if (az) {
+        const si = az.matches("[data-aprob-si]");
+        const hecho = async nota => { const ap = { ...c.aprobacion, estado: si ? "aprobada" : "regresada", por: A().sesion().perfil.nombre, resuelto: new Date().toISOString(), nota: nota || (si ? c.aprobacion.nota : null) || null }; await D.ponerAprobacion(c.id, ap); c.aprobacion = ap; orig.aprobacion = ap; pintarAprob(); pintarPasos4(); aviso(si ? "Cotización aprobada. Ya se puede mandar." : "Se regresó con su nota."); };
+        if (si) await hecho(null);
+        else A().modal({ titulo: "Regresar la cotización", guardarTxt: "Regresar", cuerpo: `<label class="f-campo">Qué hay que cambiar<textarea name="nota" rows="3" placeholder="Por ejemplo: subir la mano de obra"></textarea></label>`, alGuardar: async f => { if (!f.nota.value.trim()) throw new Error("Escriba qué hay que cambiar."); A().cerrarCapas(); await hecho(f.nota.value.trim()); } });
+        return;
+      }
       const dz = e.target.closest("[data-desc-si], [data-desc-no]");
       if (dz) {
         const si = dz.matches("[data-desc-si]");

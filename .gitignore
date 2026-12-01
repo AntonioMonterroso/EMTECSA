@@ -20,3 +20,5 @@
 !/propuesta/
 /propuesta/**/.DS_Store
 /sistema/supabase/
+!/ficha/
+/ficha/**/.DS_Store

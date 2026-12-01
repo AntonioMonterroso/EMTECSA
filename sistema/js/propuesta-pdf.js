@@ -135,7 +135,7 @@ window.EMT_PDF = (() => {
 
     cab();
     const lista = t => String(t || "").split(/\n/).map(x => x.replace(/^[-•·*\s]+/, "").trim()).filter(Boolean);
-    const inc = lista(c.alcance_incluye), exc = lista(c.alcance_excluye);
+    const inc = D.incluyeDe(c, es ? es.base : k), exc = lista(c.alcance_excluye), cnd = c.condiciones || {};
     if (inc.length || exc.length) {
       titulo2("Alcance del trabajo");
       const vinetas = (t, items) => {
@@ -144,7 +144,7 @@ window.EMT_PDF = (() => {
         y -= 10;
       };
       if (inc.length) vinetas("Incluye", inc);
-      if (exc.length) vinetas("No incluye", exc);
+      if (exc.length) { vinetas("No incluye", exc); if (cnd.nota_excluye) { y += 6; parrafo(cnd.nota_excluye, { col: COL.gris, s: 10 }); y -= 8; } }
       y -= 8;
     }
 
@@ -184,28 +184,26 @@ window.EMT_PDF = (() => {
     const cx = { d: M, c: 352, u: 446, t: W - M };
     const encabezado = () => {
       lugar(30);
-      [["DESCRIPCIÓN", cx.d, false], ["CANT.", cx.c, true], ["PRECIO UNIT.", cx.u, true], ["TOTAL", cx.t, true]].forEach(([t, x, d]) => txt(pg, t, x, y, { f: F.b, s: 7.5, c: COL.gris, der: d }));
+      [["DESCRIPCIÓN", cx.d, false], ["CANTIDAD", cx.t, true]].forEach(([t, x, d]) => txt(pg, t, x, y, { f: F.b, s: 7.5, c: COL.gris, der: d }));
       y -= 8; pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: hex(COL.linea) }); y -= 16;
     };
     encabezado();
     const filaT = (desc, cantTxt, unit, total, sub = "") => {
-      const ls = partir(desc, F.s, 10, cx.c - cx.d - 50);
+      const ls = partir(desc, F.s, 10, cx.t - cx.d - 90);
       const alto = ls.length * 14 + (sub ? 13 : 0) + 10;
       if (y - alto < PIE + 30) { cab(); encabezado(); }
       ls.forEach((l, i) => txt(pg, l, cx.d, y - i * 14, { f: F.s, s: 10 }));
       if (sub) txt(pg, sub, cx.d, y - ls.length * 14, { s: 8.5, c: COL.gris });
-      txt(pg, cantTxt, cx.c, y, { s: 10, der: true });
-      txt(pg, unit, cx.u, y, { s: 10, der: true });
-      txt(pg, total, cx.t, y, { f: F.b, s: 10, der: true });
+      if (cantTxt) txt(pg, cantTxt, cx.t, y, { f: F.b, s: 10, der: true });
       y -= alto - 4;
       pg.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.5, color: hex(COL.fondo) });
       y -= 8;
     };
-    const subF = p => p.estructura ? `${p.estructura.codigo} · ${cant(p.estructura.voltaje_kv)} kV` : p.material ? p.material.codigo : "";
+    const subF = p => p.estructura ? [p.estructura.codigo, p.estructura.voltaje_kv != null ? `${cant(p.estructura.voltaje_kv)} kV` : ""].filter(Boolean).join(" · ") : p.material ? p.material.codigo : "";
     const kd = es ? es.base : k;
     if (!es) {
-      k.partidas.filter(p => p.incluida !== false).forEach(p => filaT(p.descripcion, cant(p.cantidad), Q(p.precio_unitario), Q(p.total), subF(p)));
-      (c.cargos || []).forEach(g => filaT(g.descripcion, "1", Q(g.monto), Q(g.monto), "Transporte y equipo"));
+      k.partidas.filter(p => p.incluida !== false).forEach(p => filaT(p.descripcion, cant(p.cantidad), "", "", subF(p)));
+      (c.cargos || []).forEach(g => filaT(g.descripcion, "", "", "", "Transporte y equipo"));
     } else {
       const gs = [null, ...(op.lista || []).map(x => "o:" + x.id), ...(op.extras || []).map(x => "x:" + x.id)];
       gs.forEach(g => {
@@ -213,10 +211,9 @@ window.EMT_PDF = (() => {
         if (!l.length && !(g === null && (c.cargos || []).length)) return;
         lugar(60); y -= 4;
         txt(pg, D.nombreGrupo(c, g).toUpperCase(), M, y, { f: F.b, s: 8.5, c: g ? COL.latonT : COL.gris }); y -= 16;
-        l.forEach(p => filaT(p.descripcion, cant(p.cantidad), Q(p.precio_unitario), Q(p.total), subF(p)));
-        if (g === null) (c.cargos || []).forEach(gg => filaT(gg.descripcion, "1", Q(gg.monto), Q(gg.monto), "Transporte y equipo"));
-        const st = l.reduce((a, p) => a + p.total, 0) + (g === null ? (k.cargos || 0) : 0);
-        txt(pg, "Subtotal", 330, y, { s: 9.5, c: COL.gris }); txt(pg, Q(st), W - M, y, { f: F.s, s: 9.5, der: true }); y -= 24;
+        l.forEach(p => filaT(p.descripcion, cant(p.cantidad), "", "", subF(p)));
+        if (g === null) (c.cargos || []).forEach(gg => filaT(gg.descripcion, "", "", "", "Transporte y equipo"));
+        y -= 10;
       });
     }
     y -= 6;
@@ -241,9 +238,15 @@ window.EMT_PDF = (() => {
 
     const cond = c.condiciones || {};
     const vence = new Date(fecha); vence.setDate(vence.getDate() + Number(c.vigencia_dias || 0));
-    const items = [...(mon === "US$" ? [["Moneda", `Precios en dólares de los Estados Unidos (US$). Tipo de cambio de referencia: Q ${tc.toLocaleString("en-US", { maximumFractionDigits: 5 })} por US$1.`]] : []), ["Vigencia", `${c.vigencia_dias} días, hasta el ${vence.toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" })}.`], ["Forma de pago", cond.forma_pago], ["Tiempo de entrega", cond.tiempo_entrega], ["Garantía", cond.garantia], ["Notas", c.notas]].filter(([, v]) => String(v || "").trim());
+    const items = [...(mon === "US$" ? [["Moneda", `Precios en dólares de los Estados Unidos (US$). Tipo de cambio de referencia: Q ${tc.toLocaleString("en-US", { maximumFractionDigits: 5 })} por US$1.`]] : []), ["Vigencia", `${c.vigencia_dias} días, hasta el ${vence.toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" })}.`], ["Forma de pago", cond.forma_pago], ["Tiempo de entrega", [cond.tiempo_entrega, cond.tiempo_entrega && cond.nota_entrega].filter(x => String(x || "").trim()).join(" ")], ["Garantía", cond.garantia], ["Notas", c.notas]].filter(([, v]) => String(v || "").trim());
     titulo2("Condiciones");
     items.forEach(([t, v]) => { lugar(40); txt(pg, t.toUpperCase(), M, y, { f: F.b, s: 8.5, c: COL.latonT }); y -= 16; parrafo(v); y -= 10; });
+    const lg = (cond.lista || []).map(x => String(x).trim()).filter(Boolean);
+    if (lg.length) {
+      lugar(40); txt(pg, "CONDICIONES GENERALES", M, y, { f: F.b, s: 8.5, c: COL.latonT }); y -= 18;
+      lg.forEach(it => { const ls = partir(it, F.r, 10.5, W - 2 * M - 16); lugar(ls.length * 16); pg.drawCircle({ x: M + 3, y: y + 3.5, size: 2.2, color: hex(COL.laton) }); ls.forEach(l => { txt(pg, l, M + 14, y, { s: 10.5 }); y -= 16; }); y -= 2; });
+      y -= 10;
+    }
 
     titulo2("Aceptación");
     if (es) parrafo(`Aceptamos la propuesta ${c.numero}${es.opciones.length ? ", opción ______" : ""}${es.extras.length ? ", con los extras ______________________" : ""}, por un total de ${mon} ______________${c.iva ? ", IVA incluido" : ""}, con el alcance y las condiciones descritas.`);

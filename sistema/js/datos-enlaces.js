@@ -35,11 +35,11 @@
       contacto: contacto ? { nombre: contacto.nombre, puesto: contacto.puesto || null } : null,
       sitio: sitio ? { nombre: sitio.nombre, lugar: [sitio.municipio, sitio.departamento].filter(Boolean).join(", ") || null } : null,
       empresa: { nombre: emp.nombre || "EMTECSA", razon_social: emp.razon_social || null, nit: emp.nit || null, telefono: emp.telefono || null, correo: emp.correo || null, web: emp.web || null, ciudad: emp.ciudad || null, firma_nombre: emp.firma_nombre || null, firma_puesto: emp.firma_puesto || null },
-      partidas: k.partidas.filter(p => (es && es.hay) || p.incluida !== false).map(p => ({ d: p.descripcion, c: Number(p.cantidad), u: r2(p.precio_unitario), t: r2(p.total), g: es && es.hay ? p.grupo || null : null })),
-      cargos: (c.cargos || []).map(g => ({ d: String(g.descripcion || "").trim(), m: r2(g.monto) })),
+      partidas: k.partidas.filter(p => (es && es.hay) || p.incluida !== false).map(p => ({ d: p.descripcion, c: Number(p.cantidad), g: es && es.hay ? p.grupo || null : null })),
+      cargos: (c.cargos || []).map(g => ({ d: String(g.descripcion || "").trim() })),
       tot: totDe(k),
-      incluye: lineas(c.alcance_incluye), excluye: lineas(c.alcance_excluye),
-      condiciones: { forma_pago: String((c.condiciones || {}).forma_pago || "").trim() || null, tiempo_entrega: String((c.condiciones || {}).tiempo_entrega || "").trim() || null, garantia: String((c.condiciones || {}).garantia || "").trim() || null },
+      incluye: D.incluyeDe(c, k), excluye: lineas(c.alcance_excluye), nota_excluye: String((c.condiciones || {}).nota_excluye || "").trim() || null,
+      condiciones: { forma_pago: String((c.condiciones || {}).forma_pago || "").trim() || null, tiempo_entrega: String((c.condiciones || {}).tiempo_entrega || "").trim() || null, garantia: String((c.condiciones || {}).garantia || "").trim() || null, nota_entrega: String((c.condiciones || {}).nota_entrega || "").trim() || null, lista: ((c.condiciones || {}).lista || []).map(x => String(x).trim()).filter(Boolean) },
       notas: String(c.notas || "").trim() || null
     };
   }
@@ -65,10 +65,10 @@
   }
 
   function cambiosEntre(a, b) {
-    const rs = d => [...(d.partidas || []).map(p => ({ d: p.d, c: Number(p.c), u: Number(p.u), t: Number(p.t) })), ...(d.cargos || []).map(g => ({ d: g.d, c: 1, u: Number(g.m), t: Number(g.m) }))];
+    const rs = d => [...(d.partidas || []).map(p => ({ d: p.d, c: Number(p.c) })), ...(d.cargos || []).map(g => ({ d: g.d, c: 1 }))];
     const A = rs(a), B = rs(b), key = x => String(x.d || "").trim().toLowerCase(), usados = new Set();
     const agregados = [], quitados = [], cambiados = [];
-    B.forEach(x => { const i = A.findIndex((y, j) => !usados.has(j) && key(y) === key(x)); if (i < 0) { agregados.push(x); return; } usados.add(i); const y = A[i]; if (y.c !== x.c || y.u !== x.u) cambiados.push({ d: x.d, antes: { c: y.c, u: y.u, t: y.t }, ahora: { c: x.c, u: x.u, t: x.t } }); });
+    B.forEach(x => { const i = A.findIndex((y, j) => !usados.has(j) && key(y) === key(x)); if (i < 0) { agregados.push(x); return; } usados.add(i); const y = A[i]; if (y.c !== x.c) cambiados.push({ d: x.d, antes: { c: y.c }, ahora: { c: x.c } }); });
     A.forEach((y, j) => { if (!usados.has(j)) quitados.push(y); });
     const igual = (p, q) => JSON.stringify(p == null ? null : p) === JSON.stringify(q == null ? null : q);
     const otros = [];
@@ -79,6 +79,7 @@
     if (!igual(cA.forma_pago, cB.forma_pago)) otros.push("La forma de pago");
     if (!igual(cA.tiempo_entrega, cB.tiempo_entrega)) otros.push("El tiempo de entrega");
     if (!igual(cA.garantia, cB.garantia)) otros.push("La garantía");
+    if (!igual(cA.lista || [], cB.lista || [])) otros.push("Las condiciones");
     if (!igual(a.vence, b.vence)) otros.push("La vigencia");
     if (!igual(a.notas, b.notas)) otros.push("Las notas");
     return { total_antes: a.tot ? Number(a.tot.total) : null, total_ahora: b.tot ? Number(b.tot.total) : null, agregados, quitados, cambiados, otros };

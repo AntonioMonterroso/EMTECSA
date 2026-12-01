@@ -12,6 +12,7 @@
   const sumar = (s, n) => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return iso(new Date(y, m - 1, d + n)); };
   const entre = (a, b) => { const [y1, m1, d1] = a.split("-").map(Number), [y2, m2, d2] = b.split("-").map(Number); return Math.round((new Date(y2, m2 - 1, d2) - new Date(y1, m1 - 1, d1)) / 86400000); };
   const hoy = () => D.hoyGT ? D.hoyGT() : iso(new Date());
+  const horaGT = () => new Date().toLocaleTimeString("en-GB", { timeZone: "America/Guatemala", hour: "2-digit", minute: "2-digit", hour12: false });
   const quien = () => { const s = window.EMT_APP && window.EMT_APP.sesion(); return s && s.perfil ? s.perfil.nombre : null; };
 
   async function contactos(cotId) {
@@ -22,12 +23,14 @@
   }
   async function guardarSeguimiento(k) {
     const cierre = k.medio === "cierre";
-    const datos = { cotizacion_id: k.cotizacion_id, fecha: k.fecha || hoy(), medio: k.medio, nota: String(k.nota || "").trim() || null, proximo: cierre ? null : (k.proximo || null), motivo: cierre ? k.motivo : null };
+    const datos = { cotizacion_id: k.cotizacion_id, fecha: k.fecha || hoy(), medio: k.medio, nota: String(k.nota || "").trim() || null, proximo: cierre ? null : (k.proximo || null), proximo_hora: cierre || !k.proximo ? null : (/^\d{2}:\d{2}/.test(k.proximo_hora || "") ? String(k.proximo_hora).slice(0, 5) : null), motivo: cierre ? k.motivo : null };
     if (!cierre && !MEDIOS[datos.medio]) throw new Error("Escoja cómo se contactó.");
     if (cierre && !MOTIVOS[datos.motivo]) throw new Error("Escoja por qué no se ganó.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datos.fecha)) throw new Error("Escoja la fecha.");
     if (datos.fecha > hoy()) throw new Error("La fecha del contacto no puede ser después de hoy.");
-    if (datos.proximo && datos.proximo <= datos.fecha) throw new Error("El próximo contacto va después de la fecha de este.");
+    if (datos.proximo && datos.proximo < datos.fecha) throw new Error("El próximo contacto va después de la fecha de este.");
+    if (datos.proximo && datos.proximo === datos.fecha && !datos.proximo_hora) throw new Error("Para volver a contactarlo el mismo día, ponga la hora.");
+    if (datos.proximo && datos.proximo_hora && datos.proximo === hoy() && datos.proximo_hora <= horaGT()) throw new Error("Esa hora ya pasó. Ponga una hora más tarde.");
     if (!cierre && !datos.nota) throw new Error("Escriba qué dijo el cliente, aunque sea corto.");
     if (!nube) {
       const d = leer();
@@ -62,7 +65,8 @@
     if (proximo && proximo > vence) { proximo = vence; porque = "Antes de que venza"; }
     const vencida = c.estado === "enviada" && h > vence;
     const toca = c.estado === "enviada" && !vencida && proximo && proximo <= h;
-    return { vence, vencida, proximo, porque, toca, atraso: toca ? entre(proximo, h) : 0, diasVencida: vencida ? entre(vence, h) : 0, ultimo: ult, cierre, n: notas.length };
+    const hora = ult && ult.proximo && proximo === ult.proximo ? ult.proximo_hora || null : null;
+    return { vence, vencida, proximo, hora, porque, toca, atraso: toca ? entre(proximo, h) : 0, diasVencida: vencida ? entre(vence, h) : 0, ultimo: ult, cierre, n: notas.length };
   }
 
   async function pendientesSeguimiento() {

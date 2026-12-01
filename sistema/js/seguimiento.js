@@ -21,9 +21,10 @@ window.EMT_SEGUIMIENTO = (() => {
       cuerpo: `<div class="f-campo"><span>Cómo se contactó</span><div class="chips-medio" role="radiogroup" aria-label="Cómo se contactó">${Object.entries(D.MEDIOS_CONTACTO).map(([v, n]) => `<label><input type="radio" name="medio" value="${v}" ${(k0 ? k0.medio : medio || "llamada") === v ? "checked" : ""}><span>${esc(n)}</span></label>`).join("")}</div></div>
         <label class="f-campo">Qué dijo<textarea name="nota" rows="3" placeholder="La está revisando con el dueño; pide bajar el transporte…">${esc(k0 && k0.nota || "")}</textarea></label>
         <div class="f-fila"><label class="f-campo">Fecha<input type="date" name="fecha" max="${h}" value="${esc(k0 ? k0.fecha : h)}"></label>
-        <label class="f-campo">Próximo contacto<input type="date" name="proximo" min="${D.sumarDias(h, 1)}" value="${esc(k0 ? k0.proximo || "" : c.estado === "enviada" ? sug : "")}"><small>${c.estado === "enviada" ? `Vence el ${esc(fCorta(s.vence))}. Vacío = el sistema le recuerda.` : "Opcional."}</small></label></div>`,
+        <label class="f-campo">Próximo contacto<input type="date" name="proximo" min="${h}" value="${esc(k0 ? k0.proximo || "" : c.estado === "enviada" ? sug : "")}"><small>${c.estado === "enviada" ? `Vence el ${esc(fCorta(s.vence))}. Vacío = el sistema le recuerda.` : "Opcional."}</small></label></div>
+        <label class="f-campo">Hora del próximo contacto<input type="time" name="proximo_hora" step="300" value="${esc(k0 && k0.proximo_hora || "")}"><small>Con hora, le llega un aviso al teléfono 30 minutos antes y otro a la hora.</small></label>`,
       alGuardar: async f => {
-        await D.guardarSeguimiento({ id: k0 ? k0.id : null, cotizacion_id: c.id, medio: (f.querySelector("[name=medio]:checked") || {}).value, nota: f.nota.value, fecha: f.fecha.value, proximo: f.proximo.value || null });
+        await D.guardarSeguimiento({ id: k0 ? k0.id : null, cotizacion_id: c.id, medio: (f.querySelector("[name=medio]:checked") || {}).value, nota: f.nota.value, fecha: f.fecha.value, proximo: f.proximo.value || null, proximo_hora: f.proximo_hora.value || null });
         cerrarCapas(); aviso("Contacto anotado."); await alGuardar();
       }
     });
@@ -77,8 +78,8 @@ window.EMT_SEGUIMIENTO = (() => {
     let cab = "", chip = "";
     if (c.estado === "enviada") {
       if (s.vencida) { chip = `<span class="chip ambar">Venció</span>`; cab = `Venció el ${esc(fCorta(s.vence))} sin respuesta.`; }
-      else if (s.toca) { chip = `<span class="chip ${s.atraso ? "ambar" : "azul"}">${s.atraso ? `Atrasado ${s.atraso} ${s.atraso === 1 ? "día" : "días"}` : "Toca hoy"}</span>`; cab = `${s.porque}: contactar a ${esc(per.nombre)} ${s.atraso ? "desde el " + esc(fCorta(s.proximo)) : "hoy"}.`; }
-      else if (s.proximo) { chip = `<span class="chip gris">${esc(fCorta(s.proximo))}</span>`; cab = `Próximo contacto el ${esc(fCorta(s.proximo))} (${esc(s.porque.toLowerCase())}). Vence el ${esc(fCorta(s.vence))}.`; }
+      else if (s.toca) { chip = `<span class="chip ${s.atraso ? "ambar" : "azul"}">${s.atraso ? `Atrasado ${s.atraso} ${s.atraso === 1 ? "día" : "días"}` : s.hora ? `Hoy ${esc(s.hora)}` : "Toca hoy"}</span>`; cab = `${s.porque}: contactar a ${esc(per.nombre)} ${s.atraso ? "desde el " + esc(fCorta(s.proximo)) : s.hora ? "hoy a las " + esc(s.hora) : "hoy"}.`; }
+      else if (s.proximo) { chip = `<span class="chip gris">${esc(fCorta(s.proximo))}${s.hora ? " " + esc(s.hora) : ""}</span>`; cab = `Próximo contacto el ${esc(fCorta(s.proximo))}${s.hora ? " a las " + esc(s.hora) : ""} (${esc(s.porque.toLowerCase())}). Vence el ${esc(fCorta(s.vence))}.`; }
     } else if (c.estado === "rechazada") {
       chip = `<span class="chip ambar">Rechazada</span>`;
       cab = s.cierre ? `No se ganó por: <b>${esc(D.MOTIVOS_PERDIDA[s.cierre.motivo] || "")}</b>${s.cierre.nota ? " · " + esc(s.cierre.nota) : ""}` : "Falta anotar por qué no se ganó.";
@@ -118,7 +119,7 @@ window.EMT_SEGUIMIENTO = (() => {
     try {
       return (await D.pendientesSeguimiento()).map(({ c, s }) => s.vencida
         ? { c: "ambar", i: "alerta", t: `Venció ${c.numero} · ${c.cliente ? c.cliente.nombre : ""}`, d: `Sin respuesta desde el ${fCorta(s.vence)}`, chip: "", h: `#/cotizaciones/${c.id}` }
-        : { c: s.atraso ? "ambar" : "azul", i: "phone", t: `Contactar a ${c.cliente ? c.cliente.nombre : ""} · ${c.numero}`, d: `${s.porque} · ${A().Q(c.total)}${s.ultimo ? ` · último contacto ${fCorta(s.ultimo.fecha)}` : ""}`, chip: s.atraso ? `Atrasado ${s.atraso} ${s.atraso === 1 ? "día" : "días"}` : "Hoy", h: `#/cotizaciones/${c.id}` });
+        : { c: s.atraso ? "ambar" : "azul", i: "phone", t: `Contactar a ${c.cliente ? c.cliente.nombre : ""} · ${c.numero}`, d: `${s.porque} · ${A().Q(c.total)}${s.ultimo ? ` · último contacto ${fCorta(s.ultimo.fecha)}` : ""}`, chip: s.atraso ? `Atrasado ${s.atraso} ${s.atraso === 1 ? "día" : "días"}` : s.hora ? `Hoy ${s.hora}` : "Hoy", h: `#/cotizaciones/${c.id}` });
     } catch (e) { return []; }
   }
 

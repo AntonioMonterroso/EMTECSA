@@ -36,8 +36,11 @@ window.EMT_DATOS = (() => {
     verEnlaces: ["gerencia", "ventas", "administracion"],
     verFinanzas: ["gerencia", "administracion"],
     finanzasPersonales: [],
-    autorizarDescuento: []
+    autorizarDescuento: [],
+    aprobarCotizacion: []
   };
+  const PANTALLAS = [["cotizaciones", "Cotizaciones"], ["oportunidades", "Oportunidades"], ["visitas", "Visitas"], ["licitaciones", "Licitaciones"], ["clientes", "Clientes"], ["tienda", "Tienda"], ["obras", "Obras"], ["programacion", "Programación"], ["cobros", "Cobros y pagos"], ["finanzas", "Finanzas de la empresa"], ["catalogo", "Catálogo"]];
+  PANTALLAS.forEach(([k]) => { PERMISOS["pant_" + k] = ["gerencia", "ventas", "ingenieria", "obra", "bodega", "administracion"]; });
   const CLAVE_EQUIPO = "emtecsa.sistema.equipo";
   let EF = null;
   const puede = (perfil, accion) => !!perfil && (perfil.rol === "gerencia" || ((EF && EF[accion]) || PERMISOS[accion] || []).includes(perfil.rol));
@@ -66,6 +69,7 @@ window.EMT_DATOS = (() => {
   function escribirLocal(d) {
     try { localStorage.setItem(CLAVE_LOCAL, JSON.stringify(d)); } catch (e) { throw new Error("No se pudo guardar en esta computadora. Revise el espacio del navegador."); }
   }
+  const lineaDe = x => String((x && x.linea) || "").trim() || "Media tensión";
   function armar(d) {
     const porId = Object.fromEntries(d.materiales.map(m => [m.id, m]));
     return {
@@ -215,8 +219,8 @@ window.EMT_DATOS = (() => {
     if (cache && !forzar) return cache;
     if (!nube) return (cache = armar(leerLocal()));
     const [m, e, pv] = await Promise.all([
-      sb.from("materiales").select("id, codigo, descripcion, unidad, precio, venta_modo, activo").order("descripcion"),
-      sb.from("estructuras").select("id, codigo, nombre, voltaje_kv, clase, fases, conductor, kva, mano_obra, activo, estructura_materiales (cantidad, material_id)").order("codigo"),
+      sb.from("materiales").select("id, codigo, descripcion, unidad, precio, venta_modo, linea, activo").order("descripcion"),
+      sb.from("estructuras").select("id, codigo, nombre, voltaje_kv, clase, fases, conductor, kva, mano_obra, linea, activo, estructura_materiales (cantidad, material_id)").order("codigo"),
       sb.rpc("privado_materiales")
     ]);
     if (m.error || e.error) throw new Error("No se pudo leer el catálogo.");
@@ -240,18 +244,20 @@ window.EMT_DATOS = (() => {
     const modo = m.venta_modo === "precio" || m.venta_modo === "pct" ? m.venta_modo : null;
     if (modo === "precio" && m.precio == null) throw new Error("Escriba el precio al cliente o escoja otra forma.");
     if (modo === "pct" && m.venta_pct == null) throw new Error("Escriba el porcentaje de aumento o escoja otra forma.");
-    return { codigo, descripcion, unidad: limpio(m.unidad) || null, costo: m.costo, precio: modo === "precio" ? m.precio : null, venta_modo: modo, venta_pct: modo === "pct" ? m.venta_pct : null };
+    return { codigo, descripcion, unidad: limpio(m.unidad) || null, linea: limpio(m.linea) || "Media tensión", costo: m.costo, precio: modo === "precio" ? m.precio : null, venta_modo: modo, venta_pct: modo === "pct" ? m.venta_pct : null };
   }
   function revisarEstructura(e, lista) {
     const codigo = limpio(e.codigo).toUpperCase(), nombre = limpio(e.nombre);
     if (!nombre) throw new Error("Escriba el nombre de lo que vende.");
     if (!codigo) throw new Error("Escriba el código.");
     if (lista.some(x => x.id !== e.id && x.codigo.toUpperCase() === codigo)) throw new Error(`Ya hay otra estructura con el código ${codigo}.`);
-    if (lista.some(x => x.id !== e.id && x.nombre === nombre && Number(x.voltaje_kv) === Number(e.voltaje_kv))) throw new Error("Ya hay otra estructura con ese nombre y voltaje.");
-    if (e.mano_obra != null && !(e.mano_obra >= 0)) throw new Error("La mano de obra no puede ser negativa.");
-    if (!e.materiales.length) throw new Error("Agregue al menos un material.");
+    const mt = e.clase === "linea" || e.clase === "transformador", serv = e.clase === "servicio";
+    if (lista.some(x => x.id !== e.id && x.nombre === nombre && (mt ? Number(x.voltaje_kv) === Number(e.voltaje_kv) : x.voltaje_kv == null))) throw new Error(mt ? "Ya hay otra estructura con ese nombre y voltaje." : "Ya hay otro con ese nombre.");
+    if (e.mano_obra != null && !(e.mano_obra >= 0)) throw new Error(serv ? "El precio no puede ser negativo." : "La mano de obra no puede ser negativa.");
+    if (serv && e.mano_obra == null) throw new Error("Escriba el precio del servicio.");
+    if (!serv && !e.materiales.length) throw new Error("Agregue al menos un material.");
     if (e.materiales.some(r => !(r.cantidad > 0))) throw new Error("Cada material necesita una cantidad mayor que cero.");
-    return { codigo, nombre, voltaje_kv: Number(e.voltaje_kv), clase: e.clase, fases: Number(e.fases), conductor: e.conductor || null, kva: e.kva == null ? null : Number(e.kva), mano_obra: e.mano_obra };
+    return { codigo, nombre, voltaje_kv: mt ? Number(e.voltaje_kv) : null, clase: e.clase, fases: mt ? Number(e.fases) : null, conductor: mt ? e.conductor || null : null, kva: e.kva == null ? null : Number(e.kva), mano_obra: e.mano_obra, linea: limpio(e.linea) || "Media tensión" };
   }
 
   async function guardarMaterial(m) {
@@ -285,7 +291,7 @@ window.EMT_DATOS = (() => {
     const id = r.data.id;
     const borrar = await sb.from("estructura_materiales").delete().eq("estructura_id", id);
     if (borrar.error) throw new Error("No se pudieron guardar los materiales de la estructura.");
-    const meter = await sb.from("estructura_materiales").insert(e.materiales.map(x => ({ estructura_id: id, material_id: x.material_id, cantidad: Number(x.cantidad) })));
+    const meter = e.materiales.length ? await sb.from("estructura_materiales").insert(e.materiales.map(x => ({ estructura_id: id, material_id: x.material_id, cantidad: Number(x.cantidad) }))) : { error: null };
     if (meter.error) throw new Error("No se pudieron guardar los materiales de la estructura.");
     cache = null; return id;
   }
@@ -313,5 +319,5 @@ window.EMT_DATOS = (() => {
 
   function alCambiarSesion(fn) { if (nube) sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" || ev === "PASSWORD_RECOVERY") fn(ev); }); }
 
-  return { nube, sb, sbErrores, DEV: !!DEV, conectado, ROLES, PERMISOS, CLAVE_EQUIPO, puede, cargarPermisos, registrarse, sesion, entrar, entrarPrueba, salir, recuperar, guardarModo, guardarTema, temasOcultos, guardarTemasOcultos, guardarMiPerfil, miFirma, guardarFirma, cambiarClave, catalogo, guardarMaterial, guardarEstructura, activarCatalogo, guardarManoObra, siguienteCodigo, cambiosLocales, alCambiarSesion };
+  return { PANTALLAS, lineaDe, nube, sb, sbErrores, DEV: !!DEV, conectado, ROLES, PERMISOS, CLAVE_EQUIPO, puede, cargarPermisos, registrarse, sesion, entrar, entrarPrueba, salir, recuperar, guardarModo, guardarTema, temasOcultos, guardarTemasOcultos, guardarMiPerfil, miFirma, guardarFirma, cambiarClave, catalogo, guardarMaterial, guardarEstructura, activarCatalogo, guardarManoObra, siguienteCodigo, cambiosLocales, alCambiarSesion };
 })();

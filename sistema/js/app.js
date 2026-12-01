@@ -43,7 +43,9 @@
   ];
   const PESTANAS_GRUPO = { obras: [["obras", "Obras"], ["programacion", "Programación"]], ventas: [["cotizaciones", "Cotizaciones"], ["oportunidades", "Oportunidades", "editarCotizacion"], ["visitas", "Visitas"], ["licitaciones", "Licitaciones", "editarCotizacion"], ["clientes", "Clientes"], ["tienda", "Tienda", "verTienda"]], dinero: [["cobros", "Cobros", "verCobros"], ["finanzas", "Empresa", "verFinanzas"], ["personal", "Personal", "finanzasPersonales"]] };
   const menuDe = s => MENU.find(m => m.id === s || (m.grupo || []).includes(s));
-  const menuVisible = () => MENU.filter(m => m.id !== "dinero" || !sesion || D.puede(sesion.perfil, "verCobros") || D.puede(sesion.perfil, "verCosto") || D.puede(sesion.perfil, "verFinanzas"));
+  const puedeVer = s => !sesion || !D.PERMISOS["pant_" + s] || D.puede(sesion.perfil, "pant_" + s);
+  const irDe = m => { const l = (m.grupo || [m.ir || m.id]); return puedeVer(m.ir || m.id) ? m.ir || m.id : l.find(puedeVer) || m.ir || m.id; };
+  const menuVisible = () => MENU.filter(m => (m.id !== "dinero" || !sesion || D.puede(sesion.perfil, "verCobros") || D.puede(sesion.perfil, "verCosto") || D.puede(sesion.perfil, "verFinanzas")) && (m.id === "hoy" || (m.grupo || [m.id]).some(puedeVer)));
   const conteos = {};
   const ponerInsignia = (a, n, txt) => { let b = a.querySelector(".insignia"); if (!n) { if (b) b.parentNode.removeChild(b); return; } if (!b) { b = document.createElement("span"); b.className = "insignia"; a.appendChild(b); } b.textContent = n; b.setAttribute("aria-label", `${n} ${txt || "por atender"}`); };
   function pintarInsignias() {
@@ -53,7 +55,7 @@
   function marcarInsignia(clave, n) { conteos[clave] = Number(n) || 0; pintarInsignias(); }
   function pestanasGrupo(v, s, sub) {
     const m = menuDe(s); const l = m && PESTANAS_GRUPO[m.id]; if (!l || (sub && !(s === "licitaciones" && !/^\d+$/.test(sub)))) return;
-    const vis = l.filter(([, , perm]) => !perm || D.puede(sesion.perfil, perm)); if (vis.length < 2) return;
+    const vis = l.filter(([id, , perm]) => (!perm || D.puede(sesion.perfil, perm)) && puedeVer(id)); if (vis.length < 2) return;
     const cu = v.querySelector(".cuerpo"); if (!cu) return;
     const ya = cu.querySelector(".pest-grupo");
     if (ya) { ya.querySelectorAll("[data-tab-sec]").forEach(a => { if (a.dataset.tabSec === s) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); return; }
@@ -213,9 +215,9 @@
     app.innerHTML = `
       <header class="barra"><div class="ancho">
         <a class="marca" href="#/hoy" aria-label="EMTECSA, ir a Hoy">${LOGO}</a>
-        <nav class="seg" aria-label="Secciones">${menuVisible().map(s => `<a href="#/${s.ir || s.id}" data-sec="${s.id}">${s.n}</a>`).join("")}</nav>
+        <nav class="seg" aria-label="Secciones">${menuVisible().map(s => `<a href="#/${irDe(s)}" data-sec="${s.id}">${s.n}</a>`).join("")}</nav>
         <div class="der">
-          <label class="buscar"><span class="sr">Buscar en el catálogo</span>${ico("search", 15)}<input type="search" placeholder="Buscar" data-buscar></label>
+          <label class="buscar" ${puedeVer("catalogo") ? "" : "hidden"}><span class="sr">Buscar en el catálogo</span>${ico("search", 15)}<input type="search" placeholder="Buscar" data-buscar></label>
           <button class="s-ib solo-angosto" type="button" aria-label="Abrir el menú" data-menu>${ico("menu", 18)}</button>
           <button class="av" type="button" aria-label="Su cuenta" aria-haspopup="true" data-cuenta>${avatar(sesion.perfil)}</button>
         </div>
@@ -296,7 +298,8 @@
     if (!v.children.length) v.innerHTML = `<div class="cargando">Cargando…</div>`;
     const barra = setTimeout(() => document.body.classList.add("cargando-r"), 150);
     try {
-      if (s === "hoy") await vHoy(v);
+      if (!puedeVer(s)) v.innerHTML = `<div class="cuerpo"><div class="vacio"><span class="icono gris">${ico("shield", 24)}</span><h2>Esta pantalla no está habilitada para su rol</h2><p>Si la necesita, pídale a gerencia que la active en Equipo › Permisos.</p><a class="s-btn suave-b" href="#/hoy">Ir a Hoy</a></div></div>`;
+      else if (s === "hoy") await vHoy(v);
       else if (s === "catalogo") await vCatalogo(v, ["materiales", "precios", "proveedores"].includes(sub) ? sub : "estructuras");
       else if (s === "clientes") await window.EMT_CLIENTES.vista(v, sub);
       else if (s === "cotizaciones") await window.EMT_COTIZACIONES.vista(v, sub);
@@ -363,6 +366,7 @@
     if (!nClientes) pend.push({ c: "azul", i: "building", t: "Agregar sus clientes principales", d: "Con su NIT, sus plantas, contactos y equipos.", h: "#/clientes" });
     const espera = [];
     if (!D.nube) espera.push({ i: "shield", t: "Conectar la base de EMTECSA", d: "Cuando EMTECSA cree su cuenta de Supabase." });
+    if (D.puede(sesion.perfil, "aprobarCotizacion")) avisosC.unshift(...(await D.cotizaciones().catch(() => [])).filter(x => x.estado === "borrador" && x.aprobacion && x.aprobacion.estado === "pendiente").map(x => ({ c: "laton", i: "check", t: `Aprobar cotización: ${x.cliente ? x.cliente.nombre : ""}`, d: `${x.numero} · la pide ${x.aprobacion.pedido_por || "ventas"} · ${Q(x.aprobacion.total)}`, chip: "Esperando", accion: "Revisar", h: `#/cotizaciones/${x.id}` })));
     if (D.puede(sesion.perfil, "autorizarDescuento")) avisosC.unshift(...(await D.cotizaciones().catch(() => [])).filter(x => x.descuento_aut && x.descuento_aut.estado === "pendiente").map(x => ({ c: "laton", i: "alerta", t: `Autorizar descuento: ${x.cliente ? x.cliente.nombre : ""}`, d: `${x.numero} · lo pide ${x.descuento_aut.pedido_por || "ventas"} · ${x.descuento_aut.tipo === "pct" ? x.descuento_aut.valor + " %" : Q(x.descuento_aut.valor)}`, chip: "Esperando", accion: "Revisar", h: `#/cotizaciones/${x.id}` })));
     if (window.EMT_OPORTUNIDADES) avisosC.push(...await window.EMT_OPORTUNIDADES.avisosHoy(sesion.perfil));
     if (window.EMT_VISITAS) avisosC.unshift(...await window.EMT_VISITAS.avisosHoy(sesion.perfil).catch(() => []));
@@ -442,9 +446,19 @@
     return { costo, falt, mo, total: falt || mo == null ? null : costo + mo };
   }
   const abiertos = new Set();
+  let lineaCat = "", lineasEmp = ["Media tensión"];
+  const lineasDe = c => { const l = [...lineasEmp]; [...c.materiales, ...c.estructuras].forEach(x => { const n = D.lineaDe(x); if (!l.includes(n)) l.push(n); }); return l; };
+  const selLinea = (val, c) => `<label class="f-campo">Línea<select name="linea">${lineasDe(c).map(n => `<option ${D.lineaDe({ linea: val }) === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+  const CLASES_E = [["linea", "Estructura de línea"], ["transformador", "Transformador"], ["otro", "Conjunto o equipo"], ["servicio", "Servicio (sin materiales)"]];
 
   async function vCatalogo(v, pestana) {
     const c = await D.catalogo();
+    const empC = await D.empresa().catch(() => ({}));
+    lineasEmp = D.renglones(empC.lineas || "Media tensión");
+    if (!lineasEmp.includes("Media tensión")) lineasEmp.unshift("Media tensión");
+    const lineasV = lineasDe(c);
+    if (lineaCat && !lineasV.includes(lineaCat)) lineaCat = "";
+    const enLinea = x => !lineaCat || D.lineaDe(x) === lineaCat;
     const p = sesion.perfil;
     const verCosto = D.puede(p, "verCosto"), verAum = D.puede(p, "verAumento");
     if (pestana === "precios" && !verAum) pestana = "materiales";
@@ -454,7 +468,7 @@
     const usos = {};
     c.estructuras.forEach(e => e.materiales.forEach(r => { usos[r.material.id] = (usos[r.material.id] || 0) + 1; }));
     const enTabla = (pestana === "estructuras" && tablaMO) || (pestana === "materiales" && tablaC);
-    const boton = enTabla ? "" : pestana === "estructuras" ? (edE ? `<button class="s-btn lleno" type="button" data-nueva-est>${ico("plus", 16)}Agregar estructura</button>` : "") : (edM ? `<button class="s-btn lleno" type="button" data-nuevo-mat>${ico("plus", 16)}Agregar material</button>` : "");
+    const boton = enTabla ? "" : pestana === "estructuras" ? (edE ? `<button class="s-btn lleno" type="button" data-nueva-est>${ico("plus", 16)}Agregar lo que vende</button>` : "") : (edM ? `<button class="s-btn lleno" type="button" data-nuevo-mat>${ico("plus", 16)}Agregar material</button>` : "");
     v.innerHTML = `
       <div class="cuerpo">
         <div class="cab-v"><div><h1 class="t">Catálogo</h1><p class="desc">Lo que vende EMTECSA y el material que lleva cada cosa. Aquí va el costo de compra de cada material y la mano de obra; el precio para el cliente se arma en cada cotización con el aumento.</p></div>${boton}</div>
@@ -463,13 +477,14 @@
           <label class="busca-v"><span class="sr">Buscar</span>${ico("search", 16)}<input type="search" placeholder="${pestana === "estructuras" ? "Buscar estructura, kV o kVA" : "Buscar material o código"}" value="${esc(busqueda)}" data-filtro></label>
           <nav class="seg pest-cat" aria-label="Ver"><a href="#/catalogo" ${pestana === "estructuras" ? 'aria-current="page"' : ""}>Lo que vende</a><a href="#/catalogo/materiales" ${pestana === "materiales" ? 'aria-current="page"' : ""}>Materiales</a>${verAum ? `<a href="#/catalogo/precios" ${pestana === "precios" ? 'aria-current="page"' : ""}>Precios</a>` : ""}<a href="#/catalogo/proveedores" ${pestana === "proveedores" ? 'aria-current="page"' : ""}>Proveedores</a></nav>
         </div>
+        ${pestana === "estructuras" || pestana === "materiales" ? `<nav class="seg pest-linea" aria-label="Línea"><button type="button" data-linea="" aria-pressed="${!lineaCat}">Todas</button>${lineasV.map(n => `<button type="button" data-linea="${esc(n)}" aria-pressed="${lineaCat === n}">${esc(n)}</button>`).join("")}</nav>` : ""}
         <div data-res></div>
       </div>`;
     const res = $("[data-res]", v);
     const pintar = () => {
       const q = normal(busqueda);
       if (pestana === "estructuras") {
-        const pasa = e => (!q || normal(e.nombre + " " + e.codigo + " " + e.voltaje_kv + " kv " + (e.kva || "") + " kva " + (e.clase === "linea" ? "linea estructura" : "transformador") + " " + (Number(e.fases) === 3 ? "trifasica" : "monofasica")).includes(q));
+        const pasa = e => enLinea(e) && (!q || normal(e.nombre + " " + e.codigo + " " + D.lineaDe(e) + " " + (e.voltaje_kv != null ? e.voltaje_kv + " kv " : "") + (e.kva || "") + " kva " + (e.clase === "linea" ? "linea estructura" : e.clase === "transformador" ? "transformador" : e.clase === "servicio" ? "servicio" : "equipo") + " " + (Number(e.fases) === 3 ? "trifasica" : Number(e.fases) === 1 ? "monofasica" : "")).includes(q));
         const act = c.estructuras.filter(e => e.activo !== false), sinMO = act.filter(e => e.mano_obra == null).length;
         const barra = `<div class="pr-acc ct-barra">${sinMO || soloSinM ? `<button type="button" class="chip-b est ${soloSinM ? "ambar" : ""}" data-solo-sin aria-pressed="${soloSinM}">Solo sin mano de obra · ${sinMO}</button>` : ""}<span class="esp"></span>${tablaMO ? `<span class="guardado ${moPend.size ? "sin" : ""}" data-ct-est>${moPend.size ? `${moPend.size} ${moPend.size === 1 ? "cambio sin guardar" : "cambios sin guardar"}` : "Todo guardado"}</span><button class="s-btn suave-b" type="button" data-tabla-listo>Listo</button><button class="s-btn lleno" type="button" data-mo-guardar ${moPend.size ? "" : "disabled"}>${ico("check", 16)}Guardar mano de obra</button>` : edE ? `<button class="s-btn suave-b" type="button" data-tabla-mo>${ico("pen", 15)}Poner mano de obra en tabla</button>` : ""}</div>`;
         const vis = act.filter(e => pasa(e) && (!soloSinM || e.mano_obra == null));
@@ -479,21 +494,23 @@
         }
         const grupos = [["linea", "Estructuras de línea"], ["transformador", "Transformadores en poste"]].flatMap(([cl, t]) =>
           [...new Set(act.filter(e => e.clase === cl).map(e => Number(e.voltaje_kv)))].sort((a, b) => a - b).map(kv => [`${t} · ${cant(kv)} kV`, vis.filter(e => e.clase === cl && Number(e.voltaje_kv) === kv)]))
-          .filter(([, l]) => l.length);
+          .filter(([, l]) => l.length)
+          .concat(lineasV.map(n => [n === "Media tensión" ? "Otros conjuntos" : n, vis.filter(e => e.clase === "otro" && D.lineaDe(e) === n)]).filter(([, l]) => l.length))
+          .concat([["Servicios", vis.filter(e => e.clase === "servicio")]].filter(([, l]) => l.length));
         const arch = c.estructuras.filter(e => e.activo === false && pasa(e));
         res.innerHTML = barra + (grupos.length ? grupos.map(([t, l]) => `<div class="grupo-t">${t} · ${l.length}</div><div class="lista">${l.map(e => {
           const k = calc(e);
           const der = k.total != null ? (verCosto ? `<span class="e-cifra">${esc(Q(k.total))}</span><small>costo y mano de obra</small>` : '<span class="chip verde">Completa</span>') : `<span class="chip ambar">${k.falt ? `Faltan ${k.falt} costos` : "Falta mano de obra"}</span>`;
-          return `<details class="est" data-est="${e.id}" ${abiertos.has(e.id) ? "open" : ""}><summary class="fila"><span class="icono ${e.clase === "linea" ? "azul" : "laton"}">${ico(e.clase === "linea" ? "torre" : "zap", 18)}</span><span><b>${esc(e.nombre)}</b><small>${esc(e.codigo)} · ${cant(e.voltaje_kv)} kV · ${e.materiales.length} materiales</small></span><span class="der">${der}</span><span class="chev">${ico("chev", 16, 2.2)}</span></summary>
+          return `<details class="est" data-est="${e.id}" ${abiertos.has(e.id) ? "open" : ""}><summary class="fila"><span class="icono ${e.clase === "linea" ? "azul" : e.clase === "servicio" ? "gris" : "laton"}">${ico(e.clase === "linea" ? "torre" : e.clase === "servicio" ? "wrench" : e.clase === "otro" ? "box" : "zap", 18)}</span><span><b>${esc(e.nombre)}</b><small>${esc([e.codigo, e.voltaje_kv != null ? cant(e.voltaje_kv) + " kV" : D.lineaDe(e), e.clase === "servicio" ? "servicio" : e.materiales.length + " materiales"].join(" · "))}</small></span><span class="der">${der}</span><span class="chev">${ico("chev", 16, 2.2)}</span></summary>
           <div class="mats">
             <div class="resumen-est">
               ${verCosto ? `<span><small>Costo de materiales</small><b>${k.falt ? `${k.falt} sin costo` : esc(Q(k.costo))}</b></span>` : `<span><small>Materiales</small><b>${k.falt ? `${k.falt} sin costo` : "Todos con costo"}</b></span>`}
-              <span><small>Mano de obra</small><b>${k.mo == null ? "Sin poner" : esc(Q(k.mo))}</b></span>
+              <span><small>${e.clase === "servicio" ? "Precio del servicio" : "Mano de obra"}</small><b>${k.mo == null ? "Sin poner" : esc(Q(k.mo))}</b></span>
               ${edE ? `<button class="s-btn suave-b" type="button" data-editar-est="${e.id}">${ico("pen", 15)}Editar</button>` : ""}
             </div>
             ${e.materiales.map(r => `<div><span>${esc(r.material.descripcion)}</span><span>${cant(r.cantidad)}${verCosto && r.material.costo != null ? ` <small class="suave">× ${esc(Q(r.material.costo))}</small>` : ""}</span></div>`).join("")}
-          </div></details>`; }).join("")}</div>`).join("") : soloSinM && !q ? `<div class="vacio chico"><p>Todas tienen mano de obra.</p></div>` : `<div class="vacio"><h2>Nada con «${esc(busqueda)}»</h2><p>Pruebe con otra palabra, el voltaje o los kVA.</p></div>`)
-          + archivados(arch.map(e => ({ id: e.id, t: e.nombre, s: `${e.codigo} · ${cant(e.voltaje_kv)} kV`, d: "est" })), edE);
+          </div></details>`; }).join("")}</div>`).join("") : soloSinM && !q ? `<div class="vacio chico"><p>Todas tienen mano de obra.</p></div>` : !q && lineaCat ? `<div class="vacio"><h2>Todavía no hay nada en ${esc(lineaCat)}</h2><p>Toque «Agregar lo que vende» para agregar un equipo o un servicio, como un rebobinado.</p></div>` : `<div class="vacio"><h2>Nada con «${esc(busqueda)}»</h2><p>Pruebe con otra palabra, el voltaje o los kVA.</p></div>`)
+          + archivados(arch.map(e => ({ id: e.id, t: e.nombre, s: `${e.codigo} · ${e.voltaje_kv != null ? cant(e.voltaje_kv) + " kV" : D.lineaDe(e)}`, d: "est" })), edE);
       } else if (pestana === "precios") {
         pintarPrecios(res, c, q);
       } else if (pestana === "proveedores") {
@@ -506,7 +523,7 @@
           ${edP ? `<button class="s-ib" type="button" aria-label="Editar ${esc(x.nombre)}" data-ed-prov="${x.id}">${ico("pen", 16)}</button>` : "<span></span>"}</div>`; }).join("")}</div>`
           : `<div class="vacio"><h2>Nada con «${esc(busqueda)}»</h2><p>Pruebe con otro nombre o teléfono.</p></div>`;
       } else {
-        const pasaM = m => !q || normal(m.descripcion + " " + m.codigo + " " + (m.unidad || "")).includes(q);
+        const pasaM = m => enLinea(m) && (!q || normal(m.descripcion + " " + m.codigo + " " + (m.unidad || "") + " " + D.lineaDe(m)).includes(q));
         const act = c.materiales.filter(m => m.activo !== false), sinC = act.filter(m => m.costo == null).length;
         const l = act.filter(m => pasaM(m) && (!soloSinC || m.costo == null));
         const barra = `<div class="pr-acc ct-barra">${verCosto && (sinC || soloSinC) ? `<button type="button" class="chip-b est ${soloSinC ? "ambar" : ""}" data-solo-sin aria-pressed="${soloSinC}">Solo sin costo · ${sinC}</button>` : ""}<span class="esp"></span>${tablaC ? `<span class="guardado ${costosPend.size ? "sin" : ""}" data-ct-est>${costosPend.size ? `${costosPend.size} ${costosPend.size === 1 ? "cambio sin guardar" : "cambios sin guardar"}` : "Todo guardado"}</span><button class="s-btn suave-b" type="button" data-tabla-listo>Listo</button><button class="s-btn lleno" type="button" data-ct-guardar ${costosPend.size ? "" : "disabled"}>${ico("check", 16)}Guardar costos</button>` : edM ? `${verCosto ? `<button class="s-btn suave-b" type="button" data-tabla-c>${ico("pen", 15)}Poner costos en tabla</button>` : ""}<button class="s-btn suave-b" type="button" data-excel-sub>${ico("download", 15)}Cargar desde Excel</button><button class="e-btn e-btn-salida chico-e" type="button" data-excel-baj>${ico("file", 15)}Lista en Excel</button>` : ""}</div>`;
@@ -518,7 +535,7 @@
         res.innerHTML = barra + (l.length ? `<div class="grupo-t">${l.length} ${l.length === 1 ? "material" : "materiales"} · ${l.filter(m => m.costo == null).length} sin costo</div><div class="lista">${l.map(m => `
           <div class="fila ${edM ? "con-lapiz" : ""}" style="cursor:default"><span class="icono gris">${ico("box", 18)}</span><span><b>${esc(m.descripcion)}</b><small>${esc(m.codigo)}${m.unidad ? " · por " + esc(m.unidad) : ""} · en ${usos[m.id] || 0} estructuras</small></span>
           <span class="der">${m.costo == null && !(verAum && m.venta_modo === "precio") ? '<span class="chip ambar">Sin costo</span>' : verAum ? ventaTxt(m) : verCosto ? `<span class="e-cifra">${esc(Q(m.costo))}</span>` : '<span class="chip verde">Con costo</span>'}</span>
-          ${edM ? `<button class="s-ib" type="button" aria-label="Editar ${esc(m.descripcion)}" data-editar-mat="${m.id}">${ico("pen", 16)}</button>` : "<span></span>"}</div>`).join("")}</div>` : soloSinC && !q ? `<div class="vacio chico"><p>Todos tienen costo.</p></div>` : `<div class="vacio"><h2>Nada con «${esc(busqueda)}»</h2><p>Pruebe con otra palabra o con el código.</p></div>`)
+          ${edM ? `<button class="s-ib" type="button" aria-label="Editar ${esc(m.descripcion)}" data-editar-mat="${m.id}">${ico("pen", 16)}</button>` : "<span></span>"}</div>`).join("")}</div>` : soloSinC && !q ? `<div class="vacio chico"><p>Todos tienen costo.</p></div>` : (!q && lineaCat ? `<div class="vacio"><h2>Todavía no hay materiales en ${esc(lineaCat)}</h2><p>Toque «Agregar material» y escoja la línea ${esc(lineaCat)}.</p></div>` : `<div class="vacio"><h2>Nada con «${esc(busqueda)}»</h2><p>Pruebe con otra palabra o con el código.</p></div>`))
           + archivados(arch.map(m => ({ id: m.id, t: m.descripcion, s: m.codigo, d: "mat" })), edM);
       }
     };
@@ -604,6 +621,7 @@
       const ep = e.target.closest("[data-ed-prov]"); if (ep) editarProveedor(pv.proveedores.find(x => x.id === Number(ep.dataset.edProv)), c, pv);
       const em = e.target.closest("[data-editar-mat]"); if (em) editarMaterial(c.materiales.find(m => m.id === Number(em.dataset.editarMat)), c);
       if (e.target.closest("[data-nuevo-mat]")) editarMaterial(null, c);
+      const ln = e.target.closest("[data-linea]"); if (ln) { lineaCat = ln.dataset.linea; $$("[data-linea]", v).forEach(b => b.setAttribute("aria-pressed", String(b === ln))); quieto(() => pintar()); return; }
       const ee = e.target.closest("[data-editar-est]"); if (ee) editarEstructura(c.estructuras.find(x => x.id === Number(ee.dataset.editarEst)), c);
       if (e.target.closest("[data-nueva-est]")) editarEstructura(null, c);
     };
@@ -675,7 +693,7 @@
       if (quitar && e.target.closest("[data-quitar-modal]")) quitar();
       if (e.target.closest("[data-guardar]")) {
         const b = e.target.closest("[data-guardar]"); b.disabled = true;
-        try { await alGuardar(f, m); } catch (err) { aviso(err.message, "mal"); } finally { b.disabled = false; }
+        try { if (window.EMT_ORTO && !(await window.EMT_ORTO.revisar(f.querySelectorAll("[data-orto]")))) return; await alGuardar(f, m); } catch (err) { aviso(err.message, "mal"); } finally { b.disabled = false; }
       }
     });
     f.addEventListener("submit", e => { e.preventDefault(); $("[data-guardar]", m).click(); });
@@ -854,7 +872,8 @@
         <div class="f-fila"><label class="f-campo">Código<input name="codigo" value="${esc(m0.codigo)}" autocomplete="off"></label>
         <label class="f-campo">Unidad<input name="unidad" list="unidades" value="${esc(m0.unidad || "")}" placeholder="unidad, metro, juego…" autocomplete="off"></label></div>
         <datalist id="unidades">${UNIDADES.map(u => `<option value="${u}">`).join("")}</datalist>
-        <label class="f-campo">Descripción<input name="descripcion" value="${esc(m0.descripcion)}" autocomplete="off"></label>
+        <label class="f-campo">Descripción<input name="descripcion" value="${esc(m0.descripcion)}" autocomplete="off" data-orto></label>
+        ${selLinea(m0.linea || lineaCat, c)}
         ${verCosto ? campoMonto("costo", "Costo (precio de compra)", m0.costo, "Lo que le cuesta a EMTECSA.") : ""}
         ${verAum ? `<div class="f-campo"><span>Precio al cliente</span><div class="seg ancho" role="group" aria-label="Forma del precio al cliente">${MODOS_VENTA.map(([k2, n]) => `<button type="button" data-vm="${k2}" aria-pressed="${(m0.venta_modo || "") === k2}">${n}</button>`).join("")}</div></div>
         <div data-vm-precio ${m0.venta_modo === "precio" ? "" : "hidden"}>${campoMonto("precio", "Precio al cliente por unidad", m0.precio)}</div>
@@ -886,7 +905,7 @@
         prev();
       },
       alGuardar: async (f) => {
-        const datos = { id: mat ? mat.id : null, codigo: f.codigo.value, descripcion: f.descripcion.value, unidad: f.unidad.value, costo: verCosto ? numero(f.costo.value) : (mat ? mat.costo : null), venta_modo: mat ? mat.venta_modo : null, precio: mat ? mat.precio : null, venta_pct: mat ? mat.venta_pct : null };
+        const datos = { id: mat ? mat.id : null, codigo: f.codigo.value, descripcion: f.descripcion.value, unidad: f.unidad.value, linea: f.linea.value,costo: verCosto ? numero(f.costo.value) : (mat ? mat.costo : null), venta_modo: mat ? mat.venta_modo : null, precio: mat ? mat.precio : null, venta_pct: mat ? mat.venta_pct : null };
         if (verAum) { datos.venta_modo = f._modo() || null; datos.precio = numero(f.precio.value); datos.venta_pct = numero(f.venta_pct.value); }
         const idM = await D.guardarMaterial(datos);
         if (fichaNueva) { aviso("Subiendo la ficha técnica…"); await D.ponerFicha(idM, fichaNueva); }
@@ -899,25 +918,28 @@
   function editarEstructura(est, c, copia) {
     const p = sesion.perfil, verCosto = D.puede(p, "verCosto");
     const nuevo = !est || copia;
-    const base = est || { codigo: "", nombre: "", voltaje_kv: 13.2, clase: "linea", fases: 1, conductor: null, kva: null, mano_obra: null, materiales: [] };
+    const base = est || { codigo: "", nombre: "", voltaje_kv: 13.2, clase: lineaCat && lineaCat !== "Media tensión" ? "otro" : "linea", fases: 1, conductor: null, kva: null, mano_obra: null, linea: lineaCat || "Media tensión", materiales: [] };
     const e0 = { ...base, codigo: nuevo ? D.siguienteCodigo(c.estructuras, "EST") : base.codigo, nombre: copia ? base.nombre + " (copia)" : base.nombre };
     let filas = base.materiales.map(r => ({ material: r.material, cantidad: r.cantidad })), marcadaE = null;
-    const kvs = [...new Set([13.2, 34.5, ...c.estructuras.map(x => Number(x.voltaje_kv))])].sort((a, b) => a - b);
+    const kvs = [...new Set([13.2, 34.5, ...c.estructuras.filter(x => x.voltaje_kv != null).map(x => Number(x.voltaje_kv))])].sort((a, b) => a - b);
     modal({
       titulo: copia ? "Copia de estructura" : nuevo ? "Estructura nueva" : "Editar estructura",
       extra: !nuevo ? `<button class="s-btn suave-b" type="button" data-archivar-x>${ico("box", 15)}${est.activo === false ? "Volver a activar" : "Archivar"}</button><button class="s-btn suave-b" type="button" data-duplicar>${ico("layers", 15)}Duplicar</button>` : "",
       cuerpo: `
         <div class="f-fila"><label class="f-campo">Código<input name="codigo" value="${esc(e0.codigo)}" autocomplete="off"></label>
-        <label class="f-campo">Voltaje<select name="kv">${kvs.map(k => `<option value="${k}" ${Number(e0.voltaje_kv) === k ? "selected" : ""}>${cant(k)} kV</option>`).join("")}</select></label></div>
-        <label class="f-campo">Nombre<input name="nombre" value="${esc(e0.nombre)}" autocomplete="off"></label>
-        <div class="f-fila tres"><label class="f-campo">Tipo<select name="clase"><option value="linea" ${e0.clase === "linea" ? "selected" : ""}>Estructura de línea</option><option value="transformador" ${e0.clase === "transformador" ? "selected" : ""}>Transformador</option></select></label>
-        <label class="f-campo">Fases<select name="fases"><option value="1" ${Number(e0.fases) === 1 ? "selected" : ""}>Monofásica</option><option value="3" ${Number(e0.fases) === 3 ? "selected" : ""}>Trifásica</option></select></label>
+        ${selLinea(e0.linea, c)}</div>
+        <label class="f-campo">Nombre<input name="nombre" value="${esc(e0.nombre)}" autocomplete="off" data-orto placeholder="${e0.clase === "servicio" ? "Por ejemplo: Rebobinado de motor 5 HP" : ""}"></label>
+        <div class="f-fila tres"><label class="f-campo">Tipo<select name="clase">${CLASES_E.map(([k2, n]) => `<option value="${k2}" ${e0.clase === k2 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="f-campo" data-mt>Voltaje<select name="kv">${kvs.map(k => `<option value="${k}" ${Number(e0.voltaje_kv) === k ? "selected" : ""}>${cant(k)} kV</option>`).join("")}</select></label>
+        <label class="f-campo" data-mt>Fases<select name="fases"><option value="1" ${Number(e0.fases) === 1 ? "selected" : ""}>Monofásica</option><option value="3" ${Number(e0.fases) === 3 ? "selected" : ""}>Trifásica</option></select></label>
         <label class="f-campo" data-kva ${e0.clase === "transformador" ? "" : "hidden"}>kVA<input name="kva" inputmode="decimal" value="${e0.kva == null ? "" : esc(e0.kva)}" autocomplete="off"></label></div>
-        ${campoMonto("mano", "Mano de obra", e0.mano_obra, "Por cada una que se instala.")}
+        <div data-mano-c>${campoMonto("mano", "Mano de obra", e0.mano_obra, "Por cada una que se instala.")}</div>
+        <div data-con-mats>
         <div class="f-sub"><h3>Materiales</h3><span class="suave" data-n></span></div>
         <div class="f-mats" data-filas></div>
         <div class="f-agregar"><label class="f-campo"><span class="sr">Agregar material</span><span class="f-busca">${ico("search", 15)}<input data-busca-mat placeholder="Agregar material: escriba para buscar" autocomplete="off"></span></label><div class="f-res" data-res-mat hidden></div></div>
-        <div class="f-totales" data-totales></div>`,
+        <div class="f-totales" data-totales></div>
+        </div>`,
       alAbrir: (f, m) => {
         formatoAlSalir(f);
         const cajaF = $("[data-filas]", f), res = $("[data-res-mat]", f), busca = $("[data-busca-mat]", f);
@@ -942,9 +964,18 @@
         f.addEventListener("input", e => {
           if (e.target.matches("[data-cant]")) { const n = Number(String(e.target.value).replace(/,/g, "")); filas[Number(e.target.dataset.cant)].cantidad = isFinite(n) ? n : 0; totales(); }
           if (e.target.name === "mano") totales();
-          if (e.target.name === "clase") $("[data-kva]", f).hidden = e.target.value !== "transformador";
+          if (e.target.name === "clase") tipoUI();
         });
-        f.addEventListener("change", e => { if (e.target.name === "clase") $("[data-kva]", f).hidden = e.target.value !== "transformador"; });
+        const tipoUI = () => {
+          const cl = f.clase.value, serv = cl === "servicio";
+          $("[data-kva]", f).hidden = cl !== "transformador";
+          $$("[data-mt]", f).forEach(x => { x.hidden = cl !== "linea" && cl !== "transformador"; });
+          $("[data-con-mats]", f).hidden = serv;
+          const lab = $("[data-mano-c] label", f); if (lab && lab.firstChild) lab.firstChild.textContent = serv ? "Precio del servicio" : "Mano de obra";
+          const ay = $("[data-mano-c] small", f); if (ay) ay.textContent = serv ? "Lo que se cobra por cada servicio, sin materiales." : "Por cada una que se instala.";
+        };
+        tipoUI();
+        f.addEventListener("change", e => { if (e.target.name === "clase") tipoUI(); });
         const buscar = () => {
           const q = busca.value.trim().toLowerCase();
           if (!q) { res.hidden = true; return; }
@@ -967,7 +998,7 @@
       },
       alGuardar: async (f) => {
         const kva = f.clase.value === "transformador" ? numero(f.kva.value) : null;
-        const datos = { id: nuevo ? null : est.id, codigo: f.codigo.value, nombre: f.nombre.value, voltaje_kv: Number(f.kv.value), clase: f.clase.value, fases: Number(f.fases.value), conductor: e0.conductor, kva, mano_obra: numero(f.mano.value), materiales: filas.map(r => ({ material_id: r.material.id, cantidad: Number(r.cantidad) })) };
+        const datos = { id: nuevo ? null : est.id, codigo: f.codigo.value, nombre: f.nombre.value, voltaje_kv: Number(f.kv.value), clase: f.clase.value, fases: Number(f.fases.value), conductor: e0.conductor, kva, mano_obra: numero(f.mano.value), linea: f.linea.value, materiales: f.clase.value === "servicio" ? [] : filas.map(r => ({ material_id: r.material.id, cantidad: Number(r.cantidad) })) };
         const id = await D.guardarEstructura(datos);
         abiertos.add(id);
         cerrarCapas(); aviso(nuevo ? "Estructura agregada." : "Estructura guardada."); await refrescar();
@@ -1031,7 +1062,7 @@
     const mA = menuDe((location.hash.replace(/^#\/?/, "").split("/")[0]) || "hoy"), actual = mA ? mA.id : "";
     h.innerHTML = `<div class="tirador"></div>
       <label class="buscar-m"><span class="sr">Buscar en el catálogo</span><input type="search" placeholder="Buscar en el catálogo" data-buscar-m></label>
-      ${menuVisible().map(s => `<a href="#/${s.ir || s.id}" ${s.id === actual ? 'aria-current="page"' : ""}><span class="ic icono ${s.c}">${ico(s.i, 17)}</span>${s.n}${document.querySelector(`.barra [data-sec="${s.id}"] .insignia`) ? `<span class="insignia-m">${document.querySelector(`.barra [data-sec="${s.id}"] .insignia`).textContent}</span>` : ""}</a>`).join("")}`;
+      ${menuVisible().map(s => `<a href="#/${irDe(s)}" ${s.id === actual ? 'aria-current="page"' : ""}><span class="ic icono ${s.c}">${ico(s.i, 17)}</span>${s.n}${document.querySelector(`.barra [data-sec="${s.id}"] .insignia`) ? `<span class="insignia-m">${document.querySelector(`.barra [data-sec="${s.id}"] .insignia`).textContent}</span>` : ""}</a>`).join("")}`;
     document.body.append(velo, h);
     h.addEventListener("click", e => { if (e.target.closest("a")) setTimeout(cerrarCapas, 0); });
     $("[data-buscar-m]", h).addEventListener("keydown", e => { if (e.key === "Enter") { busqueda = e.target.value.trim(); mantener = true; ir("catalogo"); } });

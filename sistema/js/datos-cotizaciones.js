@@ -50,6 +50,7 @@
     const porMat = Object.fromEntries(catalogo.materiales.map(m => [m.id, m]));
     const pct = Number(c.aumento_pct) || 0;
     const partidas = c.partidas.map(p => {
+      if (!p.material_id && !p.estructura_id && (p.tipo === "mano" || p.tipo === "libre")) { const u = Number(p.precio_unitario) || 0; return { ...p, estructura: null, material: null, mats: [], costo_materiales: 0, mano_obra: p.tipo === "mano" ? u : 0, faltCosto: 0, sinCosto: 0, faltMano: false, precio_unitario: u, total: r2(u * p.cantidad) }; }
       if (p.material_id) {
         const m = porMat[p.material_id];
         const mats = m ? [{ material: m, cantidad: 1 }] : [];
@@ -156,6 +157,11 @@
     const r = await sb.from("cotizaciones").update({ descuento_aut: aut }).eq("id", cotId);
     if (r.error) throw new Error(/gerencia/i.test(r.error.message || "") ? "Solo gerencia autoriza descuentos." : "No se pudo guardar la autorización.");
   }
+  async function ponerAprobacion(cotId, ap) {
+    if (!nube) { const d = leer(); const c = d.cotizaciones.find(x => x.id === cotId); if (c) { c.aprobacion = ap; escribir(d); } return; }
+    const r = await sb.from("cotizaciones").update({ aprobacion: ap }).eq("id", cotId);
+    if (r.error) throw new Error(/gerencia/i.test(r.error.message || "") ? "Solo gerencia aprueba cotizaciones." : "No se pudo guardar la aprobación.");
+  }
   async function pedirAutorizacion(c, quien, r) { const d = descuentoActual(c); await ponerDescuentoAut(c.id, { estado: "pendiente", tipo: d.tipo, valor: d.valor, minimo: r && r.minimo != null ? r.minimo : null, pedido_por: quien || null, fecha: new Date().toISOString() }); }
   async function resolverDescuento(c, si, quien, nota) {
     const a = c.descuento_aut || {}; const d = descuentoActual(c) || { tipo: a.tipo, valor: a.valor };
@@ -203,10 +209,24 @@
 
   const EMPRESA = {
     nombre: "EMTECSA", razon_social: "", nit: "", direccion: "", telefono: "", correo: "", web: "", ciudad: "Guatemala", whatsapp: "", banco: "", banco_tipo: "", banco_numero: "", banco_titular: "", banco_moneda: "Quetzales",
-    firma_nombre: "", firma_puesto: "", resp_nombre: "", resp_dpi: "", ing_nombre: "", ing_titulo: "", ing_colegiado: "", ing_vence: "", ing_telefono: "", ing_id: "", umbral_costos: "10", costo_dia_persona: "", seg_primer: "3", seg_antes: "5", correo_pedidos: "",
+    firma_nombre: "", firma_puesto: "", rep_nombre: "", rep_puesto: "Gerente General y Representante Legal", rep_dpi: "", mapa: "", facebook: "", instagram: "", tiktok: "", linkedin: "", youtube: "", resp_nombre: "", resp_dpi: "", ing_nombre: "", ing_titulo: "", ing_colegiado: "", ing_vence: "", ing_telefono: "", ing_id: "", umbral_costos: "10", costo_dia_persona: "", seg_primer: "3", seg_antes: "5", correo_pedidos: "",
     carta: "Por medio de la presente le enviamos nuestra propuesta técnica y económica para {trabajo}{en_sitio}.\n\nEn las páginas siguientes encontrará el alcance del trabajo, el detalle de precios y las condiciones. Todos los trabajos se realizan con personal calificado y con el equipo de seguridad que exige cada obra.\n\nQuedamos a sus órdenes para resolver cualquier duda o ajustar la propuesta a lo que necesite.",
-    forma_pago: "", tiempo_entrega: "", garantia: "", incluye: "", excluye: ""
+    forma_pago: "", tiempo_entrega: "", garantia: "", incluye: "", excluye: "",
+    excluye_nota: "Estos trámites los debe realizar el cliente.",
+    entrega_nota: "El tiempo de entrega empieza a correr desde que se recibe el anticipo del 70 % y se tienen aprobados los trámites con Energuate.",
+    condiciones_fijas: "Los permisos de derecho de vía corren por cuenta del cliente.\nTodo trabajo adicional o relacionado que no esté en esta cotización se cotiza y cobra aparte.\nPara iniciar se requiere un anticipo del 70 % del total.",
+    lineas: "Media tensión\nMotores\nPaneles solares\nLámparas solares\nRepuestos de generador"
   };
+  const EXCLUYE_DEF = "Permisos de derecho de vía\nPermisos municipales\nFianza con Energuate para la contratación del contador";
+  const renglones = t => String(t || "").split(/\n/).map(x => x.replace(/^[-•·*\s]+/, "").trim()).filter(Boolean);
+  const textosDe = emp => ({ lista: renglones(emp.condiciones_fijas), nota_entrega: String(emp.entrega_nota || "").trim() || null, nota_excluye: String(emp.excluye_nota || "").trim() || null });
+  const llaveInc = p => String(p.descripcion || "").trim().toLowerCase();
+  function incluyeDe(c, k) {
+    const fuera = new Set(((c.condiciones || {}).incluye_fuera || []).map(x => String(x).toLowerCase()));
+    const auto = [], vistos = new Set();
+    (k ? k.partidas : c.partidas).filter(p => p.incluida !== false && !p.grupo).forEach(p => { const ll = llaveInc(p); if (!ll || vistos.has(ll) || fuera.has(ll)) return; vistos.add(ll); const n = Number(p.cantidad) || 0; auto.push(p.tipo === "mano" || n === 1 ? String(p.descripcion).trim() : `${(Math.round(n * 1000) / 1000).toLocaleString("en-US")} × ${String(p.descripcion).trim()}`); });
+    return [...auto, ...renglones(c.alcance_incluye)];
+  }
   async function empresa() {
     if (!nube) return { ...EMPRESA, ...(leer().ajustes.empresa || {}) };
     const [r, rc] = await Promise.all([sb.from("ajustes").select("valor").eq("clave", "empresa").maybeSingle(), sb.from("ajustes").select("valor").eq("clave", "costos_obra").maybeSingle()]);
@@ -237,7 +257,7 @@
       const cl = Object.fromEntries((await D.clientes()).map(c => [c.id, c]));
       return d.cotizaciones.map(c => ({ ...c, cliente: cl[c.cliente_id] || null })).sort((a, b) => b.numero.localeCompare(a.numero));
     }
-    const r = await sb.from("cotizaciones").select("id, numero, cliente_id, sitio_id, contacto_id, titulo, estado, fecha, vigencia_dias, total, descuento_aut, moneda, clientes (id, nombre, nit, telefono)").order("numero", { ascending: false });
+    const r = await sb.from("cotizaciones").select("id, numero, cliente_id, sitio_id, contacto_id, titulo, estado, fecha, vigencia_dias, total, descuento_aut, aprobacion, moneda, clientes (id, nombre, nit, telefono)").order("numero", { ascending: false });
     return (await ok(r, "No se pudo leer la lista de cotizaciones.")).map(c => ({ ...c, cliente: c.clientes }));
   }
 
@@ -248,8 +268,8 @@
     await ok(await sb.from("cotizaciones").update({ vigencia_dias: dias }).eq("id", id), "No se pudo cambiar la vigencia.");
   }
 
-  const COLS_COT = "id, numero, cliente_id, sitio_id, contacto_id, titulo, estado, fecha, vigencia_dias, iva, imprevistos_pct, descuento_tipo, descuento, notas, total, foto, alcance_incluye, alcance_excluye, condiciones, expediente, opciones, eleccion, tramite, version, descuento_aut, moneda, tipo_cambio, creado";
-  const COLS_PART = "id, cotizacion_id, estructura_id, material_id, materiales, descripcion, cantidad, mano_obra, precio_unitario, orden, del_plano, grupo";
+  const COLS_COT = "id, numero, cliente_id, sitio_id, contacto_id, titulo, estado, fecha, vigencia_dias, iva, imprevistos_pct, descuento_tipo, descuento, notas, total, foto, alcance_incluye, alcance_excluye, condiciones, expediente, opciones, eleccion, tramite, version, descuento_aut, aprobacion, moneda, tipo_cambio, creado";
+  const COLS_PART = "id, cotizacion_id, estructura_id, material_id, materiales, descripcion, cantidad, mano_obra, precio_unitario, orden, del_plano, grupo, tipo";
   const permisosYo = () => { const s2 = window.EMT_APP && window.EMT_APP.sesion(); const p = s2 && s2.perfil; return { costo: D.puede(p, "verCosto"), aumento: D.puede(p, "verCosto") || D.puede(p, "verAumento") }; };
 
   async function cotizacion(id) {
@@ -273,7 +293,7 @@
     if (!cliente_id) throw new Error("Escoja el cliente.");
     const pct = await aumentoDefecto();
     const emp = await empresa();
-    const base = { foto: "torre-luna-2", alcance_incluye: emp.incluye || null, alcance_excluye: emp.excluye || null, condiciones: { forma_pago: emp.forma_pago, tiempo_entrega: emp.tiempo_entrega, garantia: emp.garantia }, cliente_id, sitio_id: sitio_id || null, contacto_id: contacto_id || null, titulo: String(titulo || "").trim(), estado: "borrador", fecha: (d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10))(new Date()), vigencia_dias: 30, aumento_pct: pct, iva: true, imprevistos_pct: null, descuento_tipo: null, descuento: null, notas: null, total: 0 };
+    const base = { foto: "torre-luna-2", alcance_incluye: emp.incluye || null, alcance_excluye: emp.excluye || EXCLUYE_DEF, condiciones: { forma_pago: emp.forma_pago, tiempo_entrega: emp.tiempo_entrega, garantia: emp.garantia, ...textosDe(emp) }, cliente_id, sitio_id: sitio_id || null, contacto_id: contacto_id || null, titulo: String(titulo || "").trim(), estado: "borrador", fecha: (d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10))(new Date()), vigencia_dias: 30, aumento_pct: pct, iva: true, imprevistos_pct: null, descuento_tipo: null, descuento: null, notas: null, total: 0 };
     if (!nube) {
       const d = leer();
       const c = { id: d.sig.c++, numero: await numeroDe("cot", d.cotizaciones), ...base, version: 1, partidas: [], cargos: [], creado: new Date().toISOString() };
@@ -303,7 +323,7 @@
   async function guardar(c, calculo) {
     revisar(c);
     const cab = { cliente_id: c.cliente_id, sitio_id: c.sitio_id || null, contacto_id: c.contacto_id || null, titulo: String(c.titulo || "").trim(), estado: c.estado, fecha: c.fecha, vigencia_dias: Number(c.vigencia_dias), aumento_pct: Number(c.aumento_pct) || 0, iva: !!c.iva, imprevistos_pct: c.imprevistos_pct, descuento_tipo: c.descuento_tipo || null, descuento: c.descuento_tipo ? c.descuento : null, moneda: c.moneda === "USD" ? "USD" : "GTQ", tipo_cambio: c.moneda === "USD" && Number(c.tipo_cambio) > 0 ? Number(c.tipo_cambio) : null, notas: c.notas ? String(c.notas).trim() : null, total: calculo.total, foto: c.foto || null, alcance_incluye: c.alcance_incluye ? String(c.alcance_incluye).trim() : null, alcance_excluye: c.alcance_excluye ? String(c.alcance_excluye).trim() : null, condiciones: c.condiciones || {}, expediente: c.expediente || null, opciones: c.opciones && ((c.opciones.lista || []).length || (c.opciones.extras || []).length) ? c.opciones : null, eleccion: c.eleccion || null, precios: c.precios && Object.keys(c.precios).length ? c.precios : {}, precios_fijos: c.estado === "borrador" ? null : (c.precios_fijos || null) };
-    const partidas = calculo.partidas.map((p, i) => ({ estructura_id: p.estructura_id || null, material_id: p.material_id || null, materiales: p.materiales || null, descripcion: p.descripcion, cantidad: Number(p.cantidad), costo_materiales: r2(p.costo_materiales), mano_obra: r2(p.mano_obra), precio_unitario: r2(p.precio_unitario), del_plano: !!p.del_plano, grupo: p.grupo || null, orden: i }));
+    const partidas = calculo.partidas.map((p, i) => ({ estructura_id: p.estructura_id || null, material_id: p.material_id || null, materiales: p.materiales || null, descripcion: p.descripcion, cantidad: Number(p.cantidad), costo_materiales: r2(p.costo_materiales), mano_obra: r2(p.mano_obra), precio_unitario: r2(p.precio_unitario), del_plano: !!p.del_plano, grupo: p.grupo || null, tipo: p.tipo || null, orden: i }));
     const cargos = c.cargos.map((g, i) => ({ descripcion: String(g.descripcion).trim(), monto: r2(g.monto), orden: i }));
     if (!nube) {
       const d = leer(); const i = d.cotizaciones.findIndex(x => x.id === c.id);
@@ -331,5 +351,5 @@
     return { ...cat, materiales, estructuras: cat.estructuras.map(e => ({ ...e, materiales: e.materiales.map(x => ({ ...x, material: porId[x.material.id] || x.material })) })) };
   }
 
-  Object.assign(D, { margenMinimo, guardarMargenMinimo, descuentoAutorizado, revisarDescuento, pedirAutorizacion, resolverDescuento, cambioBanguat, ponerVersion, TIPOS_NUM, numeracion, numeroDe, proximosNumeros, guardarNumeracion, catalogoParaCotizacion, empresa, guardarEmpresa, ingenierosDe, ING_K, ESTADOS, IVA, precioPieza, precioEstructura, calcularCotizacion: calcular, aumentoDefecto, guardarAumentoDefecto, cotizaciones, cotizacion, crearCotizacion: crear, guardarCotizacion: guardar, cambiarVigencia, escenariosCotizacion: escenarios, nombreGrupo });
+  Object.assign(D, { ponerAprobacion, incluyeDe, textosDe, renglones, EXCLUYE_DEF, margenMinimo, guardarMargenMinimo, descuentoAutorizado, revisarDescuento, pedirAutorizacion, resolverDescuento, cambioBanguat, ponerVersion, TIPOS_NUM, numeracion, numeroDe, proximosNumeros, guardarNumeracion, catalogoParaCotizacion, empresa, guardarEmpresa, ingenierosDe, ING_K, ESTADOS, IVA, precioPieza, precioEstructura, calcularCotizacion: calcular, aumentoDefecto, guardarAumentoDefecto, cotizaciones, cotizacion, crearCotizacion: crear, guardarCotizacion: guardar, cambiarVigencia, escenariosCotizacion: escenarios, nombreGrupo });
 })();

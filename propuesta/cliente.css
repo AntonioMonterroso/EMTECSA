@@ -232,3 +232,5 @@ form { display: grid; gap: 14px; }
 .ct-texto { max-height: 46vh; overflow: auto; padding: 12px 14px; border-radius: var(--radio-md); background: var(--bg2); font-size: var(--t-sm); line-height: 1.55; }
 .ct-texto p { margin: 0 0 10px; }
 .ct-texto p:first-child { font-weight: 750; }
+.alc-nota { margin: 8px 0 0; font-style: italic; }
+.cond dd ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }

@@ -97,12 +97,11 @@ window.EMT_PLANOS = (() => {
     const Y = 654, Hm = 124;
     let s = `<g data-machote="1">${r(14, Y, W - 28, Hm)}`;
     s += r(14, Y, 236, Hm) + t(132, Y + 13, "", (mc.proyecto || "").toUpperCase(), { f: 7.6, m: true }) + l(14, Y + 18, 250, Y + 18);
-    [["Nombre del solicitante:", mc.solicitante], ["Dirección del proyecto:", mc.direccion], ["Servicio solicitado:", mc.servicio], ["Obra SGT:", mc.obra_sgt], ["Exped. SGC:", mc.exped_sgc]].forEach(([a, v], i) => { const yy = Y + 18 + i * 21.2; s += (i ? l(14, yy, 250, yy) : "") + t(17, yy + 13, "", a, { f: 5.6 }) + t(92, yy + 13, "", (v || "").toUpperCase(), { f: 6.2 }); });
+    [["Nombre del solicitante:", mc.solicitante], ["Dirección del proyecto:", mc.direccion], ["Servicio solicitado:", mc.servicio]].forEach(([a, v], i) => { const yy = Y + 18 + i * 35.33; s += (i ? l(14, yy, 250, yy) : "") + t(17, yy + 20, "", a, { f: 5.6 }) + t(92, yy + 20, "", (v || "").toUpperCase(), { f: 6.2 }); });
     s += r(250, Y, 140, Hm) + t(320, Y + 13, "", "UBICACIÓN DE DISEÑO", { f: 7, m: true }) + l(250, Y + 18, 390, Y + 18) + l(310, Y + 18, 310, Y + Hm);
     [["COMUNIDAD", mc.comunidad], ["ALDEA", mc.aldea], ["MUNICIPIO", mc.municipio], ["DEPARTAMENTO", mc.departamento]].forEach(([a, v], i) => { const yy = Y + 18 + i * 26.5; s += (i ? l(250, yy, 390, yy) : "") + t(253, yy + 15, "", a, { f: 5.4 }) + t(313, yy + 15, "", (v || "").toUpperCase(), { f: 5.6 }); });
     s += r(390, Y, 170, Hm);
-    if (logos && logos.dist) s += `<image href="${logos.dist}" x="396" y="${Y + 8}" width="158" height="${Hm - 16}" preserveAspectRatio="xMidYMid meet"/>`;
-    else s += t(475, Y + 66, "", (D.DISTRIBUIDORAS[mc.distribuidora] || {}).n || "", { f: 14, b: true, m: true, c: "#1F4E8C" });
+    if (logos && logos.emp) s += `<image href="${logos.emp}" x="404" y="${Y + 22}" width="142" height="${Hm - 44}" preserveAspectRatio="xMidYMid meet"/>`;
     s += r(560, Y, 14, Hm) + `<text x="569" y="${Y + Hm / 2}" font-size="5.4" font-family="${FUENTE}" text-anchor="middle" transform="rotate(-90 569 ${Y + Hm / 2})">MODIFICACIONES</text>`;
     s += r(574, Y, 216, Hm);
     const cols = [574, 592, 622, 712, 738, 764, 790], rh = Hm / 6;
@@ -113,7 +112,6 @@ window.EMT_PLANOS = (() => {
     s += r(790, Y, 170, Hm) + l(875, Y, 875, Y + Hm);
     [["SOLICITÓ:", mc.solicito, "SUPERVISÓ:", mc.superviso], ["LEVANTÓ:", mc.levanto, "VERIFICÓ:", mc.verifico], ["DIBUJÓ:", mc.dibujo, "JEFE PROY.:", mc.jefe], ["", "", "APROBÓ:", mc.aprobo]].forEach(([a, v, b, w2], i) => { const yy = Y + i * (Hm / 4); s += (i ? l(790, yy, 960, yy) : "") + t(793, yy + 7, "", a, { f: 4.8 }) + t(832, yy + 21, "", (v || "").toUpperCase(), { f: 6.4, m: true }) + t(878, yy + 7, "", b, { f: 4.8 }) + t(917, yy + 21, "", (w2 || "").toUpperCase(), { f: 6.4, m: true }); });
     s += r(960, Y, 120, Hm);
-    if (logos && logos.emp) s += `<image href="${logos.emp}" x="968" y="${Y + 36}" width="104" height="52" preserveAspectRatio="xMidYMid meet"/>`;
     s += r(1080, Y, W - 14 - 1080, Hm);
     const [c1, c2] = coordTrafo(d);
     const fil = [["TENSIÓN DE PROYECTO:", mc.tension], ["COORDENADAS UTM TRANSFORMADOR", ""], ["FECHA:", mc.fecha], ["ESCALA:", mc.escala], ["FORMATO:", mc.formato]];
@@ -150,12 +148,8 @@ window.EMT_PLANOS = (() => {
     return new Promise((bien, mal) => { const fr = new FileReader(); fr.onload = () => bien(fr.result); fr.onerror = () => mal(new Error("No se pudo leer un logo.")); fr.readAsDataURL(b); });
   }
   async function logosDe(mc) {
-    const guard = await D.logosDistribuidoras().catch(() => ({}));
-    const dist = D.DISTRIBUIDORAS[mc.distribuidora] || null;
     const out = {};
     try { out.emp = await aDataUrl("../logo/emtecsa-logo.svg"); } catch (e) {}
-    if (guard[mc.distribuidora]) out.dist = guard[mc.distribuidora];
-    else if (dist && dist.logo) { try { out.dist = await aDataUrl(dist.logo); } catch (e) {} }
     return out;
   }
 
@@ -180,20 +174,18 @@ window.EMT_PLANOS = (() => {
 
   function machoteInicial(base) {
     const hoy = new Date();
-    return { proyecto: "Proyecto introducción energía eléctrica", titulo: "Planta de distribución", subtitulo: "Proyectado", servicio: "120V", tension: "13.8 kV", fecha: `${MES[hoy.getMonth()]} ${hoy.getFullYear()}`, escala: "Indicada", dimensiones: "Mts.", formato: "1/1", distribuidora: "energuate", levanto: "EMTECSA", mods: [], ...base };
+    return { proyecto: "Proyecto introducción energía eléctrica", titulo: "Planta de distribución", subtitulo: "Proyectado", servicio: "120V", tension: "13.8 kV", fecha: `${MES[hoy.getMonth()]} ${hoy.getFullYear()}`, escala: "Indicada", dimensiones: "Mts.", formato: "1/1", levanto: "EMTECSA", mods: [], ...base };
   }
 
   async function datosBase(tipo, id) {
     if (tipo === "obra") {
       const o = await D.obra(id); if (!o) return null;
       const cli = await D.cliente(o.cliente_id), sitio = cli && cli.sitios.find(s => s.id === o.sitio_id);
-      const tr = (o.tramites || []).find(x => x.distribuidora);
-      const dist = tr && /eegsa/i.test(tr.distribuidora) ? "eegsa" : tr && /munic/i.test(tr.distribuidora) ? "municipal" : "energuate";
-      return { titulo: o.numero + (o.titulo ? " · " + o.titulo : ""), volver: `#/obras/${o.id}/plano`, cot: o.cotizacion_id, base: { solicitante: cli ? (cli.razon_social || cli.nombre) : "", direccion: sitio ? sitio.direccion || sitio.nombre : "", municipio: sitio ? sitio.municipio : "", departamento: sitio ? sitio.departamento : "", distribuidora: dist, solicito: (D.DISTRIBUIDORAS[dist] || {}).n || "", dibujo: A().sesion().perfil.nombre } };
+      return { titulo: o.numero + (o.titulo ? " · " + o.titulo : ""), volver: `#/obras/${o.id}/plano`, cot: o.cotizacion_id, base: { solicitante: cli ? (cli.razon_social || cli.nombre) : "", direccion: sitio ? sitio.direccion || sitio.nombre : "", municipio: sitio ? sitio.municipio : "", departamento: sitio ? sitio.departamento : "", solicito: cli ? (cli.razon_social || cli.nombre) : "", dibujo: A().sesion().perfil.nombre } };
     }
     const c = await D.cotizacion(id); if (!c) return null;
     const cli = await D.cliente(c.cliente_id), sitio = cli && cli.sitios.find(s => s.id === c.sitio_id);
-    return { titulo: c.numero + (c.titulo ? " · " + c.titulo : ""), volver: `#/cotizaciones/${c.id}`, base: { solicitante: cli ? (cli.razon_social || cli.nombre) : "", direccion: sitio ? sitio.direccion || sitio.nombre : "", municipio: sitio ? sitio.municipio : "", departamento: sitio ? sitio.departamento : "", solicito: "Energuate", dibujo: A().sesion().perfil.nombre } };
+    return { titulo: c.numero + (c.titulo ? " · " + c.titulo : ""), volver: `#/cotizaciones/${c.id}`, base: { solicitante: cli ? (cli.razon_social || cli.nombre) : "", direccion: sitio ? sitio.direccion || sitio.nombre : "", municipio: sitio ? sitio.municipio : "", departamento: sitio ? sitio.departamento : "", solicito: cli ? (cli.razon_social || cli.nombre) : "", dibujo: A().sesion().perfil.nombre } };
   }
 
   async function miniatura(tipo, id) {
@@ -211,6 +203,7 @@ window.EMT_PLANOS = (() => {
     if (!p && tipo === "obra" && info.cot) { await D.copiarPlanoAObra(info.cot, id); p = await D.plano(tipo, id); }
     const d = p && p.datos && p.datos.elementos ? p.datos : D.planoVacio();
     const mc = machoteInicial({ ...info.base, ...((p && p.machote) || {}) });
+    if (/energuate|eegsa|distribuidora/i.test(mc.solicito || "")) mc.solicito = mc.solicitante || "";
     const puede = D.puede(A().sesion().perfil, "editarPlano");
     const [catC, cfgC] = tipo === "cot" ? await Promise.all([D.catalogo(), D.ajustesConteo()]) : [null, null];
     est.sel = null; est.desde = null;
@@ -248,11 +241,10 @@ window.EMT_PLANOS = (() => {
     const mundo = (cx, cy) => { const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy; const r = pt.matrixTransform(svg.getScreenCTM().inverse()); return [r.x, r.y]; };
     const nuevoId = () => d.sig++;
 
-    const pintarMach = () => { $("[data-mach-vista]", v).innerHTML = `<svg viewBox="12 650 ${W - 24} 130" class="mach-svg" role="img" aria-label="Machote">${machoteSVG(mc, d, { dist: (D.DISTRIBUIDORAS[mc.distribuidora] || {}).logo || null, emp: "../logo/emtecsa-logo.svg" })}</svg>`; };
-    const CAMPOS = [["proyecto", "Proyecto"], ["solicitante", "Nombre del solicitante"], ["direccion", "Dirección del proyecto"], ["servicio", "Servicio solicitado"], ["obra_sgt", "Obra SGT"], ["exped_sgc", "Exped. SGC"], ["comunidad", "Comunidad"], ["aldea", "Aldea"], ["departamento", "Departamento"], ["municipio", "Municipio"], ["solicito", "Solicitó"], ["superviso", "Supervisó"], ["levanto", "Levantó"], ["verifico", "Verificó"], ["dibujo", "Dibujó"], ["jefe", "Jefe de proyecto"], ["aprobo", "Aprobó"], ["tension", "Tensión de proyecto"], ["fecha", "Fecha"], ["escala", "Escala"], ["dimensiones", "Dimensiones"], ["formato", "Formato"], ["titulo", "Título del plano"], ["subtitulo", "Subtítulo"]];
+    const pintarMach = () => { $("[data-mach-vista]", v).innerHTML = `<svg viewBox="12 650 ${W - 24} 130" class="mach-svg" role="img" aria-label="Machote">${machoteSVG(mc, d, { emp: "../logo/emtecsa-logo.svg" })}</svg>`; };
+    const CAMPOS = [["proyecto", "Proyecto"], ["solicitante", "Nombre del solicitante"], ["direccion", "Dirección del proyecto"], ["servicio", "Servicio solicitado"], ["comunidad", "Comunidad"], ["aldea", "Aldea"], ["departamento", "Departamento"], ["municipio", "Municipio"], ["solicito", "Solicitó"], ["superviso", "Supervisó"], ["levanto", "Levantó"], ["verifico", "Verificó"], ["dibujo", "Dibujó"], ["jefe", "Jefe de proyecto"], ["aprobo", "Aprobó"], ["tension", "Tensión de proyecto"], ["fecha", "Fecha"], ["escala", "Escala"], ["dimensiones", "Dimensiones"], ["formato", "Formato"], ["titulo", "Título del plano"], ["subtitulo", "Subtítulo"]];
     const pintarForm = () => {
-      $("[data-mach-form]", v).innerHTML = `<fieldset class="bloq" ${puede ? "" : "disabled"}><label class="f-campo">Distribuidora<select data-mc="distribuidora">${Object.entries(D.DISTRIBUIDORAS).map(([k2, x]) => `<option value="${k2}" ${mc.distribuidora === k2 ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select><small>El logo sale de Empresa › Logos de distribuidoras.</small></label>
-        <div class="mach-campos">${CAMPOS.map(([k2, n]) => `<label class="f-campo">${n}${k2 === "departamento" ? `<select data-mc="${k2}" data-geo-depto="mach">${window.EMT_GEO.opcionesDepto(mc[k2])}</select>` : `<input data-mc="${k2}" value="${esc(mc[k2] || "")}" autocomplete="off" ${k2 === "municipio" ? 'data-geo-muni="mach"' : ""}>`}</label>`).join("")}</div>
+      $("[data-mach-form]", v).innerHTML = `<fieldset class="bloq" ${puede ? "" : "disabled"}><div class="mach-campos">${CAMPOS.map(([k2, n]) => `<label class="f-campo">${n}${k2 === "departamento" ? `<select data-mc="${k2}" data-geo-depto="mach">${window.EMT_GEO.opcionesDepto(mc[k2])}</select>` : `<input data-mc="${k2}" value="${esc(mc[k2] || "")}" autocomplete="off" ${k2 === "municipio" ? 'data-geo-muni="mach"' : ""}>`}</label>`).join("")}</div>
         <div class="f-campo"><span>Modificaciones</span>${[0, 1, 2, 3, 4].map(i => `<div class="mod-f">${[["n", "N°"], ["fecha", "Fecha"], ["desc", "Descripción"], ["diseno", "Diseño"], ["reviso", "Revisó"], ["aprobo", "Aprobó"]].map(([k2, n]) => `<input data-mod="${i}:${k2}" value="${esc(((mc.mods || [])[i] || {})[k2] || "")}" placeholder="${n}" aria-label="${n} de la modificación ${i + 1}" autocomplete="off">`).join("")}</div>`).join("")}</div></fieldset>`;
     };
     pintarMach(); pintarForm();

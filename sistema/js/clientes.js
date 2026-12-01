@@ -151,12 +151,12 @@ window.EMT_CLIENTES = (() => {
       cuerpo: `
         <div class="f-fila"><label class="f-campo">Código<input name="codigo" value="${esc(c0.codigo)}" autocomplete="off"></label>
         <label class="f-campo">Tipo<select name="tipo">${Object.entries(D.TIPOS).map(([k, n]) => `<option value="${k}" ${c0.tipo === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label></div>
-        <label class="f-campo">Nombre comercial<input name="nombre" value="${esc(c0.nombre)}" autocomplete="off" placeholder="Como lo conocen"></label>
-        <label class="f-campo">Razón social<input name="razon_social" value="${esc(c0.razon_social || "")}" autocomplete="off" placeholder="Nombre legal de la empresa"></label>
+        <label class="f-campo">Nombre comercial<input name="nombre" value="${esc(c0.nombre)}" autocomplete="off" data-orto placeholder="Como lo conocen"></label>
+        <label class="f-campo">Razón social<input name="razon_social" value="${esc(c0.razon_social || "")}" autocomplete="off" data-orto placeholder="Nombre legal de la empresa"></label>
         <div class="f-fila"><label class="f-campo">NIT<input name="nit" value="${esc(c0.nit ? D.nitBonito(c0.nit) : "")}" autocomplete="off" placeholder="1234567-8 o CF"><small data-nit-ok></small></label>
         <label class="f-campo">Teléfono<input name="telefono" value="${esc(c0.telefono || "")}" inputmode="tel" autocomplete="off"></label></div>
         <label class="f-campo">Correo<input name="correo" type="email" value="${esc(c0.correo || "")}" autocomplete="off"></label>
-        <label class="f-campo">Dirección fiscal<input name="direccion" value="${esc(c0.direccion || "")}" autocomplete="off"></label>
+        <label class="f-campo">Dirección fiscal<input name="direccion" value="${esc(c0.direccion || "")}" autocomplete="off" data-orto></label>
         <div class="f-fila"><label class="f-campo">Departamento<select name="departamento" data-geo-depto="fiscal">${window.EMT_GEO.opcionesDepto(c0.departamento || "", "Sin escoger")}</select></label>
         <label class="f-campo">Municipio<input name="municipio" data-geo-muni="fiscal" value="${esc(c0.municipio || "")}" autocomplete="off"></label></div>
         <div class="f-fila"><label class="f-campo">Días de crédito<input name="dias" inputmode="numeric" value="${esc(c0.dias_credito || 0)}" autocomplete="off"><small>0 es al contado.</small></label>
@@ -192,8 +192,8 @@ window.EMT_CLIENTES = (() => {
       titulo: s ? "Editar sitio" : "Sitio nuevo",
       quitar: s ? () => confirmarQuitar("sitios", s.id, s.nombre) : null,
       cuerpo: `
-        <label class="f-campo">Nombre del sitio<input name="nombre" value="${esc(s0.nombre)}" autocomplete="off" placeholder="Planta Villa Nueva, Bodega central…"></label>
-        <label class="f-campo">Dirección<input name="direccion" value="${esc(s0.direccion || "")}" autocomplete="off"></label>
+        <label class="f-campo">Nombre del sitio<input name="nombre" value="${esc(s0.nombre)}" autocomplete="off" data-orto placeholder="Planta Villa Nueva, Bodega central…"></label>
+        <label class="f-campo">Dirección<input name="direccion" value="${esc(s0.direccion || "")}" autocomplete="off" data-orto></label>
         <div class="f-fila"><label class="f-campo">Departamento<select name="departamento" data-geo-depto="sitio">${window.EMT_GEO.opcionesDepto(s0.departamento, "Sin escoger")}</select></label>
         <label class="f-campo">Municipio<input name="municipio" data-geo-muni="sitio" value="${esc(s0.municipio || "")}" autocomplete="off"></label></div>
         <div class="f-campo"><span>Buscar el lugar en Google Maps</span><div class="mapa-buscar"><input data-mapa-q value="" autocomplete="off" placeholder="Aldea, colonia o referencia" aria-label="Qué buscar en Google Maps"><a class="s-btn suave-b" data-mapa-ir href="#" target="_blank" rel="noopener">${A().ico("map", 15)}Abrir Maps</a></div><small>Escoja el punto en Maps, toque «Compartir», copie el enlace y péguelo abajo.</small></div>

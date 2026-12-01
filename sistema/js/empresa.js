@@ -3,7 +3,7 @@ window.EMT_EMPRESA = (() => {
   const GRUPOS_E = [
     ["empresa", "La empresa", ["Datos de la empresa", "Constructora e ingeniero", "Logos de distribuidoras", "Colores del sistema"]],
     ["firmas", "Firmas y documentos", ["Quién firma las propuestas", "Carta de presentación", "Contrato de obra", "Documentos de la empresa", "Numeración de documentos"]],
-    ["cotizar", "Cómo se cotiza", ["Textos para cada cotización nueva", "Margen mínimo y descuentos", "Seguimiento de cotizaciones", "Del plano a la cotización"]],
+    ["cotizar", "Cómo se cotiza", ["Textos para cada cotización nueva", "Líneas del catálogo", "Margen mínimo y descuentos", "Seguimiento de cotizaciones", "Del plano a la cotización"]],
     ["obras", "Obras", ["Etapas por tipo de trabajo", "Checklists de cada obra", "Costos de obra"]]
   ];
   let grupoE = "empresa";
@@ -26,12 +26,13 @@ window.EMT_EMPRESA = (() => {
     let ckTab = "seguridad", ckBusca = "";
     let sucio = false;
     A().guardia({ limpio: () => !sucio });
-    const campo = (k, t, ayuda = "", extra = "") => `<label class="f-campo">${t}<input data-e="${k}" value="${esc(e[k] || "")}" autocomplete="off" ${extra}>${ayuda ? `<small>${ayuda}</small>` : ""}</label>`;
+    const ORTO_E = ["nombre", "razon_social", "direccion", "rep_puesto", "carta", "incluye", "excluye", "excluye_nota", "forma_pago", "tiempo_entrega", "garantia", "entrega_nota", "condiciones_fijas", "lineas"];
+    const campo = (k, t, ayuda = "", extra = "") => `<label class="f-campo">${t}<input data-e="${k}" value="${esc(e[k] || "")}" autocomplete="off" ${ORTO_E.includes(k) ? "data-orto" : ""} ${extra}>${ayuda ? `<small>${ayuda}</small>` : ""}</label>`;
     const lista = (k, t, ops) => `<label class="f-campo">${t}<select data-e="${k}"><option value="">Escoja…</option>${ops.map(o => `<option ${e[k] === o ? "selected" : ""}>${o}</option>`).join("")}</select></label>`;
-    const area = (k, t, ayuda = "", filas = 3) => `<label class="f-campo">${t}<textarea data-e="${k}" rows="${filas}">${esc(e[k] || "")}</textarea>${ayuda ? `<small>${ayuda}</small>` : ""}</label>`;
+    const area = (k, t, ayuda = "", filas = 3) => `<label class="f-campo">${t}<textarea data-e="${k}" rows="${filas}" ${ORTO_E.includes(k) ? "data-orto" : ""}>${esc(e[k] || "")}</textarea>${ayuda ? `<small>${ayuda}</small>` : ""}</label>`;
     v.innerHTML = `
       <div class="cuerpo">
-        <div class="cab-v"><div><h1 class="t">Empresa</h1><p class="desc">Los datos de EMTECSA que salen en cada propuesta en PDF y los textos que se ponen solos en cada cotización nueva.</p></div></div>
+        <div class="cab-v"><div><h1 class="t">Empresa</h1><p class="desc">Los datos de EMTECSA que salen en cada propuesta en PDF y los textos que se ponen solos en cada cotización nueva.</p></div><button class="s-btn suave-b" type="button" data-compartir-emp>${ico("chat", 15)}Compartir los datos</button></div>
         ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: estos datos se guardan en esta computadora y se suben a la base de EMTECSA cuando se conecte.</span></div>`}
         <nav class="seg pest-o pest-emp" aria-label="Partes de Empresa">${GRUPOS_E.map(([k, t]) => `<button type="button" data-ge="${k}" aria-pressed="${grupoE === k}">${t}</button>`).join("")}</nav>
         <fieldset class="bloq empresa" data-grupo-act="${grupoE}" ${puede ? "" : "disabled"}>
@@ -42,6 +43,11 @@ window.EMT_EMPRESA = (() => {
             ${campo("correo_pedidos", "Correo que recibe los pedidos del catálogo", "Si queda vacío, se usa el correo de arriba.", 'type="email"')}
             <div class="f-fila">${campo("direccion", "Dirección")}${campo("ciudad", "Ciudad", "Sale en la fecha de la carta.")}</div>
             ${campo("whatsapp", "WhatsApp para los clientes", "Sale en el catálogo en línea.", 'inputmode="tel"')}
+            <div class="f-sub"><h3>Enlaces oficiales</h3><span class="suave">Salen al compartir los datos de la empresa</span></div>
+            ${campo("mapa", "Ubicación en Google Maps", "Pegue el enlace de la ubicación de la oficina.", 'inputmode="url"')}
+            <div class="f-fila">${campo("facebook", "Facebook", "", 'inputmode="url"')}${campo("instagram", "Instagram", "", 'inputmode="url"')}</div>
+            <div class="f-fila">${campo("tiktok", "TikTok", "", 'inputmode="url"')}${campo("linkedin", "LinkedIn", "", 'inputmode="url"')}</div>
+            ${campo("youtube", "YouTube", "", 'inputmode="url"')}
             <div class="f-sub"><h3>Cuenta para recibir pagos</h3><span class="suave">Sale en la Tienda cuando el cliente va a transferir</span></div>
             <div class="f-fila">${campo("banco", "Banco")}${lista("banco_tipo", "Tipo de cuenta", ["Monetaria", "Ahorro"])}</div>
             <div class="f-fila">${campo("banco_numero", "Número de cuenta", "", 'inputmode="numeric"')}${campo("banco_titular", "A nombre de")}</div>
@@ -61,19 +67,28 @@ window.EMT_EMPRESA = (() => {
           </div></details>
           <details class="caja plegable"><summary><span class="pl-t"><h2>Quién firma las propuestas</h2></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
             <div class="f-fila">${campo("firma_nombre", "Nombre")}${campo("firma_puesto", "Puesto")}</div>
+            <div class="f-sub"><h3>Representante legal</h3></div>
+            <div class="f-fila">${campo("rep_nombre", "Nombre", "Sale en los contratos.")}${campo("rep_puesto", "Calidad con que actúa")}</div>
+            ${campo("rep_dpi", "DPI", "", 'inputmode="numeric"')}
           </div></details>
           <details class="caja plegable"><summary><span class="pl-t"><h2>Carta de presentación</h2></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
             ${area("carta", "Texto de la carta", "Se completa sola con: {cliente}, {contacto}, {trabajo}, {sitio} y {en_sitio} (que pone «, en …» solo si la cotización tiene sitio).", 7)}
           </div></details>
-          <details class="caja plegable"><summary><span class="pl-t"><h2>Contrato de obra</h2><span class="suave">Texto base · se guarda con su botón</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-contrato-pl></div></details>
+          <details class="caja plegable"><summary><span class="pl-t"><h2>Contrato de obra</h2><span class="suave">Formal e informal · se guarda con su botón</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-contrato-pl></div></details>
           <details class="caja plegable"><summary><span class="pl-t"><h2>Margen mínimo y descuentos</h2><span class="suave">Se guarda solo</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-margen></div></details>
           <details class="caja plegable"><summary><span class="pl-t"><h2>Numeración de documentos</h2><span class="suave">Prefijo y número · se guarda solo</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-nums></div></details>
           <details class="caja plegable"><summary><span class="pl-t"><h2>Textos para cada cotización nueva</h2></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
             <p class="suave" style="font-size:13.5px">Se copian en cada cotización nueva y ahí se pueden cambiar.</p>
             ${area("incluye", "El trabajo incluye", "Uno por línea.", 3)}
-            ${area("excluye", "El trabajo no incluye", "Uno por línea.", 3)}
+            ${area("excluye", "El trabajo no incluye", "Uno por línea. Si queda vacío, salen los permisos de derecho de vía, los municipales y la fianza del contador.", 3)}
+            ${area("excluye_nota", "Nota debajo de «No incluye»", "", 2)}
             ${area("forma_pago", "Forma de pago", "", 2)}
             <div class="f-fila">${area("tiempo_entrega", "Tiempo de entrega", "", 2)}${area("garantia", "Garantía", "", 2)}</div>
+            ${area("entrega_nota", "Desde cuándo corre el tiempo de entrega", "", 2)}
+            ${area("condiciones_fijas", "Condiciones generales", "Una por línea. Salen en cada propuesta nueva y en cada una se pueden quitar o agregar.", 4)}
+          </div></details>
+          <details class="caja plegable"><summary><span class="pl-t"><h2>Líneas del catálogo</h2><span class="suave">Media tensión, motores, solar…</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
+            ${area("lineas", "Líneas", "Una por línea. Cada material y cada cosa que se vende se agrupa en una de estas líneas.", 5)}
           </div></details>
           <details class="caja plegable"><summary><span class="pl-t"><h2>Etapas por tipo de trabajo</h2><span class="suave">Para cada obra nueva</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-pls></div></details>
           <details class="caja plegable"><summary><span class="pl-t"><h2>Documentos de la empresa</h2><span class="suave">Para el expediente · se guarda solo</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-fijos></div></details>
@@ -88,6 +103,11 @@ window.EMT_EMPRESA = (() => {
         </fieldset>
         ${puede ? `<div class="fila-b guardar-emp"><button class="s-btn lleno" type="button" data-guardar-emp>${ico("check", 16)}Guardar</button><span class="guardado" data-est-emp style="margin:0;align-self:center">Todo guardado</span></div>` : ""}
       </div>`;
+    v.querySelector("[data-compartir-emp]").addEventListener("click", async ev => {
+      if (sucio) { A().aviso("Primero guarde los cambios para que salgan en lo que comparte.", "mal"); return; }
+      const b = ev.currentTarget; b.disabled = true;
+      try { await window.EMT_FICHA.compartir(); } catch (er) { A().aviso(er.message, "mal"); } finally { b.disabled = false; }
+    });
     v.querySelectorAll("fieldset.empresa > details.plegable").forEach(d => { const h = d.querySelector("summary h2"); const t = h ? h.textContent.trim() : ""; const g = GRUPOS_E.find(([, , l]) => l.includes(t)); d.dataset.grupoE = g ? g[0] : "empresa"; });
     v.addEventListener("click", ev => { const b = ev.target.closest("[data-ge]"); if (!b) return; grupoE = b.dataset.ge; v.querySelectorAll("[data-ge]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); const fs = v.querySelector("fieldset.empresa"); if (fs) fs.dataset.grupoAct = grupoE; });
     const filaNum = (t, i, n, pre) => `<div class="fila ck-pl-f" style="cursor:default">${puede ? `<button class="ck-asa" type="button" aria-label="Arrastrar para mover: ${esc(t)}" data-asa="${pre}:${i}">${ico("asa", 16)}</button>` : "<span></span>"}<span class="num-l">${i + 1}</span><span class="ck-t">${esc(t)}</span>
@@ -240,16 +260,19 @@ window.EMT_EMPRESA = (() => {
       };
     };
     pintarMargen();
+    let tipoPl = "formal";
     const pintarContrato = async () => {
       const caja = $("[data-contrato-pl]", v); if (!caja) return;
-      const txt = await D.plantillaContrato().catch(() => D.PLANTILLA_CONTRATO);
-      caja.innerHTML = `<p class="suave" style="margin:0;font-size:13.5px">Cada obra llena sola lo que va entre llaves: ${D.CAMPOS_CONTRATO.map(k => `<code>{${esc(k)}}</code>`).join(" ")}. Conviene que lo revise su abogado.</p>
+      const txt = await D.plantillaContrato(tipoPl).catch(() => D.PLANTILLAS_CONTRATO[tipoPl]);
+      caja.innerHTML = `<div class="seg ancho" role="group" aria-label="Qué contrato"><button type="button" data-tipo-pl="formal" aria-pressed="${tipoPl === "formal"}">Formal · 6 hojas</button><button type="button" data-tipo-pl="informal" aria-pressed="${tipoPl === "informal"}">Informal · 2 hojas</button></div>
+        <p class="suave" style="margin:0;font-size:13.5px">Cada obra llena sola lo que va entre llaves: ${D.CAMPOS_CONTRATO.map(k => `<code>{${esc(k)}}</code>`).join(" ")}. Conviene que lo revise su abogado.</p>
         <label class="f-campo"><span class="sr">Texto del contrato</span><textarea data-contrato-txt rows="16" class="contrato-t" ${puede ? "" : "readonly"}>${esc(txt)}</textarea></label>
         ${puede ? `<div class="fila-b"><button class="s-btn suave-b" type="button" data-contrato-base>Volver al texto base</button><button class="s-btn lleno" type="button" data-contrato-guardar>${ico("check", 15)}Guardar el contrato</button></div>` : ""}`;
       caja.onclick = async ev => {
-        if (ev.target.closest("[data-contrato-base]")) { caja.querySelector("[data-contrato-txt]").value = D.PLANTILLA_CONTRATO; A().aviso("Se puso el texto base. Toque «Guardar el contrato» para quedarse con él."); return; }
+        const tp = ev.target.closest("[data-tipo-pl]"); if (tp) { if (tp.dataset.tipoPl !== tipoPl) { tipoPl = tp.dataset.tipoPl; await A().quieto(pintarContrato); } return; }
+        if (ev.target.closest("[data-contrato-base]")) { caja.querySelector("[data-contrato-txt]").value = D.PLANTILLAS_CONTRATO[tipoPl]; A().aviso("Se puso el texto base. Toque «Guardar el contrato» para quedarse con él."); return; }
         const b = ev.target.closest("[data-contrato-guardar]"); if (!b) return;
-        b.disabled = true; try { await D.guardarPlantillaContrato(caja.querySelector("[data-contrato-txt]").value); A().aviso("Contrato guardado. Los contratos nuevos salen con este texto."); } catch (er) { A().aviso(er.message, "mal"); } finally { b.disabled = false; }
+        b.disabled = true; try { await D.guardarPlantillaContrato(caja.querySelector("[data-contrato-txt]").value, tipoPl); A().aviso(`Contrato ${tipoPl} guardado. Los contratos nuevos de ese tipo salen con este texto.`); } catch (er) { A().aviso(er.message, "mal"); } finally { b.disabled = false; }
       };
     };
     pintarContrato();
@@ -361,7 +384,7 @@ window.EMT_EMPRESA = (() => {
       if (es && !es.disabled) { const i = Number(es.dataset.etSube ?? es.dataset.etBaja), j = es.dataset.etSube != null ? i - 1 : i + 1; const l = pls[plSel].etapas; [l[i], l[j]] = [l[j], l[i]]; pintarPls(); sinGuardar(); const b = $(`[data-et-${es.dataset.etSube != null ? "sube" : "baja"}="${j}"]`, v); if (b && !b.disabled) b.focus(); return; }
       if (!ev.target.closest("[data-guardar-emp]")) return;
       const b = ev.target.closest("[data-guardar-emp]"); b.disabled = true;
-      try { await D.guardarEmpresa(e); await D.guardarPlantillas(pls.map(x => ({ id: x.id, nombre: x.nombre, etapas: x.etapas, dias: x.dias }))); await D.guardarPlantillasCheck(ck); pls = (await D.plantillas()).map(x => ({ ...x, etapas: x.etapas.slice(), dias: { ...(x.dias || {}) } })); pintarPls(); sucio = false; const s = $("[data-est-emp]", v); s.textContent = "Todo guardado"; s.className = "guardado"; aviso("Datos de la empresa guardados."); }
+      try { if (window.EMT_ORTO && !(await window.EMT_ORTO.revisar(v.querySelectorAll("[data-e][data-orto]")))) return; await D.guardarEmpresa(e); await D.guardarPlantillas(pls.map(x => ({ id: x.id, nombre: x.nombre, etapas: x.etapas, dias: x.dias }))); await D.guardarPlantillasCheck(ck); pls = (await D.plantillas()).map(x => ({ ...x, etapas: x.etapas.slice(), dias: { ...(x.dias || {}) } })); pintarPls(); sucio = false; const s = $("[data-est-emp]", v); s.textContent = "Todo guardado"; s.className = "guardado"; aviso("Datos de la empresa guardados."); }
       catch (err) { aviso(err.message, "mal"); }
       finally { b.disabled = false; }
     };
