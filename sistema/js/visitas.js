@@ -121,7 +121,7 @@ window.EMT_VISITAS = (() => {
         <div class="f-fila"><label class="f-campo">Carga instalada (kW)<input name="carga" inputmode="decimal" value="${esc(r.carga_kw ?? "")}" autocomplete="off"></label><label class="f-campo">Voltaje<input name="voltaje" value="${esc(r.voltaje || "")}" autocomplete="off" placeholder="240/120 V"></label></div>
         <div class="f-fila"><label class="f-campo">Corriente (A)<input name="corr" inputmode="decimal" value="${esc(r.corriente ?? "")}" autocomplete="off"></label><label class="f-campo">Factor de potencia<input name="fp" inputmode="decimal" value="${esc(r.fp ?? "")}" autocomplete="off" placeholder="0.92"></label></div>
         <div class="f-fila"><label class="f-campo">Transformador actual (kVA)<input name="kva" inputmode="decimal" value="${esc(r.trafo_kva ?? "")}" autocomplete="off"></label><label class="f-campo">Estado del transformador<select name="trafo"><option value="">No hay o no se vio</option>${["Bueno", "Regular", "Malo", "Sobrecargado"].map(x => `<option ${r.trafo_estado === x ? "selected" : ""}>${x}</option>`).join("")}</select></label></div>
-        <div class="f-campo"><span>Fotos</span><div class="vis-fotos" data-fotos>${ya}</div><label class="s-btn suave-b chico vis-subir">${ico("plus", 14)}Agregar fotos<input type="file" accept="image/*" multiple capture="environment" data-fotos-in hidden></label><small data-fotos-n></small></div>
+        <div class="f-campo"><span>Fotos</span><div class="vis-fotos" data-fotos>${ya}</div>${window.EMT_SELLO ? window.EMT_SELLO.selector() : ""}<label class="s-btn suave-b chico vis-subir">${ico("plus", 14)}Agregar fotos<input type="file" accept="image/*" multiple capture="environment" data-fotos-in hidden></label><small data-fotos-n></small></div>
         <div class="f-campo"><span>Siguiente paso</span><div class="seg" role="group" aria-label="Siguiente paso">${Object.entries(D.SIGUIENTE_VISITA).map(([k, n]) => `<button type="button" data-sig="${k}" aria-pressed="${(r.siguiente || "cotizar") === k}">${n}</button>`).join("")}</div></div>
         <label class="f-campo">Notas <small>opcional</small><textarea name="notas" rows="2">${esc(r.notas || "")}</textarea></label>`,
       alAbrir: (f, mm) => {
@@ -131,7 +131,15 @@ window.EMT_VISITAS = (() => {
           const s = ev.target.closest("[data-sig]"); if (s) { f.dataset.sig = s.dataset.sig; mm.querySelectorAll("[data-sig]").forEach(b => b.setAttribute("aria-pressed", String(b === s))); }
           const q = ev.target.closest("[data-vf]"); if (q) { const fig = q.closest("figure"); const on = fig.classList.toggle("quitar"); if (on) quitar.push(q.dataset.vf); else quitar = quitar.filter(x => x !== q.dataset.vf); }
         });
-        f.querySelector("[data-fotos-in]").addEventListener("change", ev => { archivos = archivos.concat([...ev.target.files]); f.querySelector("[data-fotos-n]").textContent = `${archivos.length} ${archivos.length === 1 ? "foto nueva" : "fotos nuevas"} para subir${quitar.length ? ` · ${quitar.length} para quitar` : ""}.`; });
+        if (window.EMT_SELLO) window.EMT_SELLO.activar(f);
+        f.querySelector("[data-fotos-in]").addEventListener("change", async ev => {
+          const sel = [...ev.target.files]; ev.target.value = "";
+          const n = f.querySelector("[data-fotos-n]");
+          let listos = sel;
+          if (window.EMT_SELLO && sel.length) { n.textContent = "Poniendo la fecha, la ubicación y la dirección en las fotos…"; listos = await window.EMT_SELLO.lote(sel, f, { cliente: v.quien, direccion: v.lugar || "" }); }
+          archivos = archivos.concat(listos);
+          n.textContent = `${archivos.length} ${archivos.length === 1 ? "foto nueva" : "fotos nuevas"} para subir${quitar.length ? ` · ${quitar.length} para quitar` : ""}.`;
+        });
       },
       alGuardar: async f => {
         const espera = archivos.length ? aviso("Guardando y subiendo fotos…") : null;

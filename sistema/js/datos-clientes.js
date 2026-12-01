@@ -71,10 +71,12 @@
   function revisarSitio(s) {
     const nombre = limpio(s.nombre);
     if (!nombre) throw new Error("Escriba el nombre del sitio, por ejemplo «Planta Villa Nueva».");
-    const c = s.mapa ? coordsDe(s.mapa) : null;
-    if (s.mapa && !c) throw new Error("No se encontró la ubicación en el enlace. Pegue el enlace de Google Maps o escriba «latitud, longitud».");
+    const url = /^https?:\/\//i.test(limpio(s.mapa)) ? limpio(s.mapa) : null;
+    const c = s.coords ? coordsDe(s.coords) : s.mapa ? coordsDe(s.mapa) : null;
+    if (s.coords && !c) throw new Error("Revise las coordenadas: van como «latitud, longitud», por ejemplo 14.6349, -90.5069.");
+    if (!s.coords && s.mapa && !c) throw new Error("No se encontró la ubicación en el enlace. Pegue el enlace de Google Maps o escriba las coordenadas.");
     const g = window.EMT_GEO ? window.EMT_GEO.revisar(s.departamento, s.municipio) : { departamento: s.departamento, municipio: s.municipio };
-    return { nombre, direccion: o(s.direccion), municipio: o(g.municipio), departamento: o(g.departamento), lat: c ? c.lat : null, lng: c ? c.lng : null };
+    return { nombre, direccion: o(s.direccion), municipio: o(g.municipio), departamento: o(g.departamento), lat: c ? c.lat : null, lng: c ? c.lng : null, mapa_url: url };
   }
   function revisarContacto(k) {
     const nombre = limpio(k.nombre);
@@ -135,7 +137,7 @@
   }
 
   async function guardarSitio(s) {
-    if (s.mapa && esCorto(s.mapa)) { const k = await resolverMapa(s.mapa); if (!k) throw new Error("No se encontró la ubicación en ese enlace de Maps."); s = { ...s, mapa: `${k.lat}, ${k.lng}` }; }
+    if (!s.coords && s.mapa && esCorto(s.mapa)) { const k = await resolverMapa(s.mapa); if (!k) throw new Error("No se encontró la ubicación en ese enlace de Maps."); s = { ...s, coords: `${k.lat}, ${k.lng}` }; }
     const ok = revisarSitio(s);
     if (!nube) {
       const d = leer();

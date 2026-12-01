@@ -92,8 +92,8 @@ window.EMT_CLIENTES = (() => {
         <div class="sub"><h2>Sitios · ${c.sitios.length}</h2>${edC ? `<button class="s-btn suave-b" type="button" data-nuevo-sitio>${ico("plus", 15)}Agregar sitio</button>` : ""}</div>
         ${c.sitios.length ? c.sitios.map(s => `
           <section class="sitio">
-            <div class="sitio-cab"><span class="icono azul">${ico("map", 18)}</span><div><b>${esc(s.nombre)}</b><small>${esc([s.direccion, s.municipio, s.departamento].filter(Boolean).join(", ") || "Sin dirección")}</small></div>
-              <div class="acc">${s.lat != null ? `<a class="s-ib" href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank" rel="noopener" aria-label="Abrir ${esc(s.nombre)} en el mapa">${ico("map", 16)}</a>` : ""}${edC ? `<button class="s-ib" type="button" aria-label="Editar ${esc(s.nombre)}" data-ed-sitio="${s.id}">${ico("pen", 15)}</button>` : ""}</div></div>
+            <div class="sitio-cab"><span class="icono azul">${ico("map", 18)}</span><div><b>${esc(s.nombre)}</b><small>${esc([s.direccion, s.municipio, s.departamento].filter(Boolean).join(", ") || "Sin dirección")}</small>${s.lat != null ? `<small class="coords-s">${esc(s.lat + ", " + s.lng)}</small>` : ""}</div>
+              <div class="acc">${s.lat != null || s.mapa_url ? `<a class="s-ib" href="${esc(s.mapa_url || `https://www.google.com/maps?q=${s.lat},${s.lng}`)}" target="_blank" rel="noopener" aria-label="Abrir ${esc(s.nombre)} en el mapa">${ico("map", 16)}</a>` : ""}${edC ? `<button class="s-ib" type="button" aria-label="Editar ${esc(s.nombre)}" data-ed-sitio="${s.id}">${ico("pen", 15)}</button>` : ""}</div></div>
             <div class="equipos">${s.equipos.length ? s.equipos.map(q => `<div class="equipo"><span class="icono laton chico">${ico("zap", 15)}</span><div><b>${esc(equipoTxt(q))}</b><small>${esc([[q.voltaje_primario, q.voltaje_secundario].filter(Boolean).join(" → "), q.marca, q.serie ? "serie " + q.serie : "", q.anio].filter(Boolean).join(" · ") || "Sin datos técnicos")}</small></div>
               ${edQ ? `<div class="acc"><button class="s-ib" type="button" aria-label="Editar equipo" data-ed-equipo="${q.id}">${ico("pen", 15)}</button></div>` : ""}</div>`).join("") : `<p class="suave sin">Sin equipos registrados.</p>`}
               ${edQ ? `<button class="s-btn suave-b chico" type="button" data-nuevo-equipo="${s.id}">${ico("plus", 14)}Agregar equipo</button>` : ""}</div>
@@ -197,7 +197,8 @@ window.EMT_CLIENTES = (() => {
         <div class="f-fila"><label class="f-campo">Departamento<select name="departamento" data-geo-depto="sitio">${window.EMT_GEO.opcionesDepto(s0.departamento, "Sin escoger")}</select></label>
         <label class="f-campo">Municipio<input name="municipio" data-geo-muni="sitio" value="${esc(s0.municipio || "")}" autocomplete="off"></label></div>
         <div class="f-campo"><span>Buscar el lugar en Google Maps</span><div class="mapa-buscar"><input data-mapa-q value="" autocomplete="off" placeholder="Aldea, colonia o referencia" aria-label="Qué buscar en Google Maps"><a class="s-btn suave-b" data-mapa-ir href="#" target="_blank" rel="noopener">${A().ico("map", 15)}Abrir Maps</a></div><small>Escoja el punto en Maps, toque «Compartir», copie el enlace y péguelo abajo.</small></div>
-        <label class="f-campo">Ubicación<input name="mapa" value="${s0.lat != null ? esc(s0.lat + ", " + s0.lng) : ""}" autocomplete="off" placeholder="Pegue el enlace de Google Maps"><small data-coords>Abra el lugar en Google Maps, copie el enlace y péguelo aquí.</small></label>`,
+        <label class="f-campo">Enlace de Google Maps<input name="mapa" value="${esc(s0.mapa_url || "")}" autocomplete="off" inputmode="url" placeholder="Pegue el enlace de Google Maps"><small data-coords>Se guarda tal cual y de ahí salen las coordenadas.</small></label>
+        <div class="f-campo"><span>Coordenadas</span><div class="mapa-buscar"><input name="coords" value="${s0.lat != null ? esc(s0.lat + ", " + s0.lng) : ""}" autocomplete="off" inputmode="decimal" placeholder="14.6349, -90.5069" aria-label="Coordenadas: latitud, longitud"><button class="s-btn suave-b" type="button" data-gps>${A().ico("map", 15)}Usar mi ubicación</button></div><small data-gps-est>Latitud y longitud. Estando en el lugar, toque «Usar mi ubicación».</small></div>`,
       alAbrir: f => {
         const q = f.querySelector("[data-mapa-q]"), ir = f.querySelector("[data-mapa-ir]");
         let propio = false;
@@ -216,11 +217,25 @@ window.EMT_CLIENTES = (() => {
           if (!k0) { try { k = await D.resolverMapa(t); } catch (err) { msg = err.message; } }
           if (yo !== turno) return;
           el.textContent = k ? `Ubicación encontrada: ${k.lat}, ${k.lng}` : msg; el.className = k ? "ok" : "mal";
-        };;
-        f.mapa.addEventListener("input", ver); ver();
+          if (k && !tocadas) f.coords.value = `${k.lat}, ${k.lng}`;
+        };
+        let tocadas = !!f.coords.value.trim();
+        f.coords.addEventListener("input", () => { tocadas = !!f.coords.value.trim(); });
+        f.mapa.addEventListener("input", () => { if (!s0.lat || f.coords.value.trim() === `${s0.lat}, ${s0.lng}`) tocadas = false; ver(); });
+        if (f.mapa.value.trim()) ver();
+        f.querySelector("[data-gps]").addEventListener("click", () => {
+          const est = f.querySelector("[data-gps-est]");
+          if (!navigator.geolocation) { est.textContent = "Este teléfono no da la ubicación."; est.className = "mal"; return; }
+          est.textContent = "Buscando su ubicación…"; est.className = "";
+          navigator.geolocation.getCurrentPosition(pos => {
+            const la = Math.round(pos.coords.latitude * 1e6) / 1e6, lo = Math.round(pos.coords.longitude * 1e6) / 1e6;
+            f.coords.value = `${la}, ${lo}`; tocadas = true;
+            est.textContent = `Ubicación tomada con una precisión de ±${Math.round(pos.coords.accuracy)} m.`; est.className = "ok";
+          }, err => { est.textContent = err.code === 1 ? "Hay que dar permiso de ubicación al navegador." : "No se pudo tomar la ubicación. Intente al aire libre."; est.className = "mal"; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+        });
       },
       alGuardar: async f => {
-        await D.guardarSitio({ id: s ? s.id : null, cliente_id: c.id, nombre: f.nombre.value, direccion: f.direccion.value, municipio: f.municipio.value, departamento: f.departamento.value, mapa: f.mapa.value.trim() });
+        await D.guardarSitio({ id: s ? s.id : null, cliente_id: c.id, nombre: f.nombre.value, direccion: f.direccion.value, municipio: f.municipio.value, departamento: f.departamento.value, mapa: f.mapa.value.trim(), coords: f.coords.value.trim() });
         cerrarCapas(); aviso(s ? "Sitio guardado." : "Sitio agregado."); await recargar();
       }
     });

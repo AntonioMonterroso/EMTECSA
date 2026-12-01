@@ -298,7 +298,8 @@ window.EMT_OBRAS = (() => {
           <label class="f-campo">Personal<input name="personal" value="${esc(b0 && b0.personal || "")}" autocomplete="off" placeholder="Quiénes fueron"></label>
           <label class="f-campo">Problemas<textarea name="problemas" rows="2" placeholder="Si hubo algo que atrasó o falta">${esc(b0 && b0.problemas || "")}</textarea></label>
           <div class="f-campo"><span>Fotos</span><div class="fotos-d ed" data-fotos-ed></div>
-          <label class="s-btn suave-b chico subir-f">${ico("plus", 14)}Agregar fotos<input type="file" accept="image/*" multiple hidden data-subir-f></label></div>`,
+          ${window.EMT_SELLO ? window.EMT_SELLO.selector() : ""}
+          <label class="s-btn suave-b chico subir-f">${ico("plus", 14)}Agregar fotos<input type="file" accept="image/*" multiple hidden data-subir-f></label><small data-sello-est></small></div>`,
         alAbrir: (f, m) => {
           const caja = f.querySelector("[data-fotos-ed]");
           const pintar = () => {
@@ -307,7 +308,14 @@ window.EMT_OBRAS = (() => {
             caja.querySelectorAll("img[data-r]").forEach(img => D.fotoUrl(img.dataset.r).then(u => { if (u) img.src = u; }));
           };
           pintar();
-          f.querySelector("[data-subir-f]").addEventListener("change", ev => { [...ev.target.files].forEach(file => nuevas.push({ file, url: URL.createObjectURL(file) })); ev.target.value = ""; pintar(); });
+          if (window.EMT_SELLO) window.EMT_SELLO.activar(f);
+          f.querySelector("[data-subir-f]").addEventListener("change", async ev => {
+            const sel = [...ev.target.files]; ev.target.value = "";
+            const est = f.querySelector("[data-sello-est]");
+            let listos = sel;
+            if (window.EMT_SELLO && sel.length) { est.textContent = "Poniendo la fecha, la ubicación y la dirección en las fotos…"; listos = await window.EMT_SELLO.lote(sel, f, { cliente: [o.cliente ? o.cliente.razon_social || o.cliente.nombre : "", o.numero].filter(Boolean).join(" · ") }); est.textContent = ""; }
+            listos.forEach(file => nuevas.push({ file, url: URL.createObjectURL(file) })); pintar();
+          });
           m.addEventListener("click", ev => {
             const mf = ev.target.closest("[data-mf]"); if (mf) { marcada = marcada === mf.dataset.mf ? null : mf.dataset.mf; pintar(); return; }
             const qf = ev.target.closest("[data-qf]"); if (qf) { quitadas.push(fotos.splice(Number(qf.dataset.qf), 1)[0]); marcada = null; pintar(); return; }
