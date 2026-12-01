@@ -1906,3 +1906,5 @@ fieldset.empresa[data-grupo-act="obras"] > details[data-grupo-e="obras"] { displ
 .sello-chips button:active { transform: scale(0.97); }
 .sello-chips button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--sobre-primary); }
 .sello-t [data-sello-otro] { margin-top: 8px; }
+
+.mach-ver { margin-bottom: 14px; }

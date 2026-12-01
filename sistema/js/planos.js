@@ -137,7 +137,7 @@ window.EMT_PLANOS = (() => {
     s += `<svg x="${zx}" y="${zy}" width="${zw}" height="${zh}" viewBox="${(zx - ox) / esc} ${(zy - oy) / esc} ${zw / esc} ${zh / esc}" overflow="hidden">${dibujo(d)}</svg>`;
     s += `<g transform="translate(1170 72) scale(1.6)">${S.P.norte.svg()}</g>`;
     s += leyendaSVG();
-    s += `<g><path d="M48 600 A16 16 0 1 0 48 636" fill="none" stroke="#111" stroke-width="1.6"/><line x1="40" y1="618" x2="235" y2="618" stroke="#111" stroke-width="0.8"/><text x="52" y="614" font-size="15" font-family="${FUENTE}">${x2((mc.titulo || "PLANTA DE DISTRIBUCIÓN").toUpperCase())}</text><text x="60" y="632" font-size="9.5" font-family="${FUENTE}">${x2((mc.subtitulo || "PROYECTADO").toUpperCase())}</text><text x="240" y="626" font-size="4.6" font-family="${FUENTE}">ESCALA ${x2((mc.escala || "INDICADA").toUpperCase())}</text><rect x="240" y="629" width="30" height="2.4" fill="#111"/></g>`;
+    if (mc.verTitulo) s += `<g><path d="M48 600 A16 16 0 1 0 48 636" fill="none" stroke="#111" stroke-width="1.6"/><line x1="40" y1="618" x2="235" y2="618" stroke="#111" stroke-width="0.8"/><text x="52" y="614" font-size="15" font-family="${FUENTE}">${x2((mc.titulo || "PLANTA DE DISTRIBUCIÓN").toUpperCase())}</text><text x="60" y="632" font-size="9.5" font-family="${FUENTE}">${x2((mc.subtitulo || "PROYECTADO").toUpperCase())}</text><text x="240" y="626" font-size="4.6" font-family="${FUENTE}">ESCALA ${x2((mc.escala || "INDICADA").toUpperCase())}</text><rect x="240" y="629" width="30" height="2.4" fill="#111"/></g>`;
     s += machoteSVG(mc, d, logos);
     return s + "</svg>";
   }
@@ -243,8 +243,9 @@ window.EMT_PLANOS = (() => {
 
     const pintarMach = () => { $("[data-mach-vista]", v).innerHTML = `<svg viewBox="12 650 ${W - 24} 130" class="mach-svg" role="img" aria-label="Machote">${machoteSVG(mc, d, { emp: "../logo/emtecsa-logo.svg" })}</svg>`; };
     const CAMPOS = [["proyecto", "Proyecto"], ["solicitante", "Nombre del solicitante"], ["direccion", "Dirección del proyecto"], ["servicio", "Servicio solicitado"], ["comunidad", "Comunidad"], ["aldea", "Aldea"], ["departamento", "Departamento"], ["municipio", "Municipio"], ["solicito", "Solicitó"], ["superviso", "Supervisó"], ["levanto", "Levantó"], ["verifico", "Verificó"], ["dibujo", "Dibujó"], ["jefe", "Jefe de proyecto"], ["aprobo", "Aprobó"], ["tension", "Tensión de proyecto"], ["fecha", "Fecha"], ["escala", "Escala"], ["dimensiones", "Dimensiones"], ["formato", "Formato"], ["titulo", "Título del plano"], ["subtitulo", "Subtítulo"]];
+    const DEL_TITULO = ["titulo", "subtitulo"];
     const pintarForm = () => {
-      $("[data-mach-form]", v).innerHTML = `<fieldset class="bloq" ${puede ? "" : "disabled"}><div class="mach-campos">${CAMPOS.map(([k2, n]) => `<label class="f-campo">${n}${k2 === "departamento" ? `<select data-mc="${k2}" data-geo-depto="mach">${window.EMT_GEO.opcionesDepto(mc[k2])}</select>` : `<input data-mc="${k2}" value="${esc(mc[k2] || "")}" autocomplete="off" ${k2 === "municipio" ? 'data-geo-muni="mach"' : ""}>`}</label>`).join("")}</div>
+      $("[data-mach-form]", v).innerHTML = `<fieldset class="bloq" ${puede ? "" : "disabled"}><label class="f-check mach-ver"><input type="checkbox" data-mc-ver ${mc.verTitulo ? "checked" : ""}><span>Título en el plano (abajo a la izquierda del dibujo)</span></label><div class="mach-campos">${CAMPOS.filter(([k2]) => mc.verTitulo || !DEL_TITULO.includes(k2)).map(([k2, n]) => `<label class="f-campo">${n}${k2 === "departamento" ? `<select data-mc="${k2}" data-geo-depto="mach">${window.EMT_GEO.opcionesDepto(mc[k2])}</select>` : `<input data-mc="${k2}" value="${esc(mc[k2] || "")}" autocomplete="off" ${k2 === "municipio" ? 'data-geo-muni="mach"' : ""}>`}</label>`).join("")}</div>
         <div class="f-campo"><span>Modificaciones</span>${[0, 1, 2, 3, 4].map(i => `<div class="mod-f">${[["n", "N°"], ["fecha", "Fecha"], ["desc", "Descripción"], ["diseno", "Diseño"], ["reviso", "Revisó"], ["aprobo", "Aprobó"]].map(([k2, n]) => `<input data-mod="${i}:${k2}" value="${esc(((mc.mods || [])[i] || {})[k2] || "")}" placeholder="${n}" aria-label="${n} de la modificación ${i + 1}" autocomplete="off">`).join("")}</div>`).join("")}</div></fieldset>`;
     };
     pintarMach(); pintarForm();
@@ -361,6 +362,7 @@ window.EMT_PLANOS = (() => {
 
     v.oninput = e => {
       const t = e.target;
+      if (t.matches("[data-mc-ver]")) { mc.verTitulo = t.checked; pintarForm(); marcar(); return; }
       if (t.dataset.mc) { mc[t.dataset.mc] = t.value; marcar(); return; }
       if (t.dataset.mod) { const [i, k2] = t.dataset.mod.split(":"); mc.mods = mc.mods || []; for (let j = 0; j <= Number(i); j++) mc.mods[j] = mc.mods[j] || {}; mc.mods[Number(i)][k2] = t.value; marcar(); return; }
       const x = elSel(), l = lnSel(), tx = txSel();
