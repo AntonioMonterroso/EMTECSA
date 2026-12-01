@@ -38,6 +38,7 @@
       partidas: k.partidas.filter(p => (es && es.hay) || p.incluida !== false).map(p => ({ d: p.descripcion, c: Number(p.cantidad), g: es && es.hay ? p.grupo || null : null })),
       cargos: (c.cargos || []).map(g => ({ d: String(g.descripcion || "").trim() })),
       tot: totDe(k),
+      grupos: es && es.hay ? null : D.gruposPrecio(c, k).map(g => ({ n: g.nombre, t: g.total })),
       incluye: D.incluyeDe(c, k), excluye: lineas(c.alcance_excluye), nota_excluye: String((c.condiciones || {}).nota_excluye || "").trim() || null,
       condiciones: { forma_pago: String((c.condiciones || {}).forma_pago || "").trim() || null, tiempo_entrega: String((c.condiciones || {}).tiempo_entrega || "").trim() || null, garantia: String((c.condiciones || {}).garantia || "").trim() || null, nota_entrega: String((c.condiciones || {}).nota_entrega || "").trim() || null, lista: ((c.condiciones || {}).lista || []).map(x => String(x).trim()).filter(Boolean) },
       notas: String(c.notas || "").trim() || null

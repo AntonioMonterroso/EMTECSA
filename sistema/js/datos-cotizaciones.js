@@ -221,6 +221,21 @@
   const renglones = t => String(t || "").split(/\n/).map(x => x.replace(/^[-•·*\s]+/, "").trim()).filter(Boolean);
   const textosDe = emp => ({ lista: renglones(emp.condiciones_fijas), nota_entrega: String(emp.entrega_nota || "").trim() || null, nota_excluye: String(emp.excluye_nota || "").trim() || null });
   const llaveInc = p => String(p.descripcion || "").trim().toLowerCase();
+  function gruposPrecio(c, k) {
+    const r = n => Math.round(n * 100) / 100, g = new Map();
+    const sumar = (n, v) => { if (Math.abs(v) < 0.005) return; g.set(n, (g.get(n) || 0) + v); };
+    k.partidas.filter(p => p.incluida !== false && !p.grupo).forEach(p => {
+      if (p.tipo === "mano") { sumar("Mano de obra calificada", p.total); return; }
+      if (p.estructura && p.estructura.clase === "servicio") { sumar("Servicios", p.total); return; }
+      const mo = r((Number(p.mano_obra) || 0) * Number(p.cantidad));
+      const linea = D.lineaDe(p.estructura || p.material);
+      sumar(linea === "Media tensión" ? "Materiales de media tensión" : `Equipos y materiales: ${linea.toLowerCase()}`, p.total - mo);
+      sumar("Mano de obra calificada", mo);
+    });
+    sumar("Gastos administrativos, ingeniería y transporte", (k.cargos || 0) + (k.imprevistos || 0));
+    const orden = n => n.startsWith("Materiales") ? 0 : n.startsWith("Equipos") ? 1 : n === "Servicios" ? 2 : n.startsWith("Mano") ? 3 : 4;
+    return [...g].map(([nombre, total]) => ({ nombre, total: r(total) })).sort((a, b) => orden(a.nombre) - orden(b.nombre));
+  }
   function incluyeDe(c, k) {
     const fuera = new Set(((c.condiciones || {}).incluye_fuera || []).map(x => String(x).toLowerCase()));
     const auto = [], vistos = new Set();
@@ -351,5 +366,5 @@
     return { ...cat, materiales, estructuras: cat.estructuras.map(e => ({ ...e, materiales: e.materiales.map(x => ({ ...x, material: porId[x.material.id] || x.material })) })) };
   }
 
-  Object.assign(D, { ponerAprobacion, incluyeDe, textosDe, renglones, EXCLUYE_DEF, margenMinimo, guardarMargenMinimo, descuentoAutorizado, revisarDescuento, pedirAutorizacion, resolverDescuento, cambioBanguat, ponerVersion, TIPOS_NUM, numeracion, numeroDe, proximosNumeros, guardarNumeracion, catalogoParaCotizacion, empresa, guardarEmpresa, ingenierosDe, ING_K, ESTADOS, IVA, precioPieza, precioEstructura, calcularCotizacion: calcular, aumentoDefecto, guardarAumentoDefecto, cotizaciones, cotizacion, crearCotizacion: crear, guardarCotizacion: guardar, cambiarVigencia, escenariosCotizacion: escenarios, nombreGrupo });
+  Object.assign(D, { gruposPrecio, ponerAprobacion, incluyeDe, textosDe, renglones, EXCLUYE_DEF, margenMinimo, guardarMargenMinimo, descuentoAutorizado, revisarDescuento, pedirAutorizacion, resolverDescuento, cambioBanguat, ponerVersion, TIPOS_NUM, numeracion, numeroDe, proximosNumeros, guardarNumeracion, catalogoParaCotizacion, empresa, guardarEmpresa, ingenierosDe, ING_K, ESTADOS, IVA, precioPieza, precioEstructura, calcularCotizacion: calcular, aumentoDefecto, guardarAumentoDefecto, cotizaciones, cotizacion, crearCotizacion: crear, guardarCotizacion: guardar, cambiarVigencia, escenariosCotizacion: escenarios, nombreGrupo });
 })();

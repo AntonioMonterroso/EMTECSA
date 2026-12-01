@@ -132,14 +132,16 @@ window.EMT_ENERGUATE = (() => {
     let x = await D.contextoEnerguate(obraId);
     if (!x) { box.innerHTML = ""; return; }
     const pintar = () => {
-      const est = D.REQUISITOS_EG.map(rq => ({ rq, e: D.estadoRequisito(rq, x) }));
+      const est = D.ORDEN_EG.map(rq => ({ rq, e: D.estadoRequisito(rq, x) }));
+      const pend = D.pendientesEG(x);
       const listos = est.filter(z => ["listo", "lleno", "firmar", "no_aplica"].includes(z.e.e)).length;
       const nFalta = est.filter(z => z.e.e === "falta").length, nSubir = est.filter(z => z.e.e === "subir").length;
       box.innerHTML = `<section class="caja eg">
         <div class="eg-cab"><div><h2>Licencia de construcción · Energuate</h2><p class="suave">${listos} de 20 listos${nFalta ? ` · ${nFalta} con datos que faltan` : ""}${nSubir ? ` · ${nSubir} por subir` : ""}</p></div>
           <div class="eg-barra" role="progressbar" aria-valuemin="0" aria-valuemax="20" aria-valuenow="${listos}"><span style="width:${listos * 5}%"></span></div></div>
-        <div class="fila-b eg-acc">${ed && nFalta ? `<button class="s-btn lleno" type="button" data-eg-completar>${ico("pen", 15)}Completar lo que falta</button>` : ""}<button class="e-btn e-btn-salida" type="button" data-eg-docs>${ico("download", 16)}Todos los documentos</button><button class="e-btn e-btn-salida" type="button" data-eg-exp>${ico("layers", 16)}Expediente en orden</button><button class="e-btn e-btn-salida" type="button" data-eg-req>${ico("download", 16)}Lista de requisitos</button>${ed ? `<button class="s-btn suave-b" type="button" data-eg-todos>${ico("file", 15)}Todos los datos</button>` : ""}</div>
-        <div class="eg-lista">${est.map(({ rq, e }) => {
+        <div class="fila-b eg-acc">${ed && nFalta ? `<button class="s-btn lleno" type="button" data-eg-completar>${ico("pen", 15)}Completar lo que falta</button>` : ""}<button class="e-btn e-btn-salida" type="button" data-eg-docs>${ico("download", 16)}Todos los documentos</button><button class="e-btn e-btn-salida" type="button" data-eg-exp>${ico("layers", 16)}Expediente para entregar</button><button class="e-btn e-btn-salida" type="button" data-eg-req>${ico("download", 16)}Lista de requisitos</button>${ed ? `<button class="s-btn suave-b" type="button" data-eg-todos>${ico("file", 15)}Todos los datos</button>` : ""}</div>
+        <div class="eg-pend ${pend.length ? "" : "ok"}"><p class="eg-pt">${pend.length ? `Falta para entregar el expediente (${pend.length})` : "Todo listo para entregar el expediente"}</p>${pend.length ? `<ul>${pend.map(p => `<li><span class="num-l">${p.pos}</span><span>${esc(p.t)}${p.extra ? ` <small class="suave">· ${esc(p.extra)}</small>` : ""}</span></li>`).join("")}</ul>` : ""}</div>
+        <div class="eg-lista">${est.map(({ rq, e }, pos) => {
           const [cc, ic] = CHIP[e.e] || CHIP.subir;
           const acc = [];
           if (rq.doc && rq.doc !== "paso" && !(e.faltan && e.faltan.length) && e.e !== "no_aplica") { acc.push(`<button class="e-btn e-btn-salida chico-e" type="button" data-eg-pdf="${rq.doc}">${ico("download", 14)}PDF</button>`); if (ORIG[rq.doc]) acc.push(`<button class="s-btn suave-b chico" type="button" data-eg-orig="${rq.doc}">${ORIG[rq.doc]}</button>`); }
@@ -147,8 +149,8 @@ window.EMT_ENERGUATE = (() => {
           if (e.faltan && e.faltan.length && ed) acc.push(`<button class="s-btn lleno chico" type="button" data-eg-falta="${rq.doc}">Completar</button>`);
           if ((rq.subir || rq.firmar) && ed && e.e !== "no_aplica") acc.push(`<label class="s-btn suave-b chico">${ico("plus", 14)}Subir<input type="file" accept="application/pdf,image/jpeg,image/png" multiple hidden data-eg-subir="${rq.n}"></label>`);
           (e.archivos || []).forEach((a, i) => acc.push(`<button class="s-ib" type="button" aria-label="Ver ${esc(a.nombre)}" data-eg-ver="${rq.n}:${i}">${ico("eye", 15)}</button>`));
-          if (ed) acc.push(`<button class="s-ib" type="button" aria-label="Editar el requisito ${rq.n}" data-eg-ed="${rq.n}">${ico("pen", 15)}</button>`);
-          return `<div class="eg-f ${e.e}"><span class="num-l">${rq.n}</span><span class="eg-t"><b>${esc(rq.t)}</b><small><span class="chip ${cc} chico-c">${esc(e.t)}</span>${e.faltan && e.faltan.length ? ` ${esc(e.faltan.slice(0, 3).map(f => f.n).join(" · "))}${e.faltan.length > 3 ? " …" : ""}` : ""}</small></span><span class="eg-a">${acc.join("")}</span></div>`;
+          if (ed) acc.push(`<button class="s-ib" type="button" aria-label="Editar el requisito ${pos + 1}" data-eg-ed="${rq.n}">${ico("pen", 15)}</button>`);
+          return `<div class="eg-f ${e.e}"><span class="num-l">${pos + 1}</span><span class="eg-t"><b>${esc(rq.t)}</b><small><span class="chip ${cc} chico-c">${esc(e.t)}</span>${e.faltan && e.faltan.length ? ` ${esc(e.faltan.slice(0, 3).map(f => f.n).join(" · "))}${e.faltan.length > 3 ? " …" : ""}` : ""}</small></span><span class="eg-a">${acc.join("")}</span></div>`;
         }).join("")}</div></section>`;
     };
     const recargar = async () => { x = await D.contextoEnerguate(obraId); await A().quieto(async () => pintar()); };
@@ -183,11 +185,11 @@ window.EMT_ENERGUATE = (() => {
         return;
       }
       if (b.matches("[data-eg-req]")) { await ocupado(async () => G().descargar(await G().requisitos(x))); return; }
-      if (b.matches("[data-eg-exp]")) { await ocupado(async () => { aviso("Armando el expediente en el orden de Energuate… puede tardar."); G().descargar(await G().expediente(x)); }); return; }
+      if (b.matches("[data-eg-exp]")) { await ocupado(async () => { aviso("Armando el expediente en el orden de entrega… puede tardar."); G().descargar(await G().expediente(x)); }); return; }
       if (b.dataset.egVer) { const [n, i] = b.dataset.egVer.split(":").map(Number); const a = x.guard.requisitos[n].archivos[i]; const bl = await D.archivo(a.ref); if (!bl) { aviso("No se encontró el archivo.", "mal"); return; } const u = URL.createObjectURL(bl); const w = window.open(u, "_blank"); if (w) w.opener = null; setTimeout(() => URL.revokeObjectURL(u), 60000); return; }
       if (b.dataset.egEd) {
         const n = Number(b.dataset.egEd), rq = D.REQUISITOS_EG.find(r => r.n === n), g = x.guard.requisitos[n] || {};
-        modal({ titulo: `Requisito ${n}`, guardarTxt: "Guardar",
+        modal({ titulo: `Requisito ${D.ORDEN_EG.indexOf(rq) + 1}`, guardarTxt: "Guardar",
           cuerpo: `<p class="suave" style="margin:0;font-size:14px"><b style="color:var(--text)">${esc(rq.t)}</b></p>
             <label class="sw-fila"><span>No aplica a esta obra</span><input type="checkbox" class="sw" name="na" ${g.no_aplica ? "checked" : ""}></label>
             ${rq.subir || rq.firmar ? `<label class="sw-fila"><span>Ya lo tienen (en papel)</span><input type="checkbox" class="sw" name="listo" ${g.listo ? "checked" : ""}></label>` : ""}

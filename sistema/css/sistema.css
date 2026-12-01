@@ -1171,6 +1171,14 @@ main.vista { overflow-anchor: none; }
 .eg-f.no_aplica .eg-t b { color: var(--text-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 .eg-grupo { display: grid; gap: 10px; padding: 12px 0; border-top: 1px solid var(--linea-s); }
 .eg-gt { margin: 0; font-size: 12px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.eg-pend { display: grid; gap: 8px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #C98A1F 11%, transparent); }
+.eg-pend.ok { background: color-mix(in srgb, #2A7353 12%, transparent); }
+.eg-pt { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--aviso, #8A5A0F); }
+.eg-pend.ok .eg-pt { color: #2A7353; }
+:root[data-modo="oscuro"] .eg-pt { color: #E0B04F; }
+:root[data-modo="oscuro"] .eg-pend.ok .eg-pt { color: #6FCF97; }
+.eg-pend ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.eg-pend li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13.5px; }
 .eg-otros { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #C98A1F 13%, transparent); }
 .eg-otros p { display: flex; gap: 8px; margin: 0; font-size: 13px; color: var(--aviso, #8A5A0F); }
 :root[data-modo="oscuro"] .eg-otros p { color: #E0B04F; }

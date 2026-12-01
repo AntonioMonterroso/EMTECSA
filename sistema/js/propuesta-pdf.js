@@ -76,6 +76,7 @@ window.EMT_PDF = (() => {
     const txt = (pg, t, x, y, { f = F.r, s = 10, c: col = COL.texto, der = false } = {}) => { const tt = String(t == null ? "" : t); pg.drawText(tt, { x: der ? x - f.widthOfTextAtSize(tt, s) : x, y, size: s, font: f, color: hex(col) }); };
     const fecha = (() => { const [y, m, d] = String(c.fecha).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d); })();
     const fechaLarga = fecha.toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" });
+    const fechaDia = fecha.toLocaleDateString("es-GT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const titulo = (c.titulo || "").trim() || "Propuesta técnica y económica";
 
     const p1 = doc.addPage([W, H]);
@@ -86,10 +87,13 @@ window.EMT_PDF = (() => {
     for (let i = 0; i < tiras; i++) p1.drawRectangle({ x: 0, y: i * alto / tiras, width: W, height: alto / tiras + 0.6, color: hex(COL.noche), opacity: 0.94 * Math.pow(1 - i / tiras, 1.15) });
     for (let i = 0; i < 20; i++) p1.drawRectangle({ x: 0, y: H - (i + 1) * 7, width: W, height: 7.4, color: hex(COL.noche), opacity: 0.55 * (1 - i / 20) });
     const lw = 150; p1.drawImage(logoBl, { x: M, y: H - M - lw * logoBl.height / logoBl.width, width: lw, height: lw * logoBl.height / logoBl.width });
-    const lt = partir(titulo, F.x, 38, W - 2 * M).slice(0, 4);
-    let y = 214 + lt.length * 42;
+    let ts = 38, lt = partir(titulo, F.x, ts, W - 2 * M);
+    while (lt.length > 4 && ts > 26) { ts -= 2; lt = partir(titulo, F.x, ts, W - 2 * M); }
+    lt = lt.slice(0, 5);
+    const tl = Math.round(ts * 1.1);
+    let y = 214 + lt.length * tl;
     txt(p1, `PROPUESTA TÉCNICA Y ECONÓMICA · ${c.numero}${Number(c.version) > 1 ? " · VERSIÓN " + c.version : ""}`, M, y + 14, { f: F.b, s: 9, c: COL.laton });
-    lt.forEach((l, i) => txt(p1, l, M, y - 30 - i * 42, { f: F.x, s: 38, c: "#FFFFFF" }));
+    lt.forEach((l, i) => txt(p1, l, M, y - ts * 0.8 - i * tl, { f: F.x, s: ts, c: "#FFFFFF" }));
     p1.drawLine({ start: { x: M, y: 196 }, end: { x: W - M, y: 196 }, thickness: 1.2, color: hex(COL.laton) });
     txt(p1, "PARA", M, 172, { f: F.b, s: 8, c: COL.claro });
     partir(cli ? (cli.razon_social || cli.nombre) : "", F.b, 13, (W - 2 * M) / 2 - 12).slice(0, 2).forEach((l, i) => txt(p1, l, M, 154 - i * 16, { f: F.b, s: 13, c: "#FFFFFF" }));
@@ -117,13 +121,33 @@ window.EMT_PDF = (() => {
 
     cab();
     const ciudad = (emp.ciudad || "Guatemala").trim();
-    txt(pg, `${ciudad}, ${fechaLarga}`, M, y); y -= 34;
-    txt(pg, "Señores", M, y); y -= 16;
-    parrafo(cli ? (cli.razon_social || cli.nombre) : "", { f: F.b, s: 11 });
-    if (sitio) parrafo(sitio.nombre, { col: COL.gris, s: 10 });
-    txt(pg, "Presente.", M, y); y -= 22;
-    if (contacto) { parrafo(`Atención: ${contacto.nombre}${contacto.puesto ? ", " + contacto.puesto : ""}`, { f: F.s, s: 10.5 }); y -= 8; }
-    parrafo("Reciba un cordial saludo.", { antes: 6 }); y -= 8;
+    txt(pg, `${ciudad}, ${fechaDia}`, M, y); y -= 26;
+    {
+      const elaboro = (() => { try { const ss = window.EMT_APP && window.EMT_APP.sesion(); return (ss && ss.perfil && ss.perfil.nombre) || emp.firma_nombre || ""; } catch (e) { return emp.firma_nombre || ""; } })();
+      const dirCli = [sitio ? [sitio.direccion, sitio.municipio, sitio.departamento].filter(Boolean).join(", ") : "", cli ? cli.direccion : ""].find(x => String(x || "").trim()) || "";
+      const izq = [["ATENCIÓN", contacto ? `${contacto.nombre}${contacto.puesto ? ", " + contacto.puesto : ""}` : "—"], ["NIT", cli ? D.nitBonito(cli.nit || "CF") : ""], ["DIRECCIÓN", dirCli || "—"]];
+      const ancho = (W - 2 * M - 36) / 2, xi = M + 14, xd = M + 22 + ancho;
+      const nomL = partir(cli ? (cli.razon_social || cli.nombre) : "", F.b, 12, ancho - 10).slice(0, 2);
+      const refL = partir(titulo, F.s, 11, ancho - 10).slice(0, 6);
+      const filasIzq = izq.map(([t, v]) => [t, partir(v, F.r, 9.5, ancho - 80).slice(0, 3)]);
+      const altoIzq = 26 + nomL.length * 15 + filasIzq.reduce((a, [, l]) => a + l.length * 12 + 6, 0);
+      const altoDer = 26 + refL.length * 14 + 42;
+      const altoCaja = Math.max(altoIzq, altoDer) + 16;
+      pg.drawRectangle({ x: M, y: y - altoCaja + 10, width: W - 2 * M, height: altoCaja, color: hex(COL.fondo) });
+      let yi = y - 8;
+      txt(pg, "PREPARADO PARA", xi, yi, { f: F.b, s: 7.5, c: COL.latonT }); yi -= 18;
+      nomL.forEach(l => { txt(pg, l, xi, yi, { f: F.b, s: 12 }); yi -= 15; }); yi -= 2;
+      filasIzq.forEach(([t, ls]) => { txt(pg, t, xi, yi, { f: F.b, s: 7.5, c: COL.gris }); ls.forEach(l => { txt(pg, l, xi + 66, yi, { s: 9.5 }); yi -= 12; }); yi -= 6; });
+      let yd = y - 8;
+      txt(pg, "PROYECTO / REFERENCIA", xd, yd, { f: F.b, s: 7.5, c: COL.latonT }); yd -= 18;
+      refL.forEach(l => { txt(pg, l, xd, yd, { f: F.s, s: 11 }); yd -= 14; }); yd -= 8;
+      txt(pg, "ELABORADO POR", xd, yd, { f: F.b, s: 7.5, c: COL.gris }); yd -= 14;
+      txt(pg, elaboro || (emp.nombre || "EMTECSA"), xd, yd, { f: F.b, s: 10 });
+      y -= altoCaja + 14;
+      txt(pg, "CARTA DE PRESENTACIÓN", M, y, { f: F.b, s: 8.5, c: COL.latonT }); y -= 8;
+      pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: hex(COL.laton) }); y -= 22;
+    }
+    parrafo("Estimados señores:"); y -= 6;
     const carta = String(emp.carta || "").replace(/\{cliente\}/g, cli ? cli.nombre : "").replace(/\{contacto\}/g, contacto ? contacto.nombre : "").replace(/\{trabajo\}/g, (c.titulo || "el trabajo solicitado").trim().replace(/^./, m => m.toLowerCase())).replace(/\{sitio\}/g, sitio ? sitio.nombre : "").replace(/\{en_sitio\}/g, sitio ? `, en ${sitio.nombre}` : "");
     carta.split(/\n\s*\n/).forEach(p => { parrafo(p.replace(/\n/g, " ")); y -= 10; });
     y -= 8; parrafo("Atentamente,"); y -= 46;
@@ -133,21 +157,9 @@ window.EMT_PDF = (() => {
     if (emp.firma_puesto) parrafo(emp.firma_puesto, { col: COL.gris, s: 10 });
     parrafo(emp.razon_social || emp.nombre || "EMTECSA", { col: COL.gris, s: 10 });
 
-    cab();
     const lista = t => String(t || "").split(/\n/).map(x => x.replace(/^[-•·*\s]+/, "").trim()).filter(Boolean);
     const inc = D.incluyeDe(c, es ? es.base : k), exc = lista(c.alcance_excluye), cnd = c.condiciones || {};
-    if (inc.length || exc.length) {
-      titulo2("Alcance del trabajo");
-      const vinetas = (t, items) => {
-        lugar(40); txt(pg, t.toUpperCase(), M, y, { f: F.b, s: 8.5, c: COL.latonT }); y -= 18;
-        items.forEach(it => { const ls = partir(it, F.r, 10.5, W - 2 * M - 16); lugar(ls.length * 16); pg.drawCircle({ x: M + 3, y: y + 3.5, size: 2.2, color: hex(COL.laton) }); ls.forEach(l => { txt(pg, l, M + 14, y, { s: 10.5 }); y -= 16; }); y -= 2; });
-        y -= 10;
-      };
-      if (inc.length) vinetas("Incluye", inc);
-      if (exc.length) { vinetas("No incluye", exc); if (cnd.nota_excluye) { y += 6; parrafo(cnd.nota_excluye, { col: COL.gris, s: 10 }); y -= 8; } }
-      y -= 8;
-    }
-
+    cab();
     const ivaTxt = c.iva ? " con IVA" : "";
     if (es) {
       titulo2(es.opciones.length ? "Compare las opciones" : "Precio y extras");
@@ -180,14 +192,14 @@ window.EMT_PDF = (() => {
       }
       y -= 10;
     }
-    titulo2(es ? "Detalle de cada opción" : "Detalle de la propuesta");
+    titulo2(es ? "Detalle de cada opción" : "Detalle económico");
     const cx = { d: M, c: 352, u: 446, t: W - M };
     const encabezado = () => {
       lugar(30);
       [["DESCRIPCIÓN", cx.d, false], ["CANTIDAD", cx.t, true]].forEach(([t, x, d]) => txt(pg, t, x, y, { f: F.b, s: 7.5, c: COL.gris, der: d }));
       y -= 8; pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: hex(COL.linea) }); y -= 16;
     };
-    encabezado();
+    if (es) encabezado();
     const filaT = (desc, cantTxt, unit, total, sub = "") => {
       const ls = partir(desc, F.s, 10, cx.t - cx.d - 90);
       const alto = ls.length * 14 + (sub ? 13 : 0) + 10;
@@ -202,8 +214,22 @@ window.EMT_PDF = (() => {
     const subF = p => p.estructura ? [p.estructura.codigo, p.estructura.voltaje_kv != null ? `${cant(p.estructura.voltaje_kv)} kV` : ""].filter(Boolean).join(" · ") : p.material ? p.material.codigo : "";
     const kd = es ? es.base : k;
     if (!es) {
-      k.partidas.filter(p => p.incluida !== false).forEach(p => filaT(p.descripcion, cant(p.cantidad), "", "", subF(p)));
-      (c.cargos || []).forEach(g => filaT(g.descripcion, "", "", "", "Transporte y equipo"));
+      const gr = D.gruposPrecio(c, k);
+      const cg = { c: M, u: M + 44, d: M + 104, t: W - M };
+      lugar(36);
+      [["CANT.", cg.c, false], ["U/M", cg.u, false], ["DESCRIPCIÓN", cg.d, false], ["TOTAL", cg.t, true]].forEach(([t, x, d]) => txt(pg, t, x, y, { f: F.b, s: 7.5, c: COL.gris, der: d }));
+      y -= 8; pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: hex(COL.linea) }); y -= 20;
+      gr.forEach(gg => {
+        const ls = partir(gg.nombre.toUpperCase(), F.b, 9.5, cg.t - cg.d - 110);
+        lugar(ls.length * 13 + 20);
+        txt(pg, "1", cg.c + 6, y, { f: F.b, s: 10 });
+        txt(pg, "Global", cg.u, y, { f: F.b, s: 8.5, c: COL.latonT });
+        ls.forEach((l, n) => txt(pg, l, cg.d, y - n * 13, { f: F.b, s: 9.5 }));
+        txt(pg, Q(gg.total), cg.t, y, { f: F.b, s: 10.5, der: true });
+        y -= ls.length * 13 + 6;
+        pg.drawLine({ start: { x: cg.d, y: y + 2 }, end: { x: W - M, y: y + 2 }, thickness: 0.5, color: hex(COL.fondo) });
+        y -= 14;
+      });
     } else {
       const gs = [null, ...(op.lista || []).map(x => "o:" + x.id), ...(op.extras || []).map(x => "x:" + x.id)];
       gs.forEach(g => {
@@ -218,9 +244,7 @@ window.EMT_PDF = (() => {
     }
     y -= 6;
     if (!es) {
-    const filas = [["Subtotal", Q(k.subtotal)]];
-    if (k.cargos) filas.push(["Transporte y equipo", Q(k.cargos)]);
-    if (c.imprevistos_pct != null) filas.push([`Imprevistos y administración (${cant(c.imprevistos_pct)} %)`, Q(k.imprevistos)]);
+    const filas = [["Subtotal", Q(Math.round((k.subtotal + (k.cargos || 0) + (k.imprevistos || 0)) * 100) / 100)]];
     if (c.descuento_tipo) filas.push([`Descuento${c.descuento_tipo === "pct" ? ` (${cant(c.descuento || 0)} %)` : ""}`, "− " + Q(k.descuento)]);
     if (c.iva) { filas.push(["Total sin IVA", Q(k.neto)]); filas.push(["IVA 12 %", Q(k.iva)]); }
     lugar(filas.length * 20 + 64);
@@ -229,7 +253,9 @@ window.EMT_PDF = (() => {
     pg.drawRectangle({ x: 318, y: y - 18, width: W - M - 318, height: 40, color: hex(COL.noche) });
     txt(pg, c.iva ? "TOTAL CON IVA" : "TOTAL", 332, y - 2, { f: F.b, s: 8.5, c: COL.laton });
     txt(pg, Q(k.total), W - M - 14, y - 4, { f: F.x, s: 15, c: "#FFFFFF", der: true });
-    y -= 52;
+    y -= 36;
+    if (mon === "Q" && D.enLetras) { const ls = partir(`SON: ${D.enLetras(k.total).toUpperCase()}`, F.b, 7.5, W - M - 318); ls.forEach(l => { txt(pg, l, W - M, y, { f: F.b, s: 7.5, c: COL.gris, der: true }); y -= 11; }); }
+    y -= 16;
     }
     if (c.eleccion && ((op.lista || []).length || (op.extras || []).length)) {
       const o = (op.lista || []).find(x => x.id === c.eleccion.opcion), xs = (op.extras || []).filter(x => (c.eleccion.extras || []).includes(x.id));
@@ -238,14 +264,19 @@ window.EMT_PDF = (() => {
 
     const cond = c.condiciones || {};
     const vence = new Date(fecha); vence.setDate(vence.getDate() + Number(c.vigencia_dias || 0));
-    const items = [...(mon === "US$" ? [["Moneda", `Precios en dólares de los Estados Unidos (US$). Tipo de cambio de referencia: Q ${tc.toLocaleString("en-US", { maximumFractionDigits: 5 })} por US$1.`]] : []), ["Vigencia", `${c.vigencia_dias} días, hasta el ${vence.toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" })}.`], ["Forma de pago", cond.forma_pago], ["Tiempo de entrega", [cond.tiempo_entrega, cond.tiempo_entrega && cond.nota_entrega].filter(x => String(x || "").trim()).join(" ")], ["Garantía", cond.garantia], ["Notas", c.notas]].filter(([, v]) => String(v || "").trim());
-    titulo2("Condiciones");
+    const items = [...(mon === "US$" ? [["Moneda", `Precios en dólares de los Estados Unidos (US$). Tipo de cambio de referencia: Q ${tc.toLocaleString("en-US", { maximumFractionDigits: 5 })} por US$1.`]] : []), ["Vigencia", `${c.vigencia_dias} días, hasta el ${vence.toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" })}.`], ["Forma de pago", cond.forma_pago], ["Tiempo de entrega", [cond.tiempo_entrega, cond.tiempo_entrega && cond.nota_entrega].filter(x => String(x || "").trim()).map((x, i, a) => i < a.length - 1 && !/[.!?:;]\s*$/.test(String(x)) ? String(x).trim() + "." : x).join(" ")], ["Garantía", cond.garantia], ["Notas", c.notas]].filter(([, v]) => String(v || "").trim());
+    titulo2("Condiciones comerciales");
     items.forEach(([t, v]) => { lugar(40); txt(pg, t.toUpperCase(), M, y, { f: F.b, s: 8.5, c: COL.latonT }); y -= 16; parrafo(v); y -= 10; });
     const lg = (cond.lista || []).map(x => String(x).trim()).filter(Boolean);
-    if (lg.length) {
-      lugar(40); txt(pg, "CONDICIONES GENERALES", M, y, { f: F.b, s: 8.5, c: COL.latonT }); y -= 18;
-      lg.forEach(it => { const ls = partir(it, F.r, 10.5, W - 2 * M - 16); lugar(ls.length * 16); pg.drawCircle({ x: M + 3, y: y + 3.5, size: 2.2, color: hex(COL.laton) }); ls.forEach(l => { txt(pg, l, M + 14, y, { s: 10.5 }); y -= 16; }); y -= 2; });
-      y -= 10;
+    if (inc.length || exc.length || lg.length) {
+      titulo2("Alcance y exclusiones");
+      const vinetas = (t, items) => {
+        lugar(40); txt(pg, t.toUpperCase(), M, y, { f: F.b, s: 8.5, c: COL.latonT }); y -= 18;
+        items.forEach(it => { const ls = partir(it, F.r, 10.5, W - 2 * M - 16); lugar(ls.length * 16); pg.drawCircle({ x: M + 3, y: y + 3.5, size: 2.2, color: hex(COL.laton) }); ls.forEach(l => { txt(pg, l, M + 14, y, { s: 10.5 }); y -= 16; }); y -= 2; });
+        y -= 10;
+      };
+      if (inc.length) vinetas("1. Alcance de la propuesta", inc);
+      if (exc.length || lg.length) { vinetas("2. Notas importantes y exclusiones", [...exc, ...lg]); if (cnd.nota_excluye) { y += 6; parrafo(cnd.nota_excluye, { col: COL.gris, s: 10 }); y -= 8; } }
     }
 
     titulo2("Aceptación");

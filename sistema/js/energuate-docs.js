@@ -258,12 +258,14 @@ window.EMT_EG_DOCS = (() => {
     const h = await hoja({ x, carta: true });
     const p = x.plano;
     h.txt(`${x.v.obra_municipio || x.emp.ciudad || "Guatemala"}, ${hoyTxt()}`, h.M, h.y); h.espacio(36);
-    h.parrafo("Señores", { f: h.F.s }); h.parrafo("Distribuidora de Electricidad de Occidente, S. A. / Distribuidora de Electricidad de Oriente, S. A.", { f: h.F.s }); h.parrafo("Energuate"); h.parrafo("Presente."); h.espacio(12);
-    h.parrafo(`Por este medio solicito la emisión de la licencia de construcción para el proyecto «${obraN(x)}», ubicado en ${[v(x, "obra_direccion"), v(x, "obra_municipio"), v(x, "obra_departamento")].filter(Boolean).join(", ")}.`); h.espacio(8);
+    h.parrafo("Señores", { f: h.F.s }); h.parrafo("Energuate", { f: h.F.s }); h.parrafo("Proyectos No Regulados"); h.parrafo("Presente."); h.espacio(12);
+    h.parrafo("Estimados señores:"); h.espacio(6);
+    h.parrafo(`Al saludarlos, les informamos que hemos contratado a ${empN(x)} para el proceso de solicitud de la licencia de construcción del proyecto «${obraN(x)}», ubicado en ${[v(x, "obra_direccion"), v(x, "obra_municipio"), v(x, "obra_departamento")].filter(Boolean).join(", ")}.`); h.espacio(8);
     const ten = v(x, "tension").split(" "); const partes = [p.metrosMT ? `${cant(p.metrosMT)} metros de línea de media tensión ${ten[1] ? ten[1].toLowerCase().replace(/o$/, "a") : ""} de ${ten[0]} kV`.replace("  ", " ") : "", p.metrosBT ? `${cant(p.metrosBT)} metros de baja tensión` : "", p.postes.length ? `${p.postes.length} ${p.postes.length === 1 ? "poste nuevo" : "postes nuevos"}` : "", x.kva ? `${x.kva} kVA de transformación` : ""].filter(Boolean);
-    h.parrafo(`Descripción general del proyecto: ${partes.length ? partes.join(", ") + "." : obraN(x) + "."} La construcción estará a cargo de ${empN(x)}.`); h.espacio(8);
+    h.parrafo(`El proyecto conlleva lo siguiente: ${partes.length ? partes.join(", ") + "." : obraN(x) + "."}`); h.espacio(8);
     if (v(x, "descripcion_carga")) { h.parrafo(`Uso de la energía: ${v(x, "descripcion_carga")}.`); h.espacio(8); }
-    h.parrafo("Adjunto la documentación requerida según la lista de requisitos para solicitud de licencia de construcción."); h.espacio(8);
+    h.parrafo("Por lo anterior, hacemos entrega del expediente para que nos puedan emitir la licencia de construcción para realizar dichos trabajos."); h.espacio(8);
+    h.parrafo("De antemano les quedamos muy agradecidos por su atención."); h.espacio(8);
     h.parrafo("Atentamente,");
     h.firma(v(x, "sol_nombre"), "Propietario del proyecto");
     if (v(x, "sol_dpi")) h.parrafo(`DPI ${v(x, "sol_dpi")}`, { s: 9 });
@@ -273,7 +275,7 @@ window.EMT_EG_DOCS = (() => {
   async function cartaNormas(x) {
     const h = await hoja({ x, membrete: true });
     h.txt(`${x.emp.ciudad || "Guatemala"}, ${hoyTxt()}`, h.M, h.y); h.espacio(36);
-    h.parrafo("Señores", { f: h.F.s }); h.parrafo("Energuate"); h.parrafo("Presente."); h.espacio(12);
+    h.parrafo("Señores", { f: h.F.s }); h.parrafo("Energuate", { f: h.F.s }); h.parrafo("Proyectos No Regulados"); h.parrafo("Presente."); h.espacio(12);
     h.parrafo(`${empN(x)}, empresa constructora del proyecto «${obraN(x)}», hace constar que tuvo a la vista el documento «Normas de Seguridad & Medio Ambiente, Licencias de Construcción» y, enterada de su contenido, se compromete a cumplirlo en todos los trabajos de este proyecto.`); h.espacio(8);
     h.parrafo("Nuestro personal trabajará con el equipo de protección personal y colectivo que corresponde a cada actividad y respetará las reglas de seguridad y medio ambiente indicadas.");
     h.espacio(8); h.parrafo("Atentamente,");
@@ -391,16 +393,15 @@ window.EMT_EG_DOCS = (() => {
     const { doc, F, hex, PDFDocument } = b;
     const W = 612, H = 792;
     const partes = [];
-    partes.push({ t: "Lista de requisitos", bytes: (await requisitos(x)).bytes });
-    const subirDe = async rq => { const e = D.estadoRequisito(rq, x); const l = []; for (const a of [...(e.fijos || []), ...(e.archivos || [])]) { const bl = await D.archivo(a.ref); if (bl) l.push({ t: a.nombre, blob: bl, tipo: a.tipo || bl.type }); } return l; };
-    for (const rq of D.REQUISITOS_EG) {
+    const subirDe = async rq => { const e = D.estadoRequisito(rq, x); const l = []; for (const a of [...(e.archivos || []), ...(e.fijos || [])]) { const bl = await D.archivo(a.ref); if (bl) l.push({ t: a.nombre, blob: bl, tipo: a.tipo || bl.type }); } return l; };
+    for (const [pos, rq] of D.ORDEN_EG.entries()) {
       const e = D.estadoRequisito(rq, x);
       if (e.e === "no_aplica") continue;
       const items = [];
-      if (rq.doc && GEN[rq.doc] && !(e.faltan && e.faltan.length)) { try { const r = await GEN[rq.doc].pdf(x); items.push({ t: rq.t, bytes: r.bytes }); } catch (er) {} }
+      if (rq.doc && GEN[rq.doc] && !(e.faltan && e.faltan.length) && !(rq.firmar && (e.archivos || []).length)) { try { const r = await GEN[rq.doc].pdf(x); items.push({ t: rq.t, bytes: r.bytes }); } catch (er) {} }
       if (rq.doc === "paso") for (const [i, t] of x.terrenos.entries()) { if ((e.archivos || []).length) break; try { const r = await pasoPDF(x, t, i); items.push({ t: `Derecho de paso: ${t.nombre || "terreno " + (i + 1)}`, bytes: r.bytes }); } catch (er) {} }
       items.push(...await subirDe(rq));
-      if (items.length) partes.push({ n: rq.n, t: rq.t, items });
+      if (items.length) partes.push({ n: pos + 1, t: rq.t, items });
     }
     for (const p of partes) {
       if (p.n) {

@@ -76,18 +76,18 @@
 
   const REQUISITOS = [
     { n: 1, t: "Formato de información del interesado y del constructor", doc: "boleta" },
-    { n: 2, t: "Documentación legal del cliente y de la constructora (DPI, nombramiento, patente y RTU)", subir: true, fijos: /patente|rtu|nombramiento|sociedad/i },
+    { n: 2, t: "Documentación legal del cliente y de la constructora (DPI, nombramiento, patente y RTU)", subir: true, fijos: /patente|rtu|nombramiento|sociedad/i, legal: true },
     { n: 3, t: "Fianza de cumplimiento del 10 % con 180 días de vigencia", subir: true, fianza: "cumplimiento" },
     { n: 4, t: "Fianza de contratación", subir: true },
     { n: 5, t: "Carta de solicitud de la licencia firmada por el propietario", doc: "carta_licencia" },
     { n: 6, t: "Carta del constructor sobre las Normas de Seguridad y Medio Ambiente", doc: "carta_normas" },
     { n: 7, t: "Listado de clientes a conectar y su actividad económica", doc: "clientes" },
-    { n: 8, t: "Solicitud de Dictamen de Capacidad", doc: "capacidad" },
-    { n: 9, t: "Documentos para el Dictamen de Medida (centralización o más de 50 kVA)", doc: "medida", aplica: x => x.kva > 50 || x.v.centralizacion },
+    { n: 8, t: "Solicitud y Dictamen de Capacidad", doc: "capacidad", subir: true, emitido: "Dictamen de capacidad que da Energuate" },
+    { n: 9, t: "Documentos y Dictamen de Medida (centralización o más de 50 kVA)", doc: "medida", subir: true, emitido: "Dictamen de medida que da Energuate", aplica: x => x.kva > 50 || x.v.centralizacion },
     { n: 10, t: "Presupuesto de la obra", doc: "presupuesto" },
     { n: 11, t: "Listado de materiales con detalle técnico, precio por unidad y total", doc: "materiales" },
     { n: 12, t: "Libreta de puntos GPS de los postes (UTM)", doc: "gps" },
-    { n: 13, t: "Plano de planta general firmado, sellado y timbrado", doc: "plano", firmar: true },
+    { n: 13, t: "Plano de planta general y diagrama unifilar firmados, sellados y timbrados", doc: "plano", firmar: true },
     { n: 14, t: "Memoria de cálculo firmada, sellada y timbrada", subir: true },
     { n: 15, t: "Constancia de colegiado activo (6 meses de vigencia)", subir: true, fijos: /colegiad/i },
     { n: 16, t: "Derechos de vía autenticados por abogado o alcalde", doc: "paso", subir: true },
@@ -96,6 +96,9 @@
     { n: 19, t: "Autorización para alumbrado público", subir: true, opcional: true },
     { n: 20, t: "Constancia de autorización forestal (CONAP, INAB o MARN)", subir: true, opcional: true }
   ];
+  const ORDEN = [1, 2, 5, 6, 3, 4, 8, 9, 13, 14, 15, 17, 18, 7, 10, 11, 12, 16, 19, 20];
+  const EN_ORDEN = ORDEN.map(n => REQUISITOS.find(r => r.n === n));
+  const CORTO = { 1: "Boleta del interesado y del constructor", 3: "Fianza de cumplimiento", 4: "Fianza de contratación", 5: "Carta de solicitud de la licencia", 6: "Carta del constructor sobre las normas", 7: "Listado de clientes a conectar", 8: "Solicitud del dictamen de capacidad", 9: "Documentos del dictamen de medida", 10: "Presupuesto de la obra", 11: "Listado de materiales", 12: "Libreta de puntos GPS", 13: "Plano y diagrama unifilar firmados y sellados", 14: "Memoria de cálculo firmada y sellada", 15: "Constancia de colegiado activo", 16: "Derechos de vía autenticados", 17: "Factura y protocolo del poste", 18: "Factura y garantía del transformador" };
 
   async function guardado(obraId) {
     if (!nube) return JSON.parse(JSON.stringify(leer().obras[obraId] || { campos: {}, requisitos: {}, terrenos: [] }));
@@ -268,16 +271,36 @@
     if (rq.aplica && !rq.aplica(x)) return { e: "no_aplica", t: "No aplica", auto: true };
     const archivos = g.archivos || [];
     const fijos = rq.fijos ? x.fijos.filter(f => rq.fijos.test(f.nombre)) : [];
+    if (rq.legal && !g.listo) {
+      if (!archivos.length) return { e: "subir", t: fijos.length ? "Falta subir el RTU y DPI del cliente" : "Falta subir el RTU y DPI del cliente y el RTU de EMTECSA", archivos, fijos, que: fijos.length ? ["RTU y DPI del cliente"] : ["RTU y DPI del cliente", "RTU de EMTECSA (se sube en Empresa)"] };
+      if (!fijos.length) return { e: "subir", t: "Falta el RTU de EMTECSA (se sube en Empresa)", archivos, fijos, que: ["RTU de EMTECSA (se sube en Empresa)"] };
+      return { e: "listo", t: `Del cliente: ${archivos.length} ${archivos.length === 1 ? "archivo" : "archivos"} · de EMTECSA: ${fijos.map(f => f.nombre).join(", ")}`, archivos, fijos };
+    }
     if (rq.fianza && x.fianzaC) return { e: "listo", t: "Fianza registrada" + (archivos.length ? " · documento subido" : ""), archivos, fijos };
     if (rq.doc) {
       const f = faltan(rq.doc, x);
       if (rq.doc === "paso") { if (archivos.length) return { e: "listo", t: `${archivos.length} ${archivos.length === 1 ? "autenticado subido" : "autenticados subidos"}`, archivos }; return f.length ? { e: "falta", t: (f.length === 1 ? "Falta 1 dato" : `Faltan ${f.length} datos`), faltan: f, archivos } : { e: "firmar", t: "Listo para firmar y autenticar", archivos }; }
-      if (f.length) return { e: "falta", t: (f.length === 1 ? "Falta 1 dato" : `Faltan ${f.length} datos`), faltan: f, archivos };
+      if (f.length) return { e: "falta", t: (f.length === 1 ? "Falta 1 dato" : `Faltan ${f.length} datos`), faltan: f, archivos, que: rq.emitido && !g.listo && !archivos.length ? [rq.emitido] : null };
+      if (rq.emitido && !g.listo && !archivos.length) return { e: "lleno", t: `Se llena solo · falta subir el ${rq.emitido.charAt(0).toLowerCase() + rq.emitido.slice(1)}`, archivos, que: [rq.emitido] };
       return { e: g.listo || archivos.length ? "listo" : rq.firmar ? "firmar" : "lleno", t: g.listo || archivos.length ? "Listo" : rq.firmar ? "Listo para firmar y sellar" : "Se llena solo", archivos };
     }
     if (archivos.length || g.listo) return { e: "listo", t: archivos.length ? `${archivos.length} ${archivos.length === 1 ? "archivo" : "archivos"}` : "Ya lo tienen", archivos, fijos };
     if (fijos.length) return { e: "listo", t: `De Empresa: ${fijos.map(f => f.nombre).join(", ")}`, archivos, fijos };
     return { e: rq.opcional ? "opcional" : "subir", t: rq.opcional ? "Solo si aplica" : "Falta subir", archivos };
+  }
+
+  function pendientes(x) {
+    const out = [];
+    EN_ORDEN.forEach((rq, i) => {
+      const e = estadoRequisito(rq, x);
+      if (e.e === "no_aplica" || e.e === "opcional") return;
+      const base = CORTO[rq.n] || rq.t;
+      if (e.e === "falta") out.push({ pos: i + 1, n: rq.n, t: base, extra: "faltan datos" });
+      else if (e.e === "subir" && !e.que) out.push({ pos: i + 1, n: rq.n, t: base, extra: "" });
+      else if (e.e === "firmar") out.push({ pos: i + 1, n: rq.n, t: base, extra: "falta subirlo firmado" });
+      (e.que || []).forEach(q => out.push({ pos: i + 1, n: rq.n, t: q, extra: "" }));
+    });
+    return out;
   }
 
   async function guardarSolicitante(cotId, sol) {
@@ -287,5 +310,5 @@
     await ok(await sb.from("cotizaciones").update({ tramite: c.tramite }).eq("id", cotId), "No se pudieron guardar los datos del solicitante.");
   }
 
-  Object.assign(D, { REGIONES_EG: REGIONES, MENUS_EG: MENUS, CAMPOS_EG: CAMPOS, TERRENO_EG: TERRENO, REQUISITOS_EG: REQUISITOS, contextoEnerguate: contexto, guardarEnerguate, faltanEnerguate: faltan, estadoRequisito, guardarSolicitante });
+  Object.assign(D, { REGIONES_EG: REGIONES, MENUS_EG: MENUS, CAMPOS_EG: CAMPOS, TERRENO_EG: TERRENO, REQUISITOS_EG: REQUISITOS, ORDEN_EG: EN_ORDEN, pendientesEG: pendientes, contextoEnerguate: contexto, guardarEnerguate, faltanEnerguate: faltan, estadoRequisito, guardarSolicitante });
 })();
