@@ -23,8 +23,8 @@
   const yo = () => { const s = window.EMT_APP && window.EMT_APP.sesion(); return s ? s.perfil : null; };
   const yoId = () => { const p = yo(); return p ? String(p.id) : "local"; };
 
-  const vacio = () => ({ v: 1, sig: 1, cuentas: [], categorias: [], movimientos: [], compromisos: [], presupuestos: [], metas: [], prestamos: [], cambio: 7.75 });
-  function leer() { try { const d = JSON.parse(localStorage.getItem(CLAVE)); if (d && d.v === 1) { d.compromisos = d.compromisos || []; d.presupuestos = d.presupuestos || []; d.metas = d.metas || []; d.prestamos = d.prestamos || []; return d; } } catch (e) {} return vacio(); }
+  const vacio = () => ({ v: 1, sig: 1, cuentas: [], categorias: [], movimientos: [], compromisos: [], presupuestos: [], metas: [], prestamos: [], proyectos: [], estados: [], cuotas: [], cambio: 7.75 });
+  function leer() { try { const d = JSON.parse(localStorage.getItem(CLAVE)); if (d && d.v === 1) { d.compromisos = d.compromisos || []; d.presupuestos = d.presupuestos || []; d.metas = d.metas || []; d.prestamos = d.prestamos || []; d.proyectos = d.proyectos || []; d.estados = d.estados || []; d.cuotas = d.cuotas || []; return d; } } catch (e) {} return vacio(); }
   const FRECUENCIAS = { semanal: "Cada semana", quincenal: "Cada 15 días", mensual: "Cada mes", bimestral: "Cada 2 meses", trimestral: "Cada 3 meses", semestral: "Cada 6 meses", anual: "Cada año" };
   function siguiente(f, frec) {
     const [y, m, d] = f.split("-").map(Number);
@@ -117,6 +117,9 @@
 
   async function guardarCuentaFin(ambito, c) {
     const datos = { nombre: t(c.nombre), tipo: TIPOS_CUENTA[c.tipo] ? c.tipo : "banco", banco: o(c.banco), numero: o(c.numero), moneda: MONEDAS[c.moneda] ? c.moneda : "GTQ", saldo_inicial: r2(c.saldo_inicial), fecha_inicial: fechaO(c.fecha_inicial) || hoy(), activo: c.activo !== false };
+    if (c.limite !== undefined) datos.limite = c.limite == null || c.limite === "" ? null : r2(c.limite);
+    if (c.dia_corte !== undefined) datos.dia_corte = Number(c.dia_corte) >= 1 && Number(c.dia_corte) <= 31 ? Number(c.dia_corte) : null;
+    if (c.dia_pago !== undefined) datos.dia_pago = Number(c.dia_pago) >= 1 && Number(c.dia_pago) <= 31 ? Number(c.dia_pago) : null;
     if (!datos.nombre) throw new Error("Escriba el nombre de la cuenta.");
     if (!nube) {
       const d = leer();
@@ -165,7 +168,7 @@
 
   async function guardarMovimientoFin(ambito, m, archivo) {
     const tipo = ["ingreso", "gasto", "transferencia"].includes(m.tipo) ? m.tipo : "gasto";
-    const datos = { tipo, fecha: fechaO(m.fecha) || hoy(), monto: r2(m.monto), cuenta_id: Number(m.cuenta_id) || null, cuenta_destino_id: tipo === "transferencia" ? Number(m.cuenta_destino_id) || null : null, monto_destino: tipo === "transferencia" && m.monto_destino ? r2(m.monto_destino) : null, categoria_id: tipo === "transferencia" ? null : Number(m.categoria_id) || null, descripcion: o(m.descripcion), referencia: o(m.referencia), origen: m.origen || null, origen_id: m.origen_id == null ? null : String(m.origen_id) };
+    const datos = { tipo, fecha: fechaO(m.fecha) || hoy(), monto: r2(m.monto), cuenta_id: Number(m.cuenta_id) || null, cuenta_destino_id: tipo === "transferencia" ? Number(m.cuenta_destino_id) || null : null, monto_destino: tipo === "transferencia" && m.monto_destino ? r2(m.monto_destino) : null, categoria_id: tipo === "transferencia" ? null : Number(m.categoria_id) || null, proyecto_id: Number(m.proyecto_id) || null, descripcion: o(m.descripcion), referencia: o(m.referencia), origen: m.origen || null, origen_id: m.origen_id == null ? null : String(m.origen_id) };
     if (!(datos.monto > 0)) throw new Error("Escriba el monto.");
     if (!datos.cuenta_id) throw new Error("Escoja la cuenta.");
     if (tipo === "transferencia" && !datos.cuenta_destino_id) throw new Error("Escoja a qué cuenta pasa el dinero.");
@@ -272,8 +275,11 @@
   }
 
   async function pagarCompromiso(ambito, c, p, archivo) {
-    await guardarMovimientoFin(ambito, { tipo: "gasto", monto: p.monto, fecha: p.fecha, cuenta_id: p.cuenta_id, categoria_id: c.categoria_id, descripcion: c.nombre + (c.a_quien ? " · " + c.a_quien : ""), referencia: p.referencia, origen: "compromiso", origen_id: `${c.id}:${c.proximo}` }, archivo);
-    const cambios = c.tipo === "unico" ? { activo: false, pagado_en: fechaO(p.fecha) || hoy() } : { proximo: siguiente(c.proximo, c.frecuencia) };
+    if (c.tarjeta_id) {
+      if (Number(p.cuenta_id) === Number(c.tarjeta_id)) throw new Error("Escoja de qué cuenta sale el pago.");
+      await guardarMovimientoFin(ambito, { tipo: "transferencia", monto: p.monto, fecha: p.fecha, cuenta_id: p.cuenta_id, cuenta_destino_id: c.tarjeta_id, descripcion: c.nombre, referencia: p.referencia, origen: "compromiso", origen_id: `${c.id}:${c.proximo}` }, archivo);
+    } else await guardarMovimientoFin(ambito, { tipo: "gasto", monto: p.monto, fecha: p.fecha, cuenta_id: p.cuenta_id, categoria_id: c.categoria_id, descripcion: c.nombre + (c.a_quien ? " · " + c.a_quien : ""), referencia: p.referencia, origen: "compromiso", origen_id: `${c.id}:${c.proximo}` }, archivo);
+    const cambios = c.tipo === "unico" ? { activo: false, pagado_en: fechaO(p.fecha) || hoy() } : { proximo: siguiente(c.proximo, c.frecuencia), ...(c.tarjeta_id ? { monto: null } : {}) };
     if (!nube) { const d = leer(); Object.assign(d.compromisos.find(x => x.id === c.id), cambios); escribir(d); return; }
     await ok(await sb.from("fin_compromisos").update(cambios).eq("id", c.id), "Se anotó el pago, pero no se pudo mover la fecha del próximo.");
   }
@@ -365,5 +371,129 @@
     return l.length;
   }
 
+
+  const uidActual = async () => nube ? (await sb.auth.getUser()).data.user?.id : yoId();
+  const filtroA = (q, ambito, uid) => ambito === "personal" ? q.eq("ambito", "personal").eq("dueno", uid) : q.eq("ambito", "empresa");
+  const COLS_ESTADO = "id, ambito, dueno, cuenta_id, mes, desde, hasta, archivo, nombre_archivo, banco, saldo_anterior, saldo_final, datos, pendientes, total, subido";
+  const numE = e => ({ ...e, saldo_anterior: e.saldo_anterior == null ? null : Number(e.saldo_anterior), saldo_final: e.saldo_final == null ? null : Number(e.saldo_final), datos: e.datos || {} });
+
+  async function finExtra(ambito) {
+    if (!nube) {
+      const d = leer();
+      return { proyectos: delAmbito(d.proyectos, ambito), estados: delAmbito(d.estados, ambito).map(({ lineas, ...e }) => numE(e)), cuotas: delAmbito(d.cuotas, ambito).map(c => ({ ...c, monto: Number(c.monto), cuota: Number(c.cuota) })) };
+    }
+    const uid = await uidActual();
+    const [pr, es, cu] = await Promise.all([
+      filtroA(sb.from("fin_proyectos").select("*"), ambito, uid).order("orden").order("id"),
+      filtroA(sb.from("fin_estados").select(COLS_ESTADO), ambito, uid).order("mes", { ascending: false }),
+      filtroA(sb.from("fin_cuotas").select("*"), ambito, uid).order("primera")
+    ]);
+    return { proyectos: pr.error ? [] : pr.data.map(p => ({ ...p, presupuesto: p.presupuesto == null ? null : Number(p.presupuesto) })), estados: es.error ? [] : es.data.map(numE), cuotas: cu.error ? [] : cu.data.map(c => ({ ...c, monto: Number(c.monto), cuota: Number(c.cuota) })) };
+  }
+
+  async function estadoFin(id) {
+    if (!nube) { const e = leer().estados.find(x => x.id === id); return e ? numE(JSON.parse(JSON.stringify(e))) : null; }
+    const r = await sb.from("fin_estados").select("*").eq("id", id).maybeSingle();
+    if (r.error) throw new Error("No se pudo abrir el estado de cuenta.");
+    return r.data ? numE(r.data) : null;
+  }
+
+  const cuentaPend = l => l.filter(x => x.st === "pend").length;
+  async function guardarEstadoFin(ambito, e, archivo) {
+    const uid = await uidActual();
+    const datos = { cuenta_id: Number(e.cuenta_id), mes: e.mes, desde: fechaO(e.desde), hasta: fechaO(e.hasta), banco: o(e.banco), saldo_anterior: e.saldo_anterior == null ? null : r2(e.saldo_anterior), saldo_final: e.saldo_final == null ? null : r2(e.saldo_final), datos: e.datos || {}, lineas: e.lineas || [], pendientes: cuentaPend(e.lineas || []), total: (e.lineas || []).length, subido: new Date().toISOString() };
+    if (!/^\d{4}-\d{2}$/.test(datos.mes || "")) throw new Error("Escoja el mes del estado de cuenta.");
+    if (!datos.cuenta_id) throw new Error("Escoja la cuenta del estado de cuenta.");
+    let ref = null;
+    if (archivo) {
+      const ext = /\.pdf$/i.test(archivo.name) || /pdf/.test(archivo.type) ? "pdf" : (String(archivo.name).match(/\.(xlsx|xls|csv|txt)$/i) || [, "xlsx"])[1].toLowerCase();
+      ref = `${ambito}/${ambito === "personal" ? uid : "emtecsa"}/estados/${datos.cuenta_id}-${datos.mes}-${Date.now().toString(36)}.${ext}`;
+      datos.nombre_archivo = String(archivo.name || "estado." + ext).slice(0, 200);
+      if (!nube) await idb.poner(ref, archivo);
+      else await ok(await sb.storage.from("finanzas").upload(ref, archivo, { contentType: archivo.type || (ext === "pdf" ? "application/pdf" : "application/octet-stream") }), "No se pudo subir el archivo del estado de cuenta.");
+      datos.archivo = ref;
+    }
+    if (!nube) {
+      const d = leer();
+      const ant = d.estados.find(x => x.cuenta_id === datos.cuenta_id && x.mes === datos.mes);
+      if (ant) { Object.assign(ant, datos); escribir(d); return ant.id; }
+      const id = d.sig++; d.estados.push({ id, ambito, dueno: yoId(), ...datos }); escribir(d); return id;
+    }
+    const ant = await sb.from("fin_estados").select("id, archivo").eq("cuenta_id", datos.cuenta_id).eq("mes", datos.mes).maybeSingle();
+    let id;
+    if (ant.data) { await ok(await sb.from("fin_estados").update(datos).eq("id", ant.data.id), "No se pudo guardar el estado de cuenta."); id = ant.data.id; }
+    else { const r = await ok(await sb.from("fin_estados").insert({ ...datos, ambito }).select("id").single(), "No se pudo guardar el estado de cuenta."); id = r.id; }
+    if (ref && ant.data && ant.data.archivo && ant.data.archivo !== ref) await sb.storage.from("finanzas").remove([ant.data.archivo]).catch(() => {});
+    return id;
+  }
+
+  async function quitarEstadoFin(id) {
+    if (!nube) { const d = leer(); d.estados = d.estados.filter(x => x.id !== id); escribir(d); return; }
+    const r = await sb.from("fin_estados").select("archivo").eq("id", id).maybeSingle();
+    await ok(await sb.from("fin_estados").delete().eq("id", id), "No se pudo quitar el estado de cuenta.");
+    if (r.data && r.data.archivo) await sb.storage.from("finanzas").remove([r.data.archivo]).catch(() => {});
+  }
+
+  async function guardarLineasEstado(id, lineas, extra) {
+    const cambios = { lineas, pendientes: cuentaPend(lineas), total: lineas.length, ...(extra || {}) };
+    if (!nube) { const d = leer(); Object.assign(d.estados.find(x => x.id === id), cambios); escribir(d); return; }
+    await ok(await sb.from("fin_estados").update(cambios).eq("id", id), "No se pudo guardar lo clasificado.");
+  }
+
+  async function lineasDeCuenta(cuentaId) {
+    if (!nube) return leer().estados.filter(x => x.cuenta_id === Number(cuentaId)).map(x => ({ id: x.id, mes: x.mes, lineas: x.lineas || [] }));
+    const r = await sb.from("fin_estados").select("id, mes, lineas").eq("cuenta_id", Number(cuentaId));
+    return r.error ? [] : r.data;
+  }
+
+  async function archivoEstadoFin(ref) {
+    if (!ref) return null;
+    if (!nube) return await idb.leer(ref).catch(() => null);
+    const r = await sb.storage.from("finanzas").download(ref);
+    return r.error ? null : r.data;
+  }
+
+  async function guardarProyecto(ambito, p) {
+    const datos = { nombre: t(p.nombre), presupuesto: p.presupuesto == null || p.presupuesto === "" ? null : r2(p.presupuesto), activo: p.activo !== false };
+    if (!datos.nombre) throw new Error("Escriba el nombre del proyecto.");
+    if (datos.presupuesto != null && !(datos.presupuesto > 0)) datos.presupuesto = null;
+    if (!nube) {
+      const d = leer();
+      if (delAmbito(d.proyectos, ambito).some(x => x.id !== p.id && x.nombre.toLowerCase() === datos.nombre.toLowerCase())) throw new Error("Ya hay un proyecto con ese nombre.");
+      if (p.id) { Object.assign(d.proyectos.find(x => x.id === p.id), datos); escribir(d); return p.id; }
+      const id = d.sig++; d.proyectos.push({ id, ambito, dueno: yoId(), orden: delAmbito(d.proyectos, ambito).length, creado: new Date().toISOString(), ...datos }); escribir(d); return id;
+    }
+    if (p.id) { await ok(await sb.from("fin_proyectos").update(datos).eq("id", p.id), "No se pudo guardar el proyecto."); return p.id; }
+    const r = await ok(await sb.from("fin_proyectos").insert({ ...datos, ambito }).select("id").single(), "No se pudo guardar el proyecto.");
+    return r.id;
+  }
+
+  async function guardarCuota(ambito, c) {
+    const datos = { cuenta_id: Number(c.cuenta_id), nombre: t(c.nombre), tipo: c.tipo === "extra" ? "extra" : "cuotas", monto: r2(c.monto), cuotas: Math.round(Number(c.cuotas) || 0), cuota: r2(c.cuota), primera: fechaO(c.primera), activo: c.activo !== false };
+    if (!datos.nombre) throw new Error("Escriba qué compró o para qué fue.");
+    if (!(datos.monto > 0)) throw new Error("Escriba el monto total.");
+    if (!(datos.cuotas >= 1 && datos.cuotas <= 120)) throw new Error("Escriba el número de cuotas.");
+    if (!(datos.cuota > 0)) datos.cuota = r2(datos.monto / datos.cuotas);
+    if (!datos.primera) throw new Error("Escriba la fecha de la primera cuota.");
+    if (!nube) { const d = leer(); if (c.id) Object.assign(d.cuotas.find(x => x.id === c.id), datos); else d.cuotas.push({ id: d.sig++, ambito, dueno: yoId(), creado: new Date().toISOString(), ...datos }); escribir(d); return; }
+    if (c.id) await ok(await sb.from("fin_cuotas").update(datos).eq("id", c.id), "No se pudo guardar.");
+    else await ok(await sb.from("fin_cuotas").insert({ ...datos, ambito }), "No se pudo guardar.");
+  }
+
+  async function asegurarPagoTarjeta(ambito, cuenta, p) {
+    const datos = { nombre: "Pago de " + t(cuenta.nombre), tipo: "fijo", a_quien: o(cuenta.banco), categoria_id: null, monto: p.monto > 0 ? r2(p.monto) : null, variable: true, frecuencia: "mensual", proximo: fechaO(p.proximo), aviso_dias: p.aviso_dias == null ? 3 : Math.max(0, Math.min(60, Number(p.aviso_dias) || 0)), activo: p.activo !== false, tarjeta_id: Number(cuenta.id) };
+    if (!datos.proximo) return;
+    if (!nube) {
+      const d = leer(); const c = d.compromisos.find(x => x.tarjeta_id === datos.tarjeta_id);
+      if (c) { const { tipo, frecuencia, categoria_id, ...resto } = datos; Object.assign(c, resto); }
+      else d.compromisos.push({ id: d.sig++, ambito, dueno: yoId(), creado: new Date().toISOString(), cuenta_id: null, pagado_en: null, notas: null, ...datos });
+      escribir(d); return;
+    }
+    const ex = await sb.from("fin_compromisos").select("id").eq("tarjeta_id", datos.tarjeta_id).maybeSingle();
+    if (ex.data) { const { tipo, frecuencia, categoria_id, ...resto } = datos; await ok(await sb.from("fin_compromisos").update(resto).eq("id", ex.data.id), "No se pudo poner el aviso del pago de la tarjeta."); }
+    else await ok(await sb.from("fin_compromisos").insert({ ...datos, ambito }), "No se pudo poner el aviso del pago de la tarjeta.");
+  }
+
+  Object.assign(D, { finExtra, estadoFin, quitarEstadoFin, guardarEstadoFin, guardarLineasEstado, lineasDeCuenta, archivoEstadoFin, guardarProyecto, guardarCuota, asegurarPagoTarjeta });
   Object.assign(D, { finCuotaDe: cuotaDe, guardarPrestamo, marcarConciliado, guardarCuadre, presupuestosAlLimite, finSiguiente: siguiente, guardarPresupuestos, guardarMeta, aportarMeta, FIN_FRECUENCIAS: FRECUENCIAS, guardarCompromiso, pagarCompromiso, revertirCompromiso, porPagarPronto, cuentasFin, ligarMovimiento, anularPorOrigen, actualizarPorOrigen, FIN_TIPOS_CUENTA: TIPOS_CUENTA, FIN_MONEDAS: MONEDAS, finanzas, enQ, guardarCuentaFin, guardarCategoriaFin, guardarMovimientoFin, anularMovimientoFin, guardarTipoCambio, fotoFin });
 })();

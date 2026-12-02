@@ -1908,3 +1908,28 @@ fieldset.empresa[data-grupo-act="obras"] > details[data-grupo-e="obras"] { displ
 .sello-t [data-sello-otro] { margin-top: 8px; }
 
 .mach-ver { margin-bottom: 14px; }
+.est-subir { justify-self: start; }
+.lista .fila.con-lapiz.est-cta { grid-template-columns: 38px minmax(0, 1fr) auto 38px; }
+.est-cta label.s-ib { cursor: pointer; }
+.est-meses { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.est-meses .chip-b { text-transform: capitalize; }
+.est-herr { display: grid; gap: 10px; margin-top: 4px; }
+.lista .fila.est-l { grid-template-columns: 32px minmax(0, 1fr) auto 38px; padding: 12px 16px; }
+.fila.est-l.hecha b { color: var(--text-muted); }
+.est-sug { color: var(--link); font-weight: 650; }
+.est-ed { display: grid; gap: 12px; padding: 14px 16px 16px; border-top: 1px solid var(--linea-s); background: var(--seg); }
+.est-campos { display: grid; gap: 12px; }
+.est-cand input { width: 20px; height: 20px; accent-color: var(--primary); }
+.est-difs { display: grid; gap: 12px; }
+.est-dif { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 20px; background: var(--seg); }
+.est-dif > div { display: grid; gap: 6px; min-width: 0; }
+.est-dif small { color: var(--text-muted); font-size: 13px; }
+.tj-l { display: grid; gap: 12px; }
+.tj { display: grid; gap: 12px; padding: 16px; border-radius: 22px; border: 1px solid var(--capa-borde); min-width: 0; }
+.tj-cab { display: grid; grid-template-columns: 32px minmax(0, 1fr) 38px; gap: 12px; align-items: center; }
+.tj-cab b { display: block; font-size: 15px; }
+.tj-cab small { display: block; font-size: 13px; color: var(--text-muted); }
+.tj .fin-barra { margin-top: 0; }
+.tj-uso { display: block; margin-top: 6px; font-size: 12.5px; }
+.tj-nota { margin: 0; font-size: 13px; }
+@media (max-width: 560px) { .lista .fila.con-lapiz.est-cta { grid-template-columns: 30px minmax(0, 1fr) 38px; } .est-cta .der { grid-column: 2; grid-row: 2; text-align: left; } .lista .fila.est-l { grid-template-columns: 32px minmax(0, 1fr) 38px; } .est-l .der { grid-column: 2; grid-row: 2; text-align: left; } .est-l > .s-ib, .est-l > span:last-child { grid-column: 3; grid-row: 1; } }
