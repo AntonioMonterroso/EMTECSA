@@ -1933,3 +1933,7 @@ fieldset.empresa[data-grupo-act="obras"] > details[data-grupo-e="obras"] { displ
 .tj-uso { display: block; margin-top: 6px; font-size: 12.5px; }
 .tj-nota { margin: 0; font-size: 13px; }
 @media (max-width: 560px) { .lista .fila.con-lapiz.est-cta { grid-template-columns: 30px minmax(0, 1fr) 38px; } .est-cta .der { grid-column: 2; grid-row: 2; text-align: left; } .lista .fila.est-l { grid-template-columns: 32px minmax(0, 1fr) 38px; } .est-l .der { grid-column: 2; grid-row: 2; text-align: left; } .est-l > .s-ib, .est-l > span:last-child { grid-column: 3; grid-row: 1; } }
+
+.dt-form { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--linea-s); }
+.dt-nota { margin: 10px 0 0; font-size: 13px; }
+.hoja-plano + .hoja-plano { margin-top: 16px; }

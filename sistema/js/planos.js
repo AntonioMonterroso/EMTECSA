@@ -126,21 +126,32 @@ window.EMT_PLANOS = (() => {
     return s + "</g>";
   }
 
+  function marco() {
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="#111" stroke-width="0.8"/>`;
+    for (let i = 0; i <= 13; i++) { const xx = 14 + i * ((W - 28) / 13.4); s += `<text x="${xx + 2}" y="12" font-size="6" font-family="${FUENTE}">${i}</text><line x1="${xx}" y1="10" x2="${xx}" y2="14" stroke="#111" stroke-width="0.5"/>`; }
+    "ABCDEFGHIJKLM".split("").forEach((c, i) => { const yy = 34 + i * 48; s += `<text x="5" y="${yy + 4}" font-size="6" font-family="${FUENTE}">${c}</text><line x1="10" y1="${yy}" x2="14" y2="${yy}" stroke="#111" stroke-width="0.5"/>`; });
+    return s;
+  }
+  const DT = () => window.EMT_DETALLE;
+  const deHoja = (mc, n, t) => t > 1 && (!mc.formato || /^\s*1\s*\/\s*1\s*$/.test(mc.formato)) ? { ...mc, formato: `${n}/${t}` } : mc;
+
   function hojaSVG(d, mc, logos) {
     const zx = 26, zy = 34, zw = 974, zh = 612;
     const b = limites(d);
     const esc = Math.min(zw / b.w, zh / b.h, 12 / (7 * (d.k || 0.25)));
     const ox = zx + (zw - b.w * esc) / 2 - b.x * esc, oy = zy + (zh - b.h * esc) / 2 - b.y * esc;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="#111" stroke-width="0.8"/>`;
-    for (let i = 0; i <= 13; i++) { const xx = 14 + i * ((W - 28) / 13.4); s += `<text x="${xx + 2}" y="12" font-size="6" font-family="${FUENTE}">${i}</text><line x1="${xx}" y1="10" x2="${xx}" y2="14" stroke="#111" stroke-width="0.5"/>`; }
-    "ABCDEFGHIJKLM".split("").forEach((c, i) => { const yy = 34 + i * 48; s += `<text x="5" y="${yy + 4}" font-size="6" font-family="${FUENTE}">${c}</text><line x1="10" y1="${yy}" x2="14" y2="${yy}" stroke="#111" stroke-width="0.5"/>`; });
+    let s = marco();
     s += `<svg x="${zx}" y="${zy}" width="${zw}" height="${zh}" viewBox="${(zx - ox) / esc} ${(zy - oy) / esc} ${zw / esc} ${zh / esc}" overflow="hidden">${dibujo(d)}</svg>`;
     s += `<g transform="translate(1170 72) scale(1.6)">${S.P.norte.svg()}</g>`;
     s += leyendaSVG();
     if (mc.verTitulo) s += `<g><path d="M48 600 A16 16 0 1 0 48 636" fill="none" stroke="#111" stroke-width="1.6"/><line x1="40" y1="618" x2="235" y2="618" stroke="#111" stroke-width="0.8"/><text x="52" y="614" font-size="15" font-family="${FUENTE}">${x2((mc.titulo || "PLANTA DE DISTRIBUCIÓN").toUpperCase())}</text><text x="60" y="632" font-size="9.5" font-family="${FUENTE}">${x2((mc.subtitulo || "PROYECTADO").toUpperCase())}</text><text x="240" y="626" font-size="4.6" font-family="${FUENTE}">ESCALA ${x2((mc.escala || "INDICADA").toUpperCase())}</text><rect x="240" y="629" width="30" height="2.4" fill="#111"/></g>`;
-    s += machoteSVG(mc, d, logos);
+    s += machoteSVG(DT().ver(d, mc) ? deHoja(mc, 1, 2) : mc, d, logos);
     return s + "</svg>";
   }
+  function hojaDetallesSVG(d, mc, logos) {
+    return marco() + DT().svg(d, mc) + machoteSVG(deHoja(mc, 2, 2), d, logos) + "</svg>";
+  }
+  const hojas = (d, mc, logos) => [hojaSVG(d, mc, logos), ...(DT().ver(d, mc) ? [hojaDetallesSVG(d, mc, logos)] : [])];
 
   async function aDataUrl(url) {
     const r = await fetch(url); if (!r.ok) throw new Error("No se encontró un logo del plano.");
@@ -154,20 +165,22 @@ window.EMT_PLANOS = (() => {
   }
 
   async function planoBytes(d, mc, nombre) {
-    const svg = hojaSVG(d, mc, await logosDe(mc));
-    const img = new Image();
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    await img.decode();
-    const f = 2.6, cv = document.createElement("canvas");
-    cv.width = W * f; cv.height = H * f;
-    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
-    const png = await new Promise(r => cv.toBlob(r, "image/png"));
+    const svgs = hojas(d, mc, await logosDe(mc));
     await window.EMT_PDF.base.preparar();
     const doc = await window.PDFLib.PDFDocument.create();
     doc.setTitle(nombre); doc.setCreator("Sistema EMTECSA");
-    const pg = doc.addPage([W, H]);
-    const im = await doc.embedPng(await png.arrayBuffer());
-    pg.drawImage(im, { x: 0, y: 0, width: W, height: H });
+    for (const svg of svgs) {
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+      await img.decode();
+      const f = 2.6, cv = document.createElement("canvas");
+      cv.width = W * f; cv.height = H * f;
+      const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+      const png = await new Promise(r => cv.toBlob(r, "image/png"));
+      const pg = doc.addPage([W, H]);
+      const im = await doc.embedPng(await png.arrayBuffer());
+      pg.drawImage(im, { x: 0, y: 0, width: W, height: H });
+    }
     return doc.save();
   }
   async function pdf(d, mc, nombre) { window.EMT_PDF.mostrar(await planoBytes(d, mc, nombre), nombre + ".pdf", nombre); }
@@ -216,7 +229,7 @@ window.EMT_PLANOS = (() => {
         <div class="pl-ayuda" data-pl-ayuda></div>
         <div class="pl-lienzo"><svg data-lienzo xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg><div class="pl-norte" aria-hidden="true"><svg viewBox="-20 -20 40 40">${S.P.norte.svg()}</svg></div></div>
         <div data-pl-props></div>
-        <details class="caja plegable pl-mach" data-pl="machote" open><summary><span class="pl-t"><h2>Machote</h2><span class="suave">Sale abajo de cada hoja</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo"><div class="mach-vista" data-mach-vista></div><div data-mach-form></div></div></details>
+        <details class="caja plegable pl-mach" data-pl="machote" open><summary><span class="pl-t"><h2>Machote</h2><span class="suave">Sale abajo de cada hoja</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo"><div class="mach-vista" data-mach-vista></div><div data-mach-form></div><div data-dt-form></div></div></details>
       </div>`;
     const svg = $("[data-lienzo]", v), props = $("[data-pl-props]", v), ayuda = $("[data-pl-ayuda]", v);
     const encajar = () => { const b = limites(d); const r = svg.getBoundingClientRect(); const asp = r.width / Math.max(1, r.height); let w = b.w, h = b.h; if (w / h < asp) w = h * asp; else h = w / asp; vb = { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h }; };
@@ -225,7 +238,7 @@ window.EMT_PLANOS = (() => {
       const s2 = $("[data-pl-est]", v); s2.textContent = "Guardando…"; s2.className = "guardado sin";
       clearTimeout(guardando);
       guardando = setTimeout(async () => { try { d.vista = vb; await D.guardarPlano(tipo, id, d, mc); s2.textContent = "Todo guardado"; s2.className = "guardado"; } catch (err) { s2.textContent = "No se guardó"; aviso(err.message, "mal"); } }, 700);
-      pintarMach();
+      pintarMach(); pintarDt();
     };
     A().guardia({ limpio: () => !guardando || $("[data-pl-est]", v).textContent === "Todo guardado" });
     const pintar = () => {
@@ -248,7 +261,14 @@ window.EMT_PLANOS = (() => {
       $("[data-mach-form]", v).innerHTML = `<fieldset class="bloq" ${puede ? "" : "disabled"}><label class="f-check mach-ver"><input type="checkbox" data-mc-ver ${mc.verTitulo ? "checked" : ""}><span>Título en el plano (abajo a la izquierda del dibujo)</span></label><div class="mach-campos">${CAMPOS.filter(([k2]) => mc.verTitulo || !DEL_TITULO.includes(k2)).map(([k2, n]) => `<label class="f-campo">${n}${k2 === "departamento" ? `<select data-mc="${k2}" data-geo-depto="mach">${window.EMT_GEO.opcionesDepto(mc[k2])}</select>` : `<input data-mc="${k2}" value="${esc(mc[k2] || "")}" autocomplete="off" ${k2 === "municipio" ? 'data-geo-muni="mach"' : ""}>`}</label>`).join("")}</div>
         <div class="f-campo"><span>Modificaciones</span>${[0, 1, 2, 3, 4].map(i => `<div class="mod-f">${[["n", "N°"], ["fecha", "Fecha"], ["desc", "Descripción"], ["diseno", "Diseño"], ["reviso", "Revisó"], ["aprobo", "Aprobó"]].map(([k2, n]) => `<input data-mod="${i}:${k2}" value="${esc(((mc.mods || [])[i] || {})[k2] || "")}" placeholder="${n}" aria-label="${n} de la modificación ${i + 1}" autocomplete="off">`).join("")}</div>`).join("")}</div></fieldset>`;
     };
-    pintarMach(); pintarForm();
+    const pintarDt = forzar => {
+      const box = $("[data-dt-form]", v);
+      if (!forzar && box.contains(document.activeElement)) return;
+      if (!DT().hay(d)) { box.innerHTML = ""; return; }
+      const a = DT().auto(d, mc), dt = mc.dt || {}, on = mc.verDetalles !== false;
+      box.innerHTML = `<fieldset class="bloq dt-form" ${puede ? "" : "disabled"}><label class="f-check mach-ver"><input type="checkbox" data-dt-ver ${on ? "checked" : ""}><span>Hoja 2 con los detalles del transformador: estructura, diagrama de conexión y diagrama unifilar</span></label>${on ? `<div class="mach-campos">${DT().CAMPOS.map(([k2, n]) => `<label class="f-campo">${n}<input data-dt="${k2}" value="${esc(dt[k2] || "")}" placeholder="${esc(a[k2] || "")}" autocomplete="off"></label>`).join("")}</div><p class="suave dt-nota">Vacío = lo que sale del plano y del machote.</p>` : ""}</fieldset>`;
+    };
+    pintarMach(); pintarForm(); pintarDt();
 
     const elSel = () => est.sel && est.sel[0] === "e" ? d.elementos.find(e => e.id === Number(est.sel.slice(1))) : null;
     const lnSel = () => est.sel && est.sel[0] === "l" ? d.lineas.find(l => l.id === Number(est.sel.slice(1))) : null;
@@ -362,6 +382,8 @@ window.EMT_PLANOS = (() => {
 
     v.oninput = e => {
       const t = e.target;
+      if (t.matches("[data-dt-ver]")) { mc.verDetalles = t.checked; marcar(); pintarDt(true); $("[data-dt-ver]", v).focus(); return; }
+      if (t.dataset.dt) { mc.dt = { ...(mc.dt || {}), [t.dataset.dt]: t.value }; if (!t.value.trim()) delete mc.dt[t.dataset.dt]; marcar(); return; }
       if (t.matches("[data-mc-ver]")) { mc.verTitulo = t.checked; pintarForm(); marcar(); return; }
       if (t.dataset.mc) { mc[t.dataset.mc] = t.value; marcar(); return; }
       if (t.dataset.mod) { const [i, k2] = t.dataset.mod.split(":"); mc.mods = mc.mods || []; for (let j = 0; j <= Number(i); j++) mc.mods[j] = mc.mods[j] || {}; mc.mods[Number(i)][k2] = t.value; marcar(); return; }
@@ -407,7 +429,8 @@ window.EMT_PLANOS = (() => {
       }
       if (e.target.closest("[data-hoja]")) {
         const logos = await logosDe(mc);
-        const m = modal({ titulo: "Hoja del plano", guardarTxt: "Cerrar", cuerpo: `<div class="hoja-plano">${hojaSVG(d, mc, logos)}</div>`, alGuardar: async () => cerrarCapas() });
+        const hs = hojas(d, mc, logos);
+        const m = modal({ titulo: hs.length > 1 ? "Hojas del plano" : "Hoja del plano", guardarTxt: "Cerrar", cuerpo: hs.map(h => `<div class="hoja-plano">${h}</div>`).join(""), alGuardar: async () => cerrarCapas() });
         m.classList.add("modal-hoja");
         return;
       }
