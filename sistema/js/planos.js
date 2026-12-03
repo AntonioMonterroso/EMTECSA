@@ -165,6 +165,7 @@ window.EMT_PLANOS = (() => {
   }
 
   async function planoBytes(d, mc, nombre) {
+    await DT().preparar();
     const svgs = hojas(d, mc, await logosDe(mc));
     await window.EMT_PDF.base.preparar();
     const doc = await window.PDFLib.PDFDocument.create();
@@ -219,6 +220,7 @@ window.EMT_PLANOS = (() => {
     if (/energuate|eegsa|distribuidora/i.test(mc.solicito || "")) mc.solicito = mc.solicitante || "";
     const puede = D.puede(A().sesion().perfil, "editarPlano");
     const [catC, cfgC] = tipo === "cot" ? await Promise.all([D.catalogo(), D.ajustesConteo()]) : [null, null];
+    await DT().preparar();
     est.sel = null; est.desde = null;
     let vb = d.vista || null, guardando = null, buscaS = "";
     v.innerHTML = `

@@ -16,6 +16,8 @@ window.EMT_DETALLE = (() => {
     ["bajada", "Bajada a tierra"], ["tierraBt", "Tierra de la protección"], ["varillas", "Varillas de tierra"]
   ];
 
+  let cfgC = null;
+  async function preparar() { try { cfgC = await window.EMT_DATOS.ajustesConteo(); } catch (e) { cfgC = null; } }
   const trafo = d => (d.elementos || []).find(e => e.s === "trafo_pr");
   const hay = d => !!trafo(d);
   const ver = (d, mc) => hay(d) && mc.verDetalles !== false;
@@ -34,9 +36,10 @@ window.EMT_DETALLE = (() => {
   }
 
   function auto(d, mc) {
-    const t = trafo(d) || {}, o = d.conteo || {};
+    const t = trafo(d) || {};
+    const o = cfgC ? window.EMT_DATOS.opcionesConteo(d, cfgC, mc) : { calibre: (d.conteo || {}).calibre || "4/0 ACSR", triplex: (d.conteo || {}).triplex || "1/0" };
     const kv = String(mc.tension || "13.8 kV").replace(/\s*kv\s*$/i, "").trim() || "13.8";
-    const cal = String(o.calibre || "1/0 ACSR"), num = (/[\d/]+/.exec(cal) || ["1/0"])[0];
+    const cal = String(o.calibre || "4/0 ACSR"), num = (/[\d/]+/.exec(cal) || ["4/0"])[0];
     return {
       estructura: "1F Tipo VI", altura: String(alturaPoste(d, t)), kva: t.kva ? String(t.kva) : "", primario: `${kv} kV`, secundario: "120/240V",
       conductor: `2 ACSR ${num}`, acometida: `Triplex aluminio No. ${o.triplex || "1/0"}`, medidor: "CI-200 7 terminales", proteccion: "Breaker de 2 x 125 A.",
@@ -149,5 +152,5 @@ window.EMT_DETALLE = (() => {
     return `<g data-detalles="1"><g transform="translate(44 44) scale(0.86)">${estructura(v)}</g><g transform="translate(400 30) scale(0.62)">${unifilar(v)}</g><g transform="translate(${566 - 130 * 0.48} ${372 - 290 * 0.48}) scale(0.48)">${conexion(v)}</g></g>`;
   }
 
-  return { hay, ver, auto, valores, svg, CAMPOS };
+  return { preparar, hay, ver, auto, valores, svg, CAMPOS };
 })();
