@@ -60,7 +60,7 @@ window.EMT_LICITACIONES = (() => {
         <div class="w"><span class="w-cab"><span class="icono azul">${ico("clock", 18)}</span></span><span class="l">Próxima entrega</span><b>${prox ? esc(cuando(prox.ofertas)) : "—"}</b><small>${prox ? esc((prox.nog ? "NOG " + prox.nog + " · " : "") + prox.entidad) : "Nada por entregar"}</small></div>
         <a class="w" href="#/licitaciones/papeles" data-lic-modo="papeles"><span class="w-cab"><span class="icono ${malos.length ? "ambar" : "verde"}">${ico("shield", 18)}</span><span class="chev">${ico("chev", 16, 2.2)}</span></span><span class="l">Papeles de la empresa</span><b>${malos.length ? malos.length + " por renovar" : "Al día"}</b><small>${docs.filter(z => z.archivo).length} de ${docs.length} con archivo</small></a>
       </div>
-      <div class="herr"><nav class="seg lic-modo" aria-label="Ver">${[["activas", "En curso"], ["cerradas", "Cerradas"], ["papeles", "Papeles"], ["competencia", "Competencia"]].map(([k, n]) => `<button type="button" data-lic-modo="${k}" aria-pressed="${modo === k}">${n}</button>`).join("")}</nav></div>
+      <div class="herr"><nav class="seg lic-modo" aria-label="Ver">${[["activas", `En curso · ${act.length}`], ["cerradas", `Cerradas · ${l.length - act.length}`], ["papeles", `Papeles · ${docs.length}`], ["competencia", "Competencia"]].map(([k, n]) => `<button type="button" data-lic-modo="${k}" aria-pressed="${modo === k}">${n}</button>`).join("")}</nav></div>
       ${cuerpo}
     </div>`;
     if (pestG) v.querySelector(".cuerpo").prepend(pestG);

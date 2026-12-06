@@ -37,7 +37,7 @@ window.EMT_COBROS = (() => {
     const p = A().sesion().perfil;
     if (!D.puede(p, "verCobros")) { v.innerHTML = `<div class="vacio"><h2>Sin acceso a cobros</h2><p>Esta parte la ven gerencia, administración y ventas.</p><a class="s-btn suave-b" href="#/hoy">Regresar a Hoy</a></div>`; return; }
     const [r, clientesL] = await Promise.all([D.resumenCobros(), D.clientes()]);
-    const pestL = [["", "Por cobrar"], ["pagos", "Pagos"], ...(D.puede(p, "verCosto") ? [["costos", "Costos"]] : []), ["fianzas", "Fianzas"], ["clientes", `<span class="solo-ancho">Estados de cuenta</span><span class="solo-tel">Cuentas</span>`]];
+    const pestL = [["", `Por cobrar · ${r.pendientes.length}`], ["pagos", `Pagos · ${r.pagos.filter(x => !x.anulado).length}`], ...(D.puede(p, "verCosto") ? [["costos", "Costos"]] : []), ["fianzas", "Fianzas"], ["clientes", `<span class="solo-ancho">Estados de cuenta</span><span class="solo-tel">Cuentas</span>`]];
     const pest = pestL.some(([k]) => k === sub) ? sub : "";
     v.innerHTML = `
       <div class="cuerpo">

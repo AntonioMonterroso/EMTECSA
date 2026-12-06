@@ -23,9 +23,15 @@ window.EMT_COTIZACIONES = (() => {
     v.innerHTML = `
       <div class="cuerpo">
         <div class="cab-v"><div><h1 class="t">Cotizaciones</h1><p class="desc">Se escoge lo que se vende y el sistema arma el precio y la lista de materiales para comprar.</p></div>${puede ? `<button class="s-btn lleno" type="button" data-nueva-cot>${ico("plus", 16)}Nueva cotización</button>` : ""}</div>
+        ${todas.length ? (() => { const mes = (d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 7))(new Date()); const delMes = todas.filter(c => String(c.fecha).slice(0, 7) === mes && c.estado !== "rechazada"); const env = todas.filter(c => c.estado === "enviada"), apr = delMes.filter(c => c.estado === "aprobada"), bor = todas.filter(c => c.estado === "borrador"); const suma = l => Q(l.reduce((a, c) => a + Number(c.total || 0), 0)); return `<div class="widgets cifras">
+          <div class="w"><span class="w-cab"><span class="icono laton">${ico("file", 18)}</span></span><span class="l">Cotizado este mes</span><b>${suma(delMes)}</b><small>${delMes.length} ${delMes.length === 1 ? "cotización" : "cotizaciones"}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono azul">${ico("send", 18)}</span></span><span class="l">Esperando respuesta</span><b>${env.length}</b><small>${env.length ? suma(env) + " enviadas" : "Ninguna enviada"}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono verde">${ico("check", 18)}</span></span><span class="l">Aprobadas este mes</span><b>${apr.length}</b><small>${apr.length ? suma(apr) : "Todavía ninguna"}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono gris">${ico("pen", 18)}</span></span><span class="l">Borradores</span><b>${bor.length}</b><small>${bor.length ? "Sin enviar al cliente" : "Nada pendiente"}</small></div>
+        </div>`; })() : ""}
         ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: las cotizaciones se guardan en esta computadora y se suben a la base de EMTECSA cuando se conecte.</span></div>`}
         <div class="herr">
-          <div class="chips-f" role="group" aria-label="Estado">${[["", "Todas"], ...Object.entries(D.ESTADOS)].map(([k, n]) => `<button type="button" data-estado-f="${k}" aria-pressed="${estadoF === k}">${esc(k ? n.replace(/a$/, "as").replace(/r$/, "res") : n)}</button>`).join("")}</div>
+          <div class="chips-f" role="group" aria-label="Estado">${[["", "Todas"], ...Object.entries(D.ESTADOS)].map(([k, n]) => `<button type="button" data-estado-f="${k}" aria-pressed="${estadoF === k}">${esc(k ? n.replace(/a$/, "as").replace(/r$/, "res") : n)} · ${todas.filter(c => !k || c.estado === k).length}</button>`).join("")}</div>
           <label class="busca-v"><span class="sr">Buscar cotización</span>${ico("search", 16)}<input type="search" placeholder="Buscar por número, cliente o trabajo" value="${esc(buscaQ)}" data-busca-cot></label>
         </div>
         <div data-res-cot></div>

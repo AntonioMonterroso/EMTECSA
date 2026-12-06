@@ -28,9 +28,15 @@ window.EMT_CLIENTES = (() => {
     v.innerHTML = `
       <div class="cuerpo">
         <div class="cab-v"><div><h1 class="t">Clientes</h1><p class="desc">Las empresas que le compran a EMTECSA, con sus plantas, contactos, crédito y equipos instalados.</p></div>${puede ? `<button class="s-btn lleno" type="button" data-nuevo-cli>${ico("plus", 16)}Agregar cliente</button>` : ""}</div>
+        ${todos.length ? (() => { const act = todos.filter(c => c.activo !== false), cred = act.filter(c => c.dias_credito), rev = act.filter(c => !D.nitValido(c.nit)), mes = (d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 7))(new Date()), nuevos = act.filter(c => String(c.creado || "").slice(0, 7) === mes); return `<div class="widgets cifras">
+          <div class="w"><span class="w-cab"><span class="icono azul">${ico("building", 18)}</span></span><span class="l">Clientes</span><b>${act.length}</b><small>${todos.length - act.length ? `${todos.length - act.length} archivados` : "Todos activos"}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono verde">${ico("wallet", 18)}</span></span><span class="l">Con crédito</span><b>${cred.length}</b><small>${act.length - cred.length} de contado</small></div>
+          <div class="w"><span class="w-cab"><span class="icono laton">${ico("plus", 18)}</span></span><span class="l">Nuevos este mes</span><b>${nuevos.length}</b><small>${nuevos.length === 1 ? "Cliente agregado" : "Clientes agregados"}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono ${rev.length ? "ambar" : "gris"}">${ico("alerta", 18)}</span></span><span class="l">NIT por revisar</span><b>${rev.length}</b><small>${rev.length ? "No pasa la validación" : "Todos los NIT bien"}</small></div>
+        </div>`; })() : ""}
         ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: los clientes se guardan en esta computadora y se suben a la base de EMTECSA cuando se conecte.</span></div>`}
         <div class="herr">
-          <div class="chips-f" role="group" aria-label="Tipo de cliente">${[["", "Todos"], ...Object.entries(D.TIPOS), ...(todos.some(c => c.activo === false) ? [["archivados", "Archivados"]] : [])].map(([k, n]) => `<button type="button" data-tipo="${k}" aria-pressed="${tipoF === k}">${esc(n)}</button>`).join("")}</div>
+          <div class="chips-f" role="group" aria-label="Tipo de cliente">${[["", "Todos"], ...Object.entries(D.TIPOS), ...(todos.some(c => c.activo === false) ? [["archivados", "Archivados"]] : [])].map(([k, n]) => `<button type="button" data-tipo="${k}" aria-pressed="${tipoF === k}">${esc(n)} · ${todos.filter(c => k === "archivados" ? c.activo === false : c.activo !== false && (!k || c.tipo === k)).length}</button>`).join("")}</div>
           <label class="busca-v"><span class="sr">Buscar cliente</span>${ico("search", 16)}<input type="search" placeholder="Buscar por nombre, NIT, contacto o teléfono" value="${esc(buscaC)}" data-busca-cli></label>
         </div>
         <div data-res-cli></div>

@@ -26,9 +26,15 @@ window.EMT_OBRAS = (() => {
     v.innerHTML = `
       <div class="cuerpo">
         <div class="cab-v"><div><h1 class="t">Obras</h1><p class="desc">De la cotización aprobada hasta energizar: etapas, bitácora con fotos, materiales y trámites con la distribuidora.</p></div>${puede ? `<button class="s-btn lleno" type="button" data-nueva-obra>${ico("plus", 16)}Nueva obra</button>` : ""}</div>
+        ${todas.length ? (() => { const cur = todas.filter(o => o.estado === "en_curso"), prog = todas.filter(o => o.estado === "programada"), pau = todas.filter(o => o.estado === "pausada"), ter = todas.filter(o => o.estado === "terminada"); const prom = cur.length ? Math.round(cur.reduce((a, o) => a + Number(o.avance || 0), 0) / cur.length) : 0; return `<div class="widgets cifras">
+          <div class="w"><span class="w-cab"><span class="icono mezcla">${ico("hammer", 18)}</span></span><span class="l">En curso</span><b>${cur.length}</b><small>${cur.length ? `Avance promedio ${prom} %` : "Ninguna trabajándose"}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono azul">${ico("clock", 18)}</span></span><span class="l">Por empezar</span><b>${prog.length}</b><small>${prog.length === 1 ? "Obra programada" : "Obras programadas"}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono ambar">${ico("alerta", 18)}</span></span><span class="l">En pausa</span><b>${pau.length}</b><small>${pau.length ? "Revisar qué falta" : "Ninguna detenida"}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono verde">${ico("check", 18)}</span></span><span class="l">Terminadas</span><b>${ter.length}</b><small>${ter.length === 1 ? "Obra entregada" : "Obras entregadas"}</small></div>
+        </div>`; })() : ""}
         ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: las obras y sus fotos se guardan en esta computadora y se suben a la base de EMTECSA cuando se conecte.</span></div>`}
         <div class="herr">
-          <div class="chips-f" role="group" aria-label="Estado de la obra">${[["", "Todas"], ...Object.entries(D.ESTADOS_OBRA)].map(([k, n]) => `<button type="button" data-estado-o="${k}" aria-pressed="${estadoF === k}">${esc(n)}</button>`).join("")}</div>
+          <div class="chips-f" role="group" aria-label="Estado de la obra">${[["", "Todas"], ...Object.entries(D.ESTADOS_OBRA)].map(([k, n]) => `<button type="button" data-estado-o="${k}" aria-pressed="${estadoF === k}">${esc(n)} · ${todas.filter(o => !k || o.estado === k).length}</button>`).join("")}</div>
           <label class="busca-v"><span class="sr">Buscar obra</span>${ico("search", 16)}<input type="search" placeholder="Número, cliente, NIT, teléfono o trabajo" value="${esc(buscaO)}" data-busca-o></label>
         </div>
         <div data-res-o></div>

@@ -40,7 +40,10 @@ window.EMT_DATOS = (() => {
     aprobarCotizacion: []
   };
   const PANTALLAS = [["cotizaciones", "Cotizaciones"], ["oportunidades", "Oportunidades"], ["visitas", "Visitas"], ["licitaciones", "Licitaciones"], ["clientes", "Clientes"], ["tienda", "Tienda"], ["obras", "Obras"], ["programacion", "Programación"], ["cobros", "Cobros y pagos"], ["finanzas", "Finanzas de la empresa"], ["catalogo", "Catálogo"]];
-  PANTALLAS.forEach(([k]) => { PERMISOS["pant_" + k] = ["gerencia", "ventas", "ingenieria", "obra", "bodega", "administracion"]; });
+  const PANT_ROL = { cotizaciones: ["ventas", "ingenieria"], oportunidades: ["ventas"], visitas: ["ventas", "ingenieria"], licitaciones: ["ventas", "ingenieria"], clientes: ["ventas", "ingenieria"], tienda: ["ventas"], obras: ["ingenieria", "obra", "bodega"], programacion: ["ingenieria", "obra"], cobros: ["ventas"], finanzas: [], catalogo: ["ventas", "ingenieria", "obra", "bodega"] };
+  PANTALLAS.forEach(([k]) => { PERMISOS["pant_" + k] = ["gerencia", "administracion", ...(PANT_ROL[k] || [])]; });
+  const ROL_COLOR = { gerencia: "laton", administracion: "marino", ventas: "verde", ingenieria: "azul", obra: "naranja", bodega: "cafe", desarrollo: "morado" };
+  const ROL_DESC = { gerencia: "Todo el sistema, el equipo y los permisos.", administracion: "Todo el sistema menos el equipo y los permisos.", ventas: "Clientes, cotizaciones, visitas, licitaciones, tienda y cobros.", ingenieria: "Cotizaciones, visitas, licitaciones, obras y programación.", obra: "Obras, programación y el catálogo.", bodega: "El catálogo, materiales y las obras.", desarrollo: "Pruebas del sistema." };
   const CLAVE_EQUIPO = "emtecsa.sistema.equipo";
   let EF = null;
   const puede = (perfil, accion) => !!perfil && (perfil.rol === "gerencia" || ((EF && EF[accion]) || PERMISOS[accion] || []).includes(perfil.rol));
@@ -319,5 +322,5 @@ window.EMT_DATOS = (() => {
 
   function alCambiarSesion(fn) { if (nube) sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" || ev === "PASSWORD_RECOVERY") fn(ev); }); }
 
-  return { PANTALLAS, lineaDe, nube, sb, sbErrores, DEV: !!DEV, conectado, ROLES, PERMISOS, CLAVE_EQUIPO, puede, cargarPermisos, registrarse, sesion, entrar, entrarPrueba, salir, recuperar, guardarModo, guardarTema, temasOcultos, guardarTemasOcultos, guardarMiPerfil, miFirma, guardarFirma, cambiarClave, catalogo, guardarMaterial, guardarEstructura, activarCatalogo, guardarManoObra, siguienteCodigo, cambiosLocales, alCambiarSesion };
+  return { PANTALLAS, ROL_COLOR, ROL_DESC, lineaDe, nube, sb, sbErrores, DEV: !!DEV, conectado, ROLES, PERMISOS, CLAVE_EQUIPO, puede, cargarPermisos, registrarse, sesion, entrar, entrarPrueba, salir, recuperar, guardarModo, guardarTema, temasOcultos, guardarTemasOcultos, guardarMiPerfil, miFirma, guardarFirma, cambiarClave, catalogo, guardarMaterial, guardarEstructura, activarCatalogo, guardarManoObra, siguienteCodigo, cambiosLocales, alCambiarSesion };
 })();

@@ -16,6 +16,12 @@
     chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
     abajo: '<path d="m6 9 6 6 6-6"/>',
+    diana: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    mazo: '<path d="m14.5 12.5-8 8a2.12 2.12 0 1 1-3-3l8-8"/><path d="m16 16 6-6M8 8l6-6M9 7l8 8M21 11l-8-8"/>',
+    calendario: '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+    persona: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+    ajustes: '<path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
     asa: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>'
   };
   const ico = (n, w = 18, g = 1.8) => MAS[n]
@@ -42,26 +48,95 @@
     { id: "catalogo", n: "Catálogo", i: "box", c: "gris" }
   ];
   const PESTANAS_GRUPO = { obras: [["obras", "Obras"], ["programacion", "Programación"]], ventas: [["cotizaciones", "Cotizaciones"], ["oportunidades", "Oportunidades", "editarCotizacion"], ["visitas", "Visitas"], ["licitaciones", "Licitaciones", "editarCotizacion"], ["clientes", "Clientes"], ["tienda", "Tienda", "verTienda"]], dinero: [["cobros", "Cobros", "verCobros"], ["finanzas", "Empresa", "verFinanzas"], ["personal", "Personal", "finanzasPersonales"]] };
-  const menuDe = s => MENU.find(m => m.id === s || (m.grupo || []).includes(s));
+  const ICO_PANT = { hoy: "home", cotizaciones: "file", oportunidades: "diana", visitas: "map", licitaciones: "mazo", clientes: "building", tienda: "cart", obras: "hammer", programacion: "calendario", cobros: "wallet", finanzas: "chart", personal: "persona", catalogo: "box", equipo: "users", empresa: "ajustes", errores: "alerta" };
+  const NOMBRE_GRUPO = { ventas: "Ventas", obras: "Obras", dinero: "Finanzas", catalogo: "Inventario" };
   const puedeVer = s => !sesion || !D.PERMISOS["pant_" + s] || D.puede(sesion.perfil, "pant_" + s);
-  const irDe = m => { const l = (m.grupo || [m.ir || m.id]); return puedeVer(m.ir || m.id) ? m.ir || m.id : l.find(puedeVer) || m.ir || m.id; };
   const menuVisible = () => MENU.filter(m => (m.id !== "dinero" || !sesion || D.puede(sesion.perfil, "verCobros") || D.puede(sesion.perfil, "verCosto") || D.puede(sesion.perfil, "verFinanzas")) && (m.id === "hoy" || (m.grupo || [m.id]).some(puedeVer)));
   const conteos = {};
   const ponerInsignia = (a, n, txt) => { let b = a.querySelector(".insignia"); if (!n) { if (b) b.parentNode.removeChild(b); return; } if (!b) { b = document.createElement("span"); b.className = "insignia"; a.appendChild(b); } b.textContent = n; b.setAttribute("aria-label", `${n} ${txt || "por atender"}`); };
   function pintarInsignias() {
-    MENU.forEach(m => { const a = document.querySelector(`.barra [data-sec="${m.id}"]`); if (a) ponerInsignia(a, (m.grupo || [m.id]).reduce((t, k) => t + (conteos[k] || 0), 0)); });
+    MENU.forEach(m => { const a = document.querySelector(`.tabbar [data-sec="${m.id}"]`); if (a) ponerInsignia(a, (m.grupo || [m.id]).reduce((t, k) => t + (conteos[k] || 0), 0)); });
     document.querySelectorAll("[data-tab-sec]").forEach(a => ponerInsignia(a, conteos[a.dataset.tabSec] || 0));
   }
   function marcarInsignia(clave, n) { conteos[clave] = Number(n) || 0; pintarInsignias(); }
-  function pestanasGrupo(v, s, sub) {
-    const m = menuDe(s); const l = m && PESTANAS_GRUPO[m.id]; if (!l || (sub && !(s === "licitaciones" && !/^\d+$/.test(sub)))) return;
-    const vis = l.filter(([id, , perm]) => (!perm || D.puede(sesion.perfil, perm)) && puedeVer(id)); if (vis.length < 2) return;
-    const cu = v.querySelector(".cuerpo"); if (!cu) return;
-    const ya = cu.querySelector(".pest-grupo");
-    if (ya) { ya.querySelectorAll("[data-tab-sec]").forEach(a => { if (a.dataset.tabSec === s) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }); return; }
-    const n = document.createElement("nav"); n.className = "seg pest-o pest-grupo"; n.setAttribute("aria-label", m.n);
-    n.innerHTML = vis.map(([k, t]) => `<a href="#/${k}" data-tab-sec="${k}" ${k === s ? 'aria-current="page"' : ""}>${t}</a>`).join("");
-    cu.prepend(n); pintarInsignias();
+  function gruposLat() {
+    const p = sesion.perfil;
+    const vis = l => l.filter(([id, , perm]) => (!perm || D.puede(p, perm)) && puedeVer(id));
+    const g = [{ k: "hoy", t: "Inicio", l: [["hoy", "Hoy"]] }];
+    menuVisible().filter(m => m.id !== "hoy").forEach(m => { const l = vis(PESTANAS_GRUPO[m.id] || [[m.id, m.n]]); if (l.length) g.push({ k: m.id, t: NOMBRE_GRUPO[m.id] || m.n, l }); });
+    const sis = [p.rol === "gerencia" ? ["equipo", "Equipo y permisos"] : null, D.puede(p, "editarEmpresa") ? ["empresa", "Datos de la empresa"] : null, p.dev ? ["errores", "Errores del sistema"] : null].filter(Boolean);
+    if (sis.length) g.push({ k: "sistema", t: "Sistema", l: sis });
+    return g;
+  }
+  const pantLat = (s, sub) => s === "plano" ? (sub === "obra" ? "obras" : "cotizaciones") : s;
+  function grupoDe(s, sub) {
+    const k = pantLat(s, sub);
+    const g = gruposLat().find(x => x.l.some(([id]) => id === k));
+    return g ? g.t : s === "perfil" ? "Mi cuenta" : "";
+  }
+  function pintarLat() {
+    const n = $("[data-lat-nav]"); if (!n) return;
+    n.innerHTML = gruposLat().map(g => `<div class="lat-g"><p class="lat-gt">${esc(g.t)}</p>${g.l.map(([id, t]) => `<a href="#/${id}" data-tab-sec="${id}" title="${esc(t)}"><span class="lat-i">${ico(ICO_PANT[id] || "file", 18)}</span><span class="lat-t">${esc(t)}</span></a>`).join("")}</div>`).join("");
+    marcarLat();
+    pintarInsignias();
+    pintarTab();
+  }
+  function marcarLat() {
+    const [sec = "hoy", sub = ""] = location.hash.replace(/^#\/?/, "").split("/");
+    const k = pantLat(sec || "hoy", sub);
+    $$(".lat [data-tab-sec]").forEach(a => { if (a.dataset.tabSec === k) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    const g = gruposLat().find(x => x.l.some(([id]) => id === k));
+    let hay = false;
+    $$(".tabbar [data-sec]").forEach(a => { const si = !!g && a.dataset.sec === g.k; hay = hay || si; if (si) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    const m = $(".tabbar [data-menu]"); if (m) { if (!hay) m.setAttribute("aria-current", "page"); else m.removeAttribute("aria-current"); }
+  }
+  const NOMBRE_TAB = { ventas: "Ventas", obras: "Obras", dinero: "Dinero", catalogo: "Catálogo" };
+  const ICO_TAB = { hoy: "home", ventas: "file", obras: "hammer", dinero: "wallet", catalogo: "box" };
+  function pintarTab() {
+    const n = $("[data-tabbar]"); if (!n) return;
+    const l = gruposLat().filter(g => g.k !== "sistema").slice(0, 4);
+    n.innerHTML = l.map(g => `<a href="#/${g.l[0][0]}" data-sec="${g.k}"><span class="tab-i">${ico(ICO_TAB[g.k] || ICO_PANT[g.l[0][0]] || "file", 21)}</span><span class="tab-t">${esc(g.k === "hoy" ? "Hoy" : NOMBRE_TAB[g.k] || g.t)}</span></a>`).join("") + `<button type="button" data-menu aria-label="Más pantallas y su cuenta"><span class="tab-i">${ico("menu", 21)}</span><span class="tab-t">Más</span></button>`;
+    marcarLat();
+    pintarInsignias();
+  }
+  const rolChip = r => `<span class="rol-chip rc-${D.ROL_COLOR[r] || "gris"}">${esc(D.ROLES[r] || r)}</span>`;
+  function cabGrupo(v, s, sub) {
+    const c = v.querySelector(".cab-v"); if (!c) return;
+    const h = c.querySelector("h1"); if (!h || c.querySelector(".cab-g, .eti")) return;
+    const t = grupoDe(s, sub); if (!t) return;
+    const e = document.createElement("span"); e.className = "cab-g"; e.textContent = t;
+    h.before(e);
+  }
+  const ACCIONES_FAB = () => {
+    const p = sesion.perfil;
+    return [
+      D.puede(p, "editarCotizacion") && puedeVer("cotizaciones") ? { t: "Nueva cotización", i: "file", s: "cotizaciones", b: "[data-nueva-cot]" } : null,
+      D.puede(p, "editarCotizacion") && puedeVer("oportunidades") ? { t: "Nueva oportunidad", i: "diana", s: "oportunidades", b: "[data-op-nueva]" } : null,
+      puedeVer("visitas") ? { t: "Agendar visita", i: "map", s: "visitas", b: "[data-vis-nueva]" } : null,
+      D.puede(p, "editarCliente") && puedeVer("clientes") ? { t: "Agregar cliente", i: "building", s: "clientes", b: "[data-nuevo-cli]" } : null,
+      D.puede(p, "registrarPago") && D.puede(p, "verCobros") && puedeVer("cobros") ? { t: "Registrar pago", i: "wallet", s: "cobros", b: "[data-reg-pago]" } : null
+    ].filter(Boolean);
+  };
+  function abrirFab(boton) {
+    cerrarCapas();
+    const l = ACCIONES_FAB(); if (!l.length) return;
+    const r = boton.getBoundingClientRect();
+    const pop = document.createElement("div");
+    pop.className = "pop pop-fab"; pop.setAttribute("role", "menu"); pop.setAttribute("aria-label", "Agregar");
+    if (r.top < innerHeight / 2) { pop.classList.add("pop-fab-arriba"); pop.style.top = (r.bottom + 10) + "px"; }
+    else pop.style.bottom = (innerHeight - r.top + 10) + "px";
+    pop.style.right = Math.max(12, innerWidth - r.right) + "px";
+    pop.innerHTML = l.map((a, i) => `<button class="pop-item" type="button" role="menuitem" data-fab-i="${i}">${ico(a.i, 18)}${esc(a.t)}</button>`).join("");
+    const velo = document.createElement("div"); velo.className = "velo"; velo.style.background = "transparent"; velo.addEventListener("click", cerrarCapas);
+    document.body.append(velo, pop);
+    pop.addEventListener("click", e => { const b = e.target.closest("[data-fab-i]"); if (!b) return; const a = l[Number(b.dataset.fabI)]; cerrarCapas(); pulsarLuego = a.b; ir(a.s); });
+    pop.querySelector("button")?.focus();
+  }
+  function pintarModoLat() {
+    const b = $("[data-lat-modo]"); if (!b) return;
+    const oscuro = document.documentElement.dataset.modo === "oscuro" || (!document.documentElement.dataset.modo && matchMedia("(prefers-color-scheme: dark)").matches);
+    b.innerHTML = ico(oscuro ? "sun" : "moon", 17);
+    b.setAttribute("aria-label", oscuro ? "Pasar a modo claro" : "Pasar a modo oscuro"); b.title = b.getAttribute("aria-label");
   }
   function infoEnTitulos(v) {
     $$(".cab-v p.desc", v).forEach(p => {
@@ -108,11 +183,12 @@
     const c = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
     if (c && !/var\(/.test(c)) m.content = c;
   }
-  if (window.matchMedia) { try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", pintarBarra); } catch (e) {} }
+  if (window.matchMedia) { try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { pintarBarra(); pintarModoLat(); }); } catch (e) {} }
   function aplicarModo() {
     let m = null; try { m = localStorage.getItem("emtecsa.sistema.modo"); } catch (e) {}
     if (m === "claro" || m === "oscuro") document.documentElement.dataset.modo = m; else delete document.documentElement.dataset.modo;
     pintarBarra();
+    pintarModoLat();
   }
   function ponerModo(m) {
     try { localStorage.setItem("emtecsa.sistema.modo", m); } catch (e) {}
@@ -134,7 +210,7 @@
   const fechaLarga = () => new Date().toLocaleDateString("es-GT", { weekday: "long", day: "numeric", month: "long" });
   const iniciales = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
   const avatar = p => p && p.foto ? `<img src="${esc(p.foto)}" alt="">` : esc(iniciales(p && p.nombre));
-  const pintarAvatar = () => { const b = document.querySelector("[data-cuenta]"); if (b && sesion) b.innerHTML = avatar(sesion.perfil); };
+  const pintarAvatar = () => { const b = document.querySelector("[data-cuenta] .av"); if (b && sesion) b.innerHTML = avatar(sesion.perfil); const t = document.querySelector("[data-cuenta] .lat-yo-t b"); if (t && sesion) t.textContent = sesion.perfil.nombre; };
 
   function pintarRegistro() {
     document.title = "Crear mi cuenta · EMTECSA";
@@ -212,22 +288,36 @@
     ponerTema(sesion.perfil.tema || "emtecsa");
     D.temasOcultos().then(o => { if (o.includes(temaActual())) ponerTema("emtecsa"); }).catch(() => {});
     document.title = "EMTECSA";
+    try { document.body.classList.toggle("lat-chica", localStorage.getItem("emtecsa.sistema.lat") === "chica"); } catch (e) {}
     app.innerHTML = `
-      <header class="barra"><div class="ancho">
-        <a class="marca" href="#/hoy" aria-label="EMTECSA, ir a Hoy">${LOGO}</a>
-        <nav class="seg" aria-label="Secciones">${menuVisible().map(s => `<a href="#/${irDe(s)}" data-sec="${s.id}">${s.n}</a>`).join("")}</nav>
-        <div class="der">
-          <label class="buscar" ${puedeVer("catalogo") ? "" : "hidden"}><span class="sr">Buscar en el catálogo</span>${ico("search", 15)}<input type="search" placeholder="Buscar" data-buscar></label>
-          <button class="s-ib solo-angosto" type="button" aria-label="Abrir el menú" data-menu>${ico("menu", 18)}</button>
-          <button class="av" type="button" aria-label="Su cuenta" aria-haspopup="true" data-cuenta>${avatar(sesion.perfil)}</button>
+      <aside class="lat" aria-label="Menú principal">
+        <div class="lat-cab"><a class="marca" href="#/hoy" aria-label="EMTECSA, ir a Hoy">${LOGO}</a><span class="lat-marca-c" aria-hidden="true"><img src="../logo/emtecsa-icono.svg" alt="" width="28" height="28"></span></div>
+        <label class="lat-buscar" ${puedeVer("catalogo") ? "" : "hidden"}><span class="sr">Buscar en el catálogo</span>${ico("search", 15)}<input type="search" placeholder="Buscar en el catálogo" data-buscar-m></label>
+        <nav class="lat-nav" aria-label="Pantallas" data-lat-nav></nav>
+        <div class="lat-pie">
+          <button class="lat-yo" type="button" aria-label="Su cuenta" aria-haspopup="true" data-cuenta><span class="av rc-${D.ROL_COLOR[sesion.perfil.rol] || "gris"}">${avatar(sesion.perfil)}</span><span class="lat-yo-t"><b>${esc(sesion.perfil.nombre)}</b>${rolChip(sesion.perfil.rol)}</span></button>
+          <div class="lat-bots"><button class="s-ib" type="button" data-lat-modo></button><button class="s-ib lat-enc" type="button" data-encoger aria-label="Encoger el menú" title="Encoger el menú">${ico("panel", 17)}</button></div>
         </div>
+      </aside>
+      <div class="principal">
+      <header class="barra"><div class="ancho">
+        <a class="marca solo-angosto" href="#/hoy" aria-label="EMTECSA, ir a Hoy">${LOGO}</a>
+        <label class="buscar" ${puedeVer("catalogo") ? "" : "hidden"}><span class="sr">Buscar en el catálogo</span>${ico("search", 15)}<input type="search" placeholder="Buscar en el catálogo" data-buscar></label>
+        <span class="barra-fecha">${esc(fechaLarga())}</span>
+        <span class="barra-der solo-angosto">${rolChip(sesion.perfil.rol)}<button class="s-ib" type="button" aria-haspopup="true" aria-label="Agregar" title="Agregar: cotización, oportunidad, visita, cliente o pago" data-fab>${ico("plus", 18)}</button></span>
       </div></header>
       ${sesion.perfil.dev ? `<div class="probando dev-banda"><span>${ico("wrench", 15)}<span><b>Modo desarrollo:</b> datos de muestra. Nada de lo que haga toca la base real.</span></span><a class="s-btn suave-b chico" href="#/errores">Errores<b class="dev-n" data-dev-n></b></a></div>` : ""}
-      ${sesion.perfil.probando ? `<div class="probando"><span>${ico("shield", 15)}Está viendo el sistema como <b>${esc(D.ROLES[sesion.perfil.rol])}</b></span><button class="s-btn suave-b chico" type="button" data-volver-rol-b>Volver a gerencia</button></div>` : ""}
-      <main class="vista ancho" id="vista" tabindex="-1"></main>`;
+      ${sesion.perfil.probando ? `<div class="probando"><span>${ico("shield", 15)}<span class="solo-ancho">Está viendo el sistema como&nbsp;</span><span class="solo-tel">Viendo como&nbsp;</span>${rolChip(sesion.perfil.rol)}</span><button class="s-btn suave-b chico" type="button" data-volver-rol-b>Volver a gerencia</button></div>` : ""}
+      <main class="vista ancho" id="vista" tabindex="-1"></main>
+      </div>
+      <button class="fab" type="button" aria-haspopup="true" aria-label="Agregar" title="Agregar: cotización, oportunidad, visita, cliente o pago" data-fab>${ico("plus", 18)}<span>Agregar</span></button>
+      <nav class="tabbar" aria-label="Secciones" data-tabbar></nav>`;
+    pintarLat();
+    pintarModoLat();
+    if (!ACCIONES_FAB().length) $$("[data-fab]").forEach(b => { b.hidden = true; });
     const vr = app.querySelector("[data-volver-rol-b]"); if (vr) vr.addEventListener("click", () => window.EMT_EQUIPO.verComo(sesion.perfil.rolReal || "gerencia"));
     app.onclick = clicApp;
-    $("[data-buscar]").addEventListener("keydown", e => { if (e.key === "Enter") { busqueda = e.target.value.trim(); mantener = true; ir("catalogo"); } });
+    $$("[data-buscar], [data-buscar-m]").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") { busqueda = e.target.value.trim(); mantener = true; ir("catalogo"); } }));
     addEventListener("hashchange", ruta);
     ruta();
   }
@@ -286,8 +376,9 @@
     guardiaAct = null;
     const [sec = "hoy", sub = "", sub2 = ""] = location.hash.replace(/^#\/?/, "").split("/");
     const s = SECCIONES.find(x => x.id === sec) || sec === "empresa" || sec === "plano" || sec === "equipo" || sec === "perfil" || sec === "errores" || sec === "finanzas" || sec === "personal" || sec === "programacion" || sec === "oportunidades" || sec === "visitas" || sec === "licitaciones" ? sec : "hoy";
-    const mActual = menuDe(s);
-    $$("[data-sec]").forEach(a => { if (mActual && a.dataset.sec === mActual.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    marcarLat();
+    document.body.classList.toggle("en-plano", s === "plano");
+    document.body.classList.toggle("sin-fab", s === "plano" || /^\d+$/.test(sub) || (s === "tienda" && !!sub));
     const v = $("#vista");
     const clave = pantallaDe(s, sub, sub2);
     if (vistaActual !== clave) { v.style.minHeight = ""; scrollTo({ top: 0, behavior: "instant" }); if (!mantener) busqueda = ""; }
@@ -320,7 +411,7 @@
     } catch (err) { if (window.EMT_ERRORES) window.EMT_ERRORES.anotar({ tipo: "pantalla", mensaje: err && err.message, pila: err && err.stack, paso: "abrir " + s }); v.innerHTML = `<div class="vacio"><span class="icono ambar">${ico("alerta", 22)}</span><h2>No se pudo cargar</h2><p>${esc(/[áéíóúñ¿]/i.test(err.message) ? err.message : "Algo falló al abrir esta pantalla. Intente otra vez.")}</p><button class="s-btn lleno" type="button" data-reintentar>Intentar otra vez</button></div>`; }
     clearTimeout(barra); document.body.classList.remove("cargando-r");
     rutaActual = location.hash;
-    pestanasGrupo(v, s, sub);
+    cabGrupo(v, s, sub);
     infoEnTitulos(v);
     chipsASelect(v);
     if (pulsarLuego) { const sel = pulsarLuego; pulsarLuego = null; const b = v.querySelector(sel); if (b) b.click(); }
@@ -333,6 +424,7 @@
 
   async function vHoy(v) {
     if (D.nube) [D.catalogo(), D.clientes(), D.obras(), D.cotizaciones(), D.empresa(), D.puede(sesion.perfil, "verCobros") && D.resumenCobros(), D.puede(sesion.perfil, "verTienda") && D.pedidosTienda && D.pedidosTienda(), window.EMT_ENLACES && window.EMT_ENLACES.porAtender(), window.EMT_EQUIPO && window.EMT_EQUIPO.pendientes(), window.EMT_COSTOS && window.EMT_COSTOS.avisos(), window.EMT_SEGUIMIENTO && window.EMT_SEGUIMIENTO.avisos()].forEach(p => { if (p && p.catch) p.catch(() => {}); });
+    const vO = puedeVer("obras"), vCot = puedeVer("cotizaciones"), vCat = puedeVer("catalogo");
     const c = await D.catalogo();
     const sinPrecio = c.materiales.filter(m => m.activo !== false && m.costo == null).length;
     const sinMano = c.estructuras.filter(e => e.activo !== false && e.mano_obra == null).length;
@@ -348,31 +440,31 @@
       ...rc.fianzasPorVencer.map(f => { const [c2, t2] = window.EMT_COBROS.estadoFianza(f); return { c: c2 === "verde" ? "azul" : c2, i: "shield", t: `Fianza de ${D.TIPOS_FIANZA[f.tipo].toLowerCase()}${f.obra_id && rc.obras[f.obra_id] ? " · " + rc.obras[f.obra_id].numero : ""}`, d: `${f.aseguradora || "Sin aseguradora"} · ${Q(f.monto)}`, chip: t2, h: "#/cobros/fianzas" }; })] : [];
     const tiendaL = D.puede(sesion.perfil, "verTienda") && D.pedidosTienda ? await D.pedidosTienda().catch(() => []) : [];
     const enlL = window.EMT_ENLACES ? await window.EMT_ENLACES.porAtender() : [];
-    const pagarL = D.porPagarPronto ? await D.porPagarPronto().catch(() => []) : [];
+    const pagarL = D.porPagarPronto && (D.puede(sesion.perfil, "verFinanzas") || D.puede(sesion.perfil, "finanzasPersonales")) ? await D.porPagarPronto().catch(() => []) : [];
     const fTxt = f => { const [y, m, d] = String(f).split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-GT", { day: "numeric", month: "short" }); };
     avisosC.unshift(...pagarL.map(c => ({ c: c.vencido ? "ambar" : "laton", i: "clock", t: `Pagar: ${c.nombre}`, d: `${c.ambito === "personal" ? "Personal · " : ""}${c.monto != null ? Q(c.monto) : "monto variable"} · ${c.vencido ? "venció el" : "vence el"} ${fTxt(c.proximo)}`, chip: c.vencido ? "Vencido" : "Pronto", accion: "Pagar", h: c.ambito === "personal" ? "#/personal" : "#/finanzas" })));
-    const presL = D.presupuestosAlLimite ? await D.presupuestosAlLimite().catch(() => []) : [];
+    const presL = D.presupuestosAlLimite && (D.puede(sesion.perfil, "verFinanzas") || D.puede(sesion.perfil, "finanzasPersonales")) ? await D.presupuestosAlLimite().catch(() => []) : [];
     avisosC.push(...presL.map(x => ({ c: x.pasa ? "ambar" : "laton", i: "chart", t: `Presupuesto: ${x.nombre}`, d: `${x.ambito === "personal" ? "Personal · " : ""}lleva ${Q(x.gastado)} de ${Q(x.monto)} este mes`, chip: x.pasa ? "Se pasó" : "Casi", accion: "Ver", h: x.ambito === "personal" ? "#/personal" : "#/finanzas" })));
     const comprarL = tiendaL.filter(x => x.porComprar).map(x => ({ x, l: (x.items || []).filter((it, i) => !x.porComprar[i]) })).filter(y => y.l.length);
     avisosC.push(...comprarL.map(({ x, l }) => ({ c: "laton", i: "cart", t: `Comprar: ${l.length === 1 ? `${l[0].cant} × ${l[0].nombre}` : `${l.length} cosas vendidas`}`, d: `Tienda · ${x.id}${x.cliente ? " · " + x.cliente.nombre : ""}`, accion: "Comprar", h: `#/tienda/${encodeURIComponent(x.id)}` })));
     avisosC.unshift(...tiendaL.filter(x => x.estado === "comprobante-recibido" || (x.estado === "cotizacion" && !x.cotizacion_id)).map(x => ({ c: x.estado === "cotizacion" ? "azul" : "laton", i: x.estado === "cotizacion" ? "send" : "file", t: `${x.estado === "cotizacion" ? "Cotizar" : "Revisar comprobante"}: ${x.cliente ? x.cliente.nombre : ""}`, d: `Tienda · ${x.id}${x.total ? " · " + Q(x.total) : ""}`, chip: x.estado === "cotizacion" ? "A cotizar" : "Por revisar", h: `#/tienda/${encodeURIComponent(x.id)}` })));
     avisosC.unshift(...enlL.filter(x => x.tipo === "aprobo" || x.tipo === "mensaje" || x.tipo === "datos" || x.tipo === "estimacion" || x.tipo === "cambio" || x.tipo === "contrato"));
     const vistos = enlL.filter(x => x.tipo === "abrio" || x.tipo === "volvio");
-    if (window.EMT_COSTOS) avisosC.unshift(...await window.EMT_COSTOS.avisos());
-    if (window.EMT_SEGUIMIENTO) avisosC.unshift(...await window.EMT_SEGUIMIENTO.avisos());
+    if (window.EMT_COSTOS && puedeVer("obras")) avisosC.unshift(...await window.EMT_COSTOS.avisos());
+    if (window.EMT_SEGUIMIENTO && puedeVer("cotizaciones")) avisosC.unshift(...await window.EMT_SEGUIMIENTO.avisos());
     const pend = [];
-    if (sinPrecio) pend.push({ c: "ambar", i: "box", t: `Poner el costo a ${sinPrecio} materiales`, d: "Es el precio de compra; la cotización le suma el aumento.", h: "#/catalogo/precios" });
-    if (sinMano) pend.push({ c: "ambar", i: "wrench", t: `Poner la mano de obra de ${sinMano} estructuras`, d: "Se suma a los materiales en cada cotización.", h: "#/catalogo" });
-    if (!nClientes) pend.push({ c: "azul", i: "building", t: "Agregar sus clientes principales", d: "Con su NIT, sus plantas, contactos y equipos.", h: "#/clientes" });
+    if (sinPrecio && vCat && D.puede(sesion.perfil, "verCosto")) pend.push({ c: "ambar", i: "box", t: `Poner el costo a ${sinPrecio} materiales`, d: "Es el precio de compra; la cotización le suma el aumento.", h: "#/catalogo/precios" });
+    if (sinMano && vCat && D.puede(sesion.perfil, "editarEstructura")) pend.push({ c: "ambar", i: "wrench", t: `Poner la mano de obra de ${sinMano} estructuras`, d: "Se suma a los materiales en cada cotización.", h: "#/catalogo" });
+    if (!nClientes && puedeVer("clientes") && D.puede(sesion.perfil, "editarCliente")) pend.push({ c: "azul", i: "building", t: "Agregar sus clientes principales", d: "Con su NIT, sus plantas, contactos y equipos.", h: "#/clientes" });
     const espera = [];
     if (!D.nube) espera.push({ i: "shield", t: "Conectar la base de EMTECSA", d: "Cuando EMTECSA cree su cuenta de Supabase." });
     if (D.puede(sesion.perfil, "aprobarCotizacion")) avisosC.unshift(...(await D.cotizaciones().catch(() => [])).filter(x => x.estado === "borrador" && x.aprobacion && x.aprobacion.estado === "pendiente").map(x => ({ c: "laton", i: "check", t: `Aprobar cotización: ${x.cliente ? x.cliente.nombre : ""}`, d: `${x.numero} · la pide ${x.aprobacion.pedido_por || "ventas"} · ${Q(x.aprobacion.total)}`, chip: "Esperando", accion: "Revisar", h: `#/cotizaciones/${x.id}` })));
     if (D.puede(sesion.perfil, "autorizarDescuento")) avisosC.unshift(...(await D.cotizaciones().catch(() => [])).filter(x => x.descuento_aut && x.descuento_aut.estado === "pendiente").map(x => ({ c: "laton", i: "alerta", t: `Autorizar descuento: ${x.cliente ? x.cliente.nombre : ""}`, d: `${x.numero} · lo pide ${x.descuento_aut.pedido_por || "ventas"} · ${x.descuento_aut.tipo === "pct" ? x.descuento_aut.valor + " %" : Q(x.descuento_aut.valor)}`, chip: "Esperando", accion: "Revisar", h: `#/cotizaciones/${x.id}` })));
-    if (window.EMT_OPORTUNIDADES) avisosC.push(...await window.EMT_OPORTUNIDADES.avisosHoy(sesion.perfil));
-    if (window.EMT_VISITAS) avisosC.unshift(...await window.EMT_VISITAS.avisosHoy(sesion.perfil).catch(() => []));
-    if (window.EMT_LICITACIONES) avisosC.unshift(...await window.EMT_LICITACIONES.avisosHoy(sesion.perfil).catch(() => []));
+    if (window.EMT_OPORTUNIDADES && puedeVer("oportunidades")) avisosC.push(...await window.EMT_OPORTUNIDADES.avisosHoy(sesion.perfil));
+    if (window.EMT_VISITAS && puedeVer("visitas")) avisosC.unshift(...await window.EMT_VISITAS.avisosHoy(sesion.perfil).catch(() => []));
+    if (window.EMT_LICITACIONES && puedeVer("licitaciones")) avisosC.unshift(...await window.EMT_LICITACIONES.avisosHoy(sesion.perfil).catch(() => []));
     const etAv = [];
-    obrasL.filter(o => o.estado === "en_curso" || o.estado === "programada").forEach(o => (o.etapas || []).forEach(e => { const st = D.estadoEtapa(e); if (st === "atrasada" || st === "pronto") etAv.push({ o, e, st }); }));
+    if (vO) obrasL.filter(o => o.estado === "en_curso" || o.estado === "programada").forEach(o => (o.etapas || []).forEach(e => { const st = D.estadoEtapa(e); if (st === "atrasada" || st === "pronto") etAv.push({ o, e, st }); }));
     etAv.sort((a, b) => (a.st === "atrasada" ? 0 : 1) - (b.st === "atrasada" ? 0 : 1) || String(a.e.fin).localeCompare(String(b.e.fin)));
     const fT = f => { const [y, m, d] = String(f).split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-GT", { day: "numeric", month: "short" }); };
     avisosC.push(...etAv.map(({ o, e, st }) => ({ c: st === "atrasada" ? "ambar" : "laton", i: "clock", t: `${st === "atrasada" ? "Etapa atrasada" : "Vence pronto"}: ${e.nombre}`, d: `${o.numero}${o.cliente ? " · " + o.cliente.nombre : ""} · ${st === "atrasada" ? "venció el" : "vence el"} ${fT(e.fin)}${e.responsable || o.responsable ? " · " + (e.responsable || o.responsable) : ""}`, chip: st === "atrasada" ? "Atrasada" : "Pronto", accion: "Ver", h: `#/obras/${o.id}` })));
@@ -389,18 +481,39 @@
     const esperando = vistos.map(x => ({ ...x, h: x.h })).concat(espera.map(x => ({ c: "gris", i: x.i, t: x.t, d: x.d, h: "" })));
     const primeros = avisosC.slice(0, 5), resto = avisosC.slice(5);
     const pp = sesion.perfil;
+    const isoL = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    const hoyI = isoL(new Date()), finI = isoL(new Date(Date.now() + 6 * 864e5)), manI = isoL(new Date(Date.now() + 864e5));
+    const agenda = [];
+    const enRango = f => f && f <= finI;
+    const verTodo = pp.rol === "gerencia" || pp.rol === "administracion";
+    if (D.visitas && puedeVer("visitas")) (await D.visitas(hoyI, finI).catch(() => [])).filter(x => x.estado === "programada" && (verTodo || x.ingeniero === pp.id || x.creado_por === pp.id)).forEach(x => agenda.push({ f: x.fecha, k: "Visita", c: "azul", t: x.quien || "Visita técnica", d: [x.hora, x.lugar, x.ingeniero_nombre].filter(Boolean).join(" · ") || "Visita técnica", h: "#/visitas" }));
+    if (D.programacion && puedeVer("programacion")) {
+      const obraPor = Object.fromEntries(obrasL.map(o => [o.id, o])), junta = {};
+      (await D.programacion(hoyI, finI).catch(() => [])).forEach(x => { const k = x.fecha + "|" + x.obra_id; (junta[k] = junta[k] || { f: x.fecha, o: obraPor[x.obra_id], n: 0 }).n++; });
+      Object.values(junta).forEach(j => agenda.push({ f: j.f, k: "Obra", c: "gris", t: j.o ? `${j.o.numero}${j.o.cliente ? " · " + j.o.cliente.nombre : ""}` : "Obra", d: `${j.n} ${j.n === 1 ? "cuadrilla o vehículo" : "cuadrillas y vehículos"} programados`, h: "#/programacion" }));
+    }
+    if (vO) enCurso.forEach(o => (o.etapas || []).forEach(e => { if (!e.hecha && enRango(e.fin)) agenda.push({ f: e.fin, k: "Etapa", c: e.fin < hoyI ? "ambar" : "gris", t: e.nombre, d: `${o.numero}${o.cliente ? " · " + o.cliente.nombre : ""}${e.fin < hoyI ? " · venció el " + fT(e.fin) : ""}`, h: `#/obras/${o.id}` }); }));
+    if (rc) rc.pendientes.filter(x => enRango(x.vence)).forEach(x => agenda.push({ f: x.vence, k: "Cobro", c: x.vence < hoyI ? "ambar" : "verde", t: x.cliente ? x.cliente.nombre : x.descripcion, d: `${x.obra ? x.obra.numero + " · " : ""}${x.descripcion} · ${Q(x.saldo)}`, h: "#/cobros" }));
+    pagarL.filter(c => enRango(c.proximo)).forEach(c => agenda.push({ f: c.proximo, k: "Pago", c: c.proximo < hoyI ? "ambar" : "gris", t: c.nombre, d: `${c.monto != null ? Q(c.monto) : "Monto variable"}${c.ambito === "personal" ? " · personal" : ""}`, h: c.ambito === "personal" ? "#/personal" : "#/finanzas" }));
+    if (D.licitaciones && puedeVer("licitaciones") && D.puede(pp, "editarCotizacion")) (await D.licitaciones().catch(() => [])).filter(x => D.ACTIVAS_LIC.includes(x.estado)).forEach(x => ["preguntas", "ofertas", "apertura", "adjudicacion"].forEach(k => { if (x[k] && x[k] >= hoyI && x[k] <= finI) agenda.push({ f: x[k], k: "Licitación", c: "ambar", t: `${D.FECHAS_LIC[k]}: ${x.entidad}`, d: `${x.nog ? "NOG " + x.nog + " · " : ""}${x.titulo}`, h: `#/licitaciones/${x.id}` }); }));
+    agenda.sort((a, b) => a.f.localeCompare(b.f));
+    const diaAg = f => { if (f < hoyI) return "Atrasados"; if (f === hoyI) return "Hoy"; if (f === manI) return "Mañana"; const [y, m, d] = f.split("-").map(Number); const t = new Date(y, m - 1, d).toLocaleDateString("es-GT", { weekday: "long", day: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+    const agDias = []; agenda.slice(0, 16).forEach(x => { const n = diaAg(x.f); const g = agDias.find(z => z.n === n); if (g) g.l.push(x); else agDias.push({ n, l: [x] }); });
+    const nSemana = agenda.filter(x => x.f >= hoyI).length;
     const accesos = [
       D.puede(pp, "registrarPago") && verC ? { t: "Registrar pago", i: "wallet", c: "claro", h: "#/cobros", p: "[data-reg-pago]" } : null,
       D.puede(pp, "editarCliente") ? { t: "Agregar cliente", i: "building", c: "azul", h: "#/clientes", p: "[data-nuevo-cli]" } : null,
-      { t: "Obras", i: "hammer", c: "mezcla", h: "#/obras" },
-      { t: "Catálogo", i: "box", c: "gris", h: "#/catalogo" },
-      D.puede(pp, "verTienda") ? { t: "Tienda", i: "cart", c: "laton", h: "#/tienda" } : null
+      D.puede(pp, "editarCotizacion") && puedeVer("visitas") ? { t: "Agendar visita", i: "map", c: "azul", h: "#/visitas", p: "[data-vis-nueva]" } : null,
+      vO ? { t: "Obras", i: "hammer", c: "mezcla", h: "#/obras" } : null,
+      puedeVer("programacion") ? { t: "Programación", i: "calendario", c: "azul", h: "#/programacion" } : null,
+      vCat ? { t: "Catálogo", i: "box", c: "gris", h: "#/catalogo" } : null,
+      D.puede(pp, "verTienda") && puedeVer("tienda") ? { t: "Tienda", i: "cart", c: "laton", h: "#/tienda" } : null
     ].filter(Boolean).slice(0, 4);
     v.innerHTML = `
       <div class="cuerpo hoy">
         <section class="hoy-cab">
-          <div><span class="eti">${esc(fechaLarga())}</span><h1 class="t">${saludo()}, ${esc(sesion.perfil.nombre.split(" ")[0])}.</h1></div>
-          <a class="s-btn lleno" href="#/cotizaciones">${ico("plus", 16)}Nueva cotización</a>
+          <div><span class="eti">Inicio</span><h1 class="t">${saludo()}, ${esc(sesion.perfil.nombre.split(" ")[0])}.</h1><p class="hoy-res">${avisosC.length ? `Hay <b>${avisosC.length} ${avisosC.length === 1 ? "asunto" : "asuntos"}</b> para hoy` : "No hay asuntos pendientes para hoy"} y <b>${nSemana} ${nSemana === 1 ? "cosa" : "cosas"}</b> en la agenda de los próximos 7 días.</p></div>
+          ${vCot && D.puede(pp, "editarCotizacion") ? `<a class="s-btn lleno" href="#/cotizaciones" data-pulsar="[data-nueva-cot]">${ico("plus", 16)}Nueva cotización</a>` : vO ? `<a class="s-btn lleno" href="#/obras">${ico("hammer", 16)}Ver las obras</a>` : ""}
         </section>
         ${accesos.length ? `<nav class="hoy-acc" aria-label="Accesos rápidos">${accesos.map(a => `<a class="hoy-a" href="${a.h}"${a.p ? ` data-pulsar="${a.p}"` : ""}><span class="icono ${a.c}">${ico(a.i, 16)}</span><span>${a.t}</span></a>`).join("")}</nav>` : ""}
         <div class="hoy-cols">
@@ -416,19 +529,24 @@
             </section>` : ""}
           </div>
           <div class="hoy-der">
+            <section class="hoy-agenda">
+              <div class="sub"><h2>Agenda · próximos 7 días</h2>${agenda.length > 16 ? `<span class="suave">${agenda.length}</span>` : ""}</div>
+              ${agDias.length ? `<div class="ag-caja">${agDias.map(g => `<div class="ag-dia"><p class="ag-dt${g.n === "Atrasados" ? " ag-atr" : ""}">${esc(g.n)}</p>${g.l.map(x => `<a class="ag-f" href="${esc(x.h)}"><span class="chip ${x.c}">${esc(x.k)}</span><span class="ag-tx"><b>${esc(x.t)}</b><small>${esc(x.d)}</small></span></a>`).join("")}</div>`).join("")}</div>`
+                : `<div class="hoy-nada">${ico("calendario", 18)}<span>Nada agendado en los próximos 7 días.</span></div>`}
+            </section>
             <section class="hoy-mes">
               <div class="sub"><h2>Este mes</h2></div>
               <div class="widgets hoy-w">
-                <a class="w" href="#/cotizaciones"><span class="w-cab"><span class="icono laton">${ico("file", 18)}</span><span class="chev">${ico("chev", 16, 2.2)}</span></span><span class="l">Cotizado</span><b>${Q(cotizado)}</b><small>${delMes.length} ${delMes.length === 1 ? "cotización" : "cotizaciones"} · ${aprobadas} ${aprobadas === 1 ? "aprobada" : "aprobadas"}</small></a>
-                <a class="w" href="#/obras"><span class="w-cab"><span class="icono azul">${ico("hammer", 18)}</span><span class="chev">${ico("chev", 16, 2.2)}</span></span><span class="l">Obras en curso</span><b>${enCurso.length}</b><small>${enCurso.filter(x => x.estado === "programada").length} por empezar${pausadas ? ` · ${pausadas} en pausa` : ""}</small></a>
-                <a class="w" href="#/catalogo/materiales"><span class="w-cab"><span class="icono mezcla">${ico("box", 18)}</span><span class="chev">${ico("chev", 16, 2.2)}</span></span><span class="l">Materiales</span><b>${c.materiales.length}</b><small>${sinPrecio ? `${sinPrecio} sin costo` : "Todos con costo"}</small></a>
+                ${vCot ? `<a class="w" href="#/cotizaciones"><span class="w-cab"><span class="icono laton">${ico("file", 18)}</span><span class="chev">${ico("chev", 16, 2.2)}</span></span><span class="l">Cotizado</span><b>${Q(cotizado)}</b><small>${delMes.length} ${delMes.length === 1 ? "cotización" : "cotizaciones"} · ${aprobadas} ${aprobadas === 1 ? "aprobada" : "aprobadas"}</small></a>` : ""}
+                ${vO ? `<a class="w" href="#/obras"><span class="w-cab"><span class="icono azul">${ico("hammer", 18)}</span><span class="chev">${ico("chev", 16, 2.2)}</span></span><span class="l">Obras en curso</span><b>${enCurso.length}</b><small>${enCurso.filter(x => x.estado === "programada").length} por empezar${pausadas ? ` · ${pausadas} en pausa` : ""}</small></a>` : ""}
+                ${vCat ? `<a class="w" href="#/catalogo/materiales"><span class="w-cab"><span class="icono mezcla">${ico("box", 18)}</span><span class="chev">${ico("chev", 16, 2.2)}</span></span><span class="l">Materiales</span><b>${c.materiales.length}</b><small>${sinPrecio ? `${sinPrecio} sin costo` : "Todos con costo"}</small></a>` : ""}
               </div>
             </section>
-            <section class="hoy-obras">
+            ${vO ? `<section class="hoy-obras">
               <div class="sub"><h2>Obras en curso</h2>${enCurso.length ? `<a href="#/obras">Ver todas</a>` : ""}</div>
               ${enCurso.length ? `<div class="lista">${enCurso.slice().sort((a, b) => (a.estado === "en_curso" ? 0 : 1) - (b.estado === "en_curso" ? 0 : 1) || b.avance - a.avance).slice(0, 4).map(o => `<a class="fila obra-av" href="#/obras/${o.id}"><span class="icono mezcla">${ico("hammer", 18)}</span><span><b>${esc(o.cliente ? o.cliente.nombre : "Cliente no encontrado")}</b><small>${esc(o.numero)}${o.etapa_actual ? " · ahora: " + esc(o.etapa_actual) : o.estado === "programada" ? " · por empezar" : ""}</small><i class="mini-av"><span style="transform:scaleX(${o.avance / 100})"></span></i></span><span class="der"><b class="e-cifra">${o.avance} %</b></span></a>`).join("")}</div>`
                 : `<div class="hoy-nada">${ico("hammer", 18)}<span>No hay obras en curso.</span></div>`}
-            </section>
+            </section>` : ""}
           </div>
         </div>
       </div>`;
@@ -1020,7 +1138,7 @@
       </div>`;
   }
 
-  function cerrarCapas() { $$(".pop, .velo, .hoja-m, .modal").forEach(x => x.remove()); }
+  function cerrarCapas() { $$(".pop, .velo, .hoja-m, .modal").forEach(x => x.remove()); document.body.classList.remove("lat-abierta"); }
 
   function abrirCuenta(boton) {
     cerrarCapas();
@@ -1028,12 +1146,13 @@
     const p = sesion.perfil;
     const pop = document.createElement("div");
     pop.className = "pop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Su cuenta");
-    pop.style.top = (r.bottom + 10) + "px"; pop.style.right = Math.max(12, innerWidth - r.right) + "px";
+    if (boton.closest(".lat")) { pop.classList.add("pop-arriba"); pop.style.bottom = (innerHeight - r.top + 10) + "px"; pop.style.left = Math.max(12, r.left) + "px"; }
+    else { pop.style.top = (r.bottom + 10) + "px"; pop.style.right = Math.max(12, innerWidth - r.right) + "px"; }
     const modo = (() => { try { return localStorage.getItem("emtecsa.sistema.modo") || p.modo; } catch (e) { return p.modo; } })();
     pop.innerHTML = `
       <div class="pop-cab"><span class="av" style="cursor:default">${avatar(p)}</span><span><b>${esc(p.nombre)}</b><small>${esc(D.ROLES[p.rol] || p.rol)} · ${esc(sesion.correo)}</small></span></div>
       <div class="pop-sec"><small class="suave" style="font-size:12.5px;font-weight:600">Modo</small><div class="seg" role="group" aria-label="Modo de la pantalla">${[["oscuro", "Oscuro"], ["claro", "Claro"], ["auto", "Automático"]].map(([k, n]) => `<button type="button" data-modo="${k}" aria-pressed="${modo === k}">${n}</button>`).join("")}</div></div>
-      <div style="padding:6px 0 0"><a class="pop-item" href="#/perfil" data-a-empresa>${ico("pen", 18)}Mi perfil</a>${p.dev ? `<a class="pop-item" href="#/errores" data-a-empresa>${ico("alerta", 18)}Errores del sistema</a>` : ""}${p.probando ? `<button class="pop-item" type="button" data-volver-rol>${ico("shield", 18)}Volver a gerencia</button>` : ""}${p.rol === "gerencia" ? `<a class="pop-item" href="#/equipo" data-a-empresa>${ico("users", 18)}Equipo y permisos</a>` : ""}${D.puede(p, "editarEmpresa") ? `<a class="pop-item" href="#/empresa" data-a-empresa>${ico("building", 18)}Datos de la empresa</a>` : ""}${D.nube ? "" : `<button class="pop-item" type="button" data-borrar-prueba>${ico("trash", 18)}Borrar los datos de prueba</button>`}${D.appInstalada && !D.appInstalada() ? `<button class="pop-item" type="button" data-instalar>${ico("phone", 18)}Instalar en el teléfono</button>` : ""}<button class="pop-item peligro" type="button" data-salir>${ico("salir", 18)}Cerrar sesión</button></div>`;
+      <div style="padding:6px 0 0"><a class="pop-item" href="#/perfil" data-a-empresa>${ico("pen", 18)}Mi perfil</a>${p.probando ? `<button class="pop-item" type="button" data-volver-rol>${ico("shield", 18)}Volver a gerencia</button>` : ""}${D.nube ? "" : `<button class="pop-item" type="button" data-borrar-prueba>${ico("trash", 18)}Borrar los datos de prueba</button>`}${D.appInstalada && !D.appInstalada() ? `<button class="pop-item" type="button" data-instalar>${ico("phone", 18)}Instalar en el teléfono</button>` : ""}<button class="pop-item peligro" type="button" data-salir>${ico("salir", 18)}Cerrar sesión</button></div>`;
     document.body.appendChild(pop);
     const velo = document.createElement("div"); velo.className = "velo"; velo.style.background = "transparent"; velo.addEventListener("click", cerrarCapas);
     document.body.insertBefore(velo, pop);
@@ -1059,21 +1178,19 @@
 
   function abrirMenu() {
     cerrarCapas();
-    const velo = document.createElement("div"); velo.className = "velo"; velo.addEventListener("click", cerrarCapas);
-    const h = document.createElement("div"); h.className = "hoja-m"; h.setAttribute("role", "dialog"); h.setAttribute("aria-label", "Menú");
-    const mA = menuDe((location.hash.replace(/^#\/?/, "").split("/")[0]) || "hoy"), actual = mA ? mA.id : "";
-    h.innerHTML = `<div class="tirador"></div>
-      <label class="buscar-m"><span class="sr">Buscar en el catálogo</span><input type="search" placeholder="Buscar en el catálogo" data-buscar-m></label>
-      ${menuVisible().map(s => `<a href="#/${irDe(s)}" ${s.id === actual ? 'aria-current="page"' : ""}><span class="ic icono ${s.c}">${ico(s.i, 17)}</span>${s.n}${document.querySelector(`.barra [data-sec="${s.id}"] .insignia`) ? `<span class="insignia-m">${document.querySelector(`.barra [data-sec="${s.id}"] .insignia`).textContent}</span>` : ""}</a>`).join("")}`;
-    document.body.append(velo, h);
-    h.addEventListener("click", e => { if (e.target.closest("a")) setTimeout(cerrarCapas, 0); });
-    $("[data-buscar-m]", h).addEventListener("keydown", e => { if (e.key === "Enter") { busqueda = e.target.value.trim(); mantener = true; ir("catalogo"); } });
-    $("a[aria-current]", h)?.focus();
+    const velo = document.createElement("div"); velo.className = "velo lat-velo"; velo.addEventListener("click", cerrarCapas);
+    document.body.append(velo);
+    document.body.classList.add("lat-abierta");
+    $(".lat a[aria-current]")?.focus();
   }
 
   function clicApp(e) {
     if (e.target.closest("[data-cuenta]")) abrirCuenta(e.target.closest("[data-cuenta]"));
     if (e.target.closest("[data-menu]")) abrirMenu();
+    if (e.target.closest("[data-fab]")) abrirFab(e.target.closest("[data-fab]"));
+    if (e.target.closest("[data-encoger]")) { const c = document.body.classList.toggle("lat-chica"); try { localStorage.setItem("emtecsa.sistema.lat", c ? "chica" : "normal"); } catch (er) {} const b = e.target.closest("[data-encoger]"); b.setAttribute("aria-label", c ? "Abrir el menú completo" : "Encoger el menú"); b.title = b.getAttribute("aria-label"); }
+    if (e.target.closest("[data-lat-modo]")) { const m = document.documentElement.dataset.modo === "oscuro" || (!document.documentElement.dataset.modo && matchMedia("(prefers-color-scheme: dark)").matches) ? "claro" : "oscuro"; ponerModo(m); if (sesion) D.guardarModo(sesion.perfil, m).catch(() => {}); }
+    if (e.target.closest(".lat a[href]") && document.body.classList.contains("lat-abierta")) setTimeout(cerrarCapas, 0);
     if (e.target.closest("[data-reintentar]")) ruta();
   }
   document.addEventListener("keydown", e => { if (e.key === "Escape") cerrarCapas(); });
