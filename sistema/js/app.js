@@ -369,6 +369,7 @@
     modal({ titulo: "¿Salir sin guardar?", guardarTxt: "Salir sin guardar", cuerpo: `<p class="suave" style="font-size:15px">Tiene cambios sin guardar. Si sale ahora, se pierden.</p>`,
       alGuardar: async () => { guardiaAct = null; cerrarCapas(); location.hash = destino; } });
   }
+  let rutaTok = 0, rutaHecha = 0;
   async function ruta() {
     if (!sesion) return;
     if (ignorarHash) { ignorarHash = false; return; }
@@ -388,6 +389,7 @@
     v.onclick = v.oninput = v.onchange = null;
     if (!v.children.length) v.innerHTML = `<div class="cargando">Cargando…</div>`;
     const barra = setTimeout(() => document.body.classList.add("cargando-r"), 150);
+    const tok = ++rutaTok;
     try {
       if (!puedeVer(s)) v.innerHTML = `<div class="cuerpo"><div class="vacio"><span class="icono gris">${ico("shield", 24)}</span><h2>Esta pantalla no está habilitada para su rol</h2><p>Si la necesita, pídale a gerencia que la active en Equipo › Permisos.</p><a class="s-btn suave-b" href="#/hoy">Ir a Hoy</a></div></div>`;
       else if (s === "hoy") await vHoy(v);
@@ -409,7 +411,10 @@
       else if (s === "errores") await window.EMT_DEV.vista(v);
       else vPendiente(v, s);
     } catch (err) { if (window.EMT_ERRORES) window.EMT_ERRORES.anotar({ tipo: "pantalla", mensaje: err && err.message, pila: err && err.stack, paso: "abrir " + s }); v.innerHTML = `<div class="vacio"><span class="icono ambar">${ico("alerta", 22)}</span><h2>No se pudo cargar</h2><p>${esc(/[áéíóúñ¿]/i.test(err.message) ? err.message : "Algo falló al abrir esta pantalla. Intente otra vez.")}</p><button class="s-btn lleno" type="button" data-reintentar>Intentar otra vez</button></div>`; }
-    clearTimeout(barra); document.body.classList.remove("cargando-r");
+    clearTimeout(barra);
+    if (tok !== rutaTok) { if (rutaHecha > tok) ruta(); return; }
+    rutaHecha = tok;
+    document.body.classList.remove("cargando-r");
     rutaActual = location.hash;
     cabGrupo(v, s, sub);
     infoEnTitulos(v);
