@@ -62,6 +62,12 @@
       if (vivo && e) { const k = precioEstructura({ materiales: mats, mano_obra: e.mano_obra }, pct, c.precios); return { ...p, descripcion: e.nombre, estructura: e, mats, ajustada: !!p.materiales, costo_materiales: k.costo, mano_obra: k.mo || 0, faltCosto: k.faltCosto, sinCosto: k.sinCosto, faltMano: k.mo == null, precio_unitario: k.unitario, total: r2(k.unitario * p.cantidad) }; }
       return { ...p, estructura: e || null, mats, ajustada: !!p.materiales, faltCosto: 0, faltMano: false, total: r2(p.precio_unitario * p.cantidad) };
     });
+    const fijosP = (c.condiciones && c.condiciones.precio_fijo) || {};
+    partidas.forEach(p => {
+      const kf = p.estructura_id ? "e:" + p.estructura_id : p.material_id ? "m:" + p.material_id : null;
+      const vf = kf ? Number(fijosP[kf]) : NaN;
+      if (vf > 0) { p.precioPiezas = p.precio_unitario; p.precio_unitario = vf; p.total = r2(vf * p.cantidad); p.fijo = true; }
+    });
     partidas.forEach(p => { p.incluida = entra(p, esc); });
     const dentro = partidas.filter(p => p.incluida);
     const subtotal = r2(dentro.reduce((a, p) => a + p.total, 0));
@@ -228,7 +234,7 @@
       if (p.tipo === "mano") { sumar("Mano de obra calificada", p.total); return; }
       if (p.tipo === "libre") { sumar(c.modo === "rapida" ? "Materiales y trabajos" : "Otros materiales y extras", p.total); return; }
       if (p.estructura && p.estructura.clase === "servicio") { sumar("Servicios", p.total); return; }
-      const mo = r((Number(p.mano_obra) || 0) * Number(p.cantidad));
+      const mo = p.fijo ? 0 : r((Number(p.mano_obra) || 0) * Number(p.cantidad));
       const linea = D.lineaDe(p.estructura || p.material);
       sumar(linea === "Media tensión" ? "Materiales de media tensión" : `Equipos y materiales: ${linea.toLowerCase()}`, p.total - mo);
       sumar("Mano de obra calificada", mo);

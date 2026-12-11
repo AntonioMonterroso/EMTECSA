@@ -2186,8 +2186,13 @@ button.eq-rc:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--foco); }
 }
 .cuerpo[data-modo="rapida"] [data-solo-mat], .cuerpo:not([data-modo="rapida"]) [data-solo-rap] { display: none !important; }
 .modo-n { display: grid; gap: 8px; }
-.modo-n .opc-f { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-.modo-n .opc-f input { margin-top: 3px; }
+.modo-n .opc-f { position: relative; grid-template-columns: minmax(0, 1fr); align-items: start; padding: 12px 52px 12px 14px; transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.modo-n .opc-f input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; padding: 0; margin: 0; border: 0; pointer-events: none; }
+.modo-n .opc-f::after { content: ""; position: absolute; right: 14px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; border: 1.5px solid var(--capa-borde); box-sizing: border-box; transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out); }
+.modo-n .opc-f::before { content: ""; position: absolute; right: 22px; top: 50%; width: 5px; height: 10px; margin-top: -7px; border: solid var(--laton-tinta); border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0; z-index: 1; transition: opacity 160ms var(--ease-out); }
+.modo-n .opc-f:has(input:checked)::after { background: var(--laton); border-color: var(--laton); }
+.modo-n .opc-f:has(input:checked)::before { opacity: 1; }
+.modo-n .opc-f:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--foco); }
 .modo-n .opc-f small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 13px; line-height: 1.35; }
 .mano-b { gap: 10px; }
 .f-fila.arriba { align-items: start; }

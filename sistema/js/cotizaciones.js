@@ -400,7 +400,7 @@ window.EMT_COTIZACIONES = (() => {
     const verEsc = () => hayOp() ? { opcion: verOp || (c.eleccion && c.eleccion.opcion) || ((c.opciones.lista || [])[0] || {}).id || null, extras: verX || (c.eleccion && c.eleccion.extras) || [] } : null;
     const filaP = (pp, i) => `
         <div class="partida"><span class="icono ${pp.tipo === "libre" ? "verde" : pp.tipo === "mano" ? "laton" : pp.material_id ? "gris" : pp.estructura && pp.estructura.clase === "transformador" ? "laton" : "azul"} chico">${ico(pp.tipo === "libre" ? (c.modo === "rapida" ? "sheet" : "box") : pp.tipo === "mano" ? "hammer" : pp.material_id ? "box" : pp.estructura && pp.estructura.clase === "transformador" ? "zap" : pp.estructura && pp.estructura.clase === "servicio" ? "wrench" : "torre", 15)}</span>
-          <span class="p-nom" ${pp.estructura ? `data-pver="${i}" role="button" tabindex="0" aria-expanded="${abiertas.has(i)}" title="Ver sus materiales"` : ""}><b>${pp.estructura ? `<span class="p-chev ${abiertas.has(i) ? "abierta" : ""}">${ico("chev", 13, 2.4)}</span>` : ""}${esc(pp.descripcion)}${pp.ajustada ? ' <span class="chip azul chico-c">Ajustada</span>' : ""}${pp.del_plano ? ' <span class="chip gris chico-c">Del plano</span>' : ""}${hayOp() && puede && !fijo() ? ` <button type="button" class="chip-g" data-pgrupo="${i}">Mover</button>` : ""}</b><small>${pp.material_id ? (pp.material ? esc(pp.material.codigo) + " · material suelto" : "Ya no está en el catálogo") : pp.tipo === "mano" ? "Mano de obra" : pp.tipo === "libre" ? (c.modo === "rapida" ? "Precio directo" : "Material o extra") : pp.estructura ? esc([pp.estructura.codigo, pp.estructura.clase === "servicio" ? "Servicio" : pp.estructura.voltaje_kv != null ? cant(pp.estructura.voltaje_kv) + " kV" : D.lineaDe(pp.estructura)].join(" · ")) : "Ya no está en el catálogo"} · <span data-punit="${i}">${esc(Q(pp.precio_unitario))}</span> c/u${pp.faltCosto ? ` · <span class="falta">${pp.faltCosto} sin costo</span>` : ""}</small></span>
+          <span class="p-nom" ${pp.estructura ? `data-pver="${i}" role="button" tabindex="0" aria-expanded="${abiertas.has(i)}" title="Ver sus materiales"` : ""}><b>${pp.estructura ? `<span class="p-chev ${abiertas.has(i) ? "abierta" : ""}">${ico("chev", 13, 2.4)}</span>` : ""}${esc(pp.descripcion)}${pp.ajustada ? ' <span class="chip azul chico-c">Ajustada</span>' : ""}${pp.fijo ? ' <span class="chip laton chico-c">Precio fijo</span>' : ""}${pp.del_plano ? ' <span class="chip gris chico-c">Del plano</span>' : ""}${hayOp() && puede && !fijo() ? ` <button type="button" class="chip-g" data-pgrupo="${i}">Mover</button>` : ""}</b><small>${pp.material_id ? (pp.material ? esc(pp.material.codigo) + " · material suelto" : "Ya no está en el catálogo") : pp.tipo === "mano" ? "Mano de obra" : pp.tipo === "libre" ? (c.modo === "rapida" ? "Precio directo" : "Material o extra") : pp.estructura ? esc([pp.estructura.codigo, pp.estructura.clase === "servicio" ? "Servicio" : pp.estructura.voltaje_kv != null ? cant(pp.estructura.voltaje_kv) + " kV" : D.lineaDe(pp.estructura)].join(" · ")) : "Ya no está en el catálogo"} · <span data-punit="${i}">${esc(Q(pp.precio_unitario))}</span> c/u${pp.faltCosto ? ` · <span class="falta">${pp.faltCosto} sin costo</span>` : ""}</small></span>
           <label class="f-cant"><span class="sr">Cantidad</span><input inputmode="decimal" value="${esc(cant(pp.cantidad))}" data-pcant="${i}" autocomplete="off"></label>
           <b class="e-cifra p-tot" data-ptot="${i}">${esc(Q(pp.total))}</b>
           <button class="s-ib p-aj" type="button" aria-label="${pp.estructura || pp.tipo === "mano" || pp.tipo === "libre" ? `Cambiar o quitar ${esc(pp.descripcion)}` : `Quitar ${esc(pp.descripcion)}`}" data-pajustar="${i}">${ico("pen", 15)}</button>
@@ -650,11 +650,16 @@ window.EMT_COTIZACIONES = (() => {
     buscaEst.addEventListener("input", buscar);
     buscaEst.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); resEst.querySelector("[data-add-est], [data-add-mat]")?.click(); } });
     const quitarPartida = i => { c.partidas.splice(i, 1); k = D.calcularCotizacion(c, cat); pintarPartidas(); marcar(); pintarTotales(); };
+    const llaveFijo = pp => pp.estructura_id ? "e:" + pp.estructura_id : pp.material_id ? "m:" + pp.material_id : null;
+    const fijoDe = pp => { const v = Number(((c.condiciones || {}).precio_fijo || {})[llaveFijo(pp)]); return v > 0 ? v : null; };
+    const ponerFijo = (pp, v) => { const kf = llaveFijo(pp); if (!kf) return; const pf = { ...((c.condiciones || {}).precio_fijo || {}) }; if (v == null) delete pf[kf]; else pf[kf] = v; c.condiciones = { ...(c.condiciones || {}), precio_fijo: pf }; };
+    const campoFijo = pp => A().campoMonto("pfijo", "Precio por unidad para el cliente", fijoDe(pp), `Vacío = sale de sus piezas${pp.precioPiezas != null || pp.precio_unitario != null ? ": " + Q(pp.fijo ? pp.precioPiezas : pp.precio_unitario) : ""}. Las piezas se registran igual para la lista de compra y la bodega.`);
+    const leerFijo = f => { let v = null; try { v = numero(f.pfijo.value); } catch (er) { throw new Error("Revise el precio por unidad."); } if (v != null && !(v > 0)) throw new Error("El precio por unidad debe ser mayor que cero, o déjelo vacío."); return v; };
     const ajustar = i => {
       const pp = k.partidas[i], part = c.partidas[i];
       if (part.tipo === "mano") { editarMano(i); return; }
       if (part.tipo === "libre") { editarLibre(i); return; }
-      if (!pp.estructura) { A().modal({ titulo: pp.descripcion, guardarTxt: "Listo", quitar: () => { A().cerrarCapas(); quitarPartida(i); aviso("Se quitó de la cotización."); }, quitarTxt: "Quitar de la cotización", cuerpo: `<p class="suave" style="font-size:14px;margin:0">La cantidad se cambia en la misma fila.</p>`, alGuardar: async () => A().cerrarCapas() }); return; }
+      if (!pp.estructura) { A().modal({ titulo: pp.descripcion, guardarTxt: "Guardar", quitar: () => { A().cerrarCapas(); quitarPartida(i); aviso("Se quitó de la cotización."); }, quitarTxt: "Quitar de la cotización", cuerpo: `${campoFijo(pp)}<p class="suave" style="font-size:13px;margin:0">La cantidad se cambia en la misma fila.</p>`, alAbrir: f => A().formatoAlSalir(f), alGuardar: async f => { const v = leerFijo(f); ponerFijo(pp, v); A().cerrarCapas(); k = D.calcularCotizacion(c, cat); pintarPartidas(); marcar(); pintarTotales(); aviso(v == null ? "El precio sale otra vez de la pieza." : "Precio fijo puesto."); } }); return; }
       const base = pp.estructura.materiales.map(r => ({ material: r.material, cantidad: r.cantidad }));
       let filas = pp.mats.map(r => ({ material: r.material, cantidad: r.cantidad }));
       const verCosto = D.puede(p, "verCosto");
@@ -664,10 +669,12 @@ window.EMT_COTIZACIONES = (() => {
         quitar: () => { A().cerrarCapas(); quitarPartida(i); aviso("Se quitó de la cotización."); }, quitarTxt: "Quitar de la cotización",
         extra: `<button class="s-btn suave-b" type="button" data-restablecer>${ico("layers", 15)}Como en el catálogo</button>`,
         cuerpo: `<p class="suave" style="font-size:13.5px"><b style="color:var(--text)">${esc(pp.descripcion)}</b>. Los cambios valen solo para esta cotización; el catálogo no cambia.</p>
+          ${campoFijo(pp)}
           <div class="f-mats" data-aj-filas></div>
           <div class="f-agregar"><span class="f-busca">${ico("search", 15)}<input data-aj-busca placeholder="Agregar material: escriba para buscar" autocomplete="off" aria-label="Agregar material"></span><div class="f-res" data-aj-res hidden></div></div>
           <div class="f-totales" data-aj-tot></div>`,
         alAbrir: (f, m) => {
+          A().formatoAlSalir(f);
           const caja = f.querySelector("[data-aj-filas]"), res = f.querySelector("[data-aj-res]"), busca = f.querySelector("[data-aj-busca]");
           const tot = () => {
             const kk = D.precioEstructura({ materiales: filas, mano_obra: pp.estructura.mano_obra }, c.aumento_pct, c.precios);
@@ -697,12 +704,13 @@ window.EMT_COTIZACIONES = (() => {
             if (ev.target.closest("[data-restablecer]")) { filas = base.map(r => ({ ...r })); pintar(); }
           });
         },
-        alGuardar: async () => {
+        alGuardar: async f => {
           if (filas.some(r => !(r.cantidad > 0))) throw new Error("Cada material necesita una cantidad mayor que cero; para quitarlo use la X.");
+          const vFijo = leerFijo(f); ponerFijo(pp, vFijo);
           const igual = filas.length === base.length && filas.every(r => { const b = base.find(x => x.material.id === r.material.id); return b && Number(b.cantidad) === Number(r.cantidad); });
           part.materiales = igual ? null : filas.map(r => ({ material_id: r.material.id, cantidad: Number(r.cantidad) }));
           A().cerrarCapas(); k = D.calcularCotizacion(c, cat); pintarPartidas(); marcar(); pintarTotales();
-          aviso(igual ? "Quedó como en el catálogo." : "Materiales ajustados solo para esta cotización.");
+          aviso(vFijo != null ? "Precio fijo puesto; sus piezas quedan registradas." : igual ? "Quedó como en el catálogo." : "Materiales ajustados solo para esta cotización.");
         }
       });
     };
