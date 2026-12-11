@@ -42,7 +42,7 @@ window.EMT_COTIZACIONES = (() => {
       const q = buscaQ.toLowerCase().trim();
       const l = todas.filter(c => (!estadoF || c.estado === estadoF) && (!q || [c.numero, c.titulo, c.cliente && c.cliente.nombre].join(" ").toLowerCase().includes(q)));
       res.innerHTML = l.length ? `<div class="grupo-t">${l.length} ${l.length === 1 ? "cotización" : "cotizaciones"}</div><div class="lista">${l.map(c => `
-        <a class="fila" href="#/cotizaciones/${c.id}"><span class="icono laton">${ico("file", 18)}</span><span><b>${esc(c.cliente ? c.cliente.nombre : "Cliente no encontrado")}</b><small>${esc(c.numero)}${c.titulo ? " · " + esc(c.titulo) : ""} · ${esc(fechaCorta(c.fecha))}${esc(segTxt(c.id))}</small></span>
+        <a class="fila" href="#/cotizaciones/${c.id}"><span class="icono laton">${ico("file", 18)}</span><span><b>${esc(c.cliente ? c.cliente.nombre : "Cliente no encontrado")}</b><small>${esc(c.numero)}${c.modo === "rapida" ? " · Rápida" : ""}${c.titulo ? " · " + esc(c.titulo) : ""} · ${esc(fechaCorta(c.fecha))}${esc(segTxt(c.id))}</small></span>
         <span class="der"><span class="e-cifra">${esc(Q(c.total))}</span><small><span class="chip ${CHIP[c.estado]}">${esc(D.ESTADOS[c.estado])}</span></small></span><span class="chev">${ico("chev", 16, 2.2)}</span></a>`).join("")}</div>`
         : `<div class="vacio"><h2>Nada con ese filtro</h2><p>Pruebe con otro número, cliente o estado.</p></div>`;
     };
@@ -71,7 +71,11 @@ window.EMT_COTIZACIONES = (() => {
           <div data-cli-buscar><span class="f-busca">${ico("search", 15)}<input data-busca-cli-n placeholder="Buscar por nombre, NIT o teléfono" autocomplete="off" aria-label="Buscar cliente"></span><div class="f-res" data-res-cli-n></div></div></div>
         <div class="f-fila"><label class="f-campo">Sitio<select name="sitio" disabled><option value="">Escoja primero el cliente</option></select></label>
         <label class="f-campo">Contacto<select name="contacto" disabled><option value="">Escoja primero el cliente</option></select></label></div>
-        <label class="f-campo">Trabajo<input name="titulo" autocomplete="off" placeholder="Por ejemplo: línea de media tensión y transformador 50 kVA"></label>`,
+        <label class="f-campo">Trabajo<input name="titulo" autocomplete="off" placeholder="Por ejemplo: línea de media tensión y transformador 50 kVA"></label>
+        <div class="f-campo" role="radiogroup" aria-label="Cómo se cotiza"><span>Cómo se cotiza</span><div class="modo-n">
+          <label class="opc-f"><input type="radio" name="modo" value="" checked><span><b>Por materiales</b><small>Estructuras y materiales del catálogo. El sistema arma el precio y la lista para comprar.</small></span></label>
+          <label class="opc-f"><input type="radio" name="modo" value="rapida"><span><b>Rápida</b><small>Cada renglón con su precio, sin el catálogo. Para mandarla de una vez.</small></span></label>
+        </div></div>`,
       alAbrir: async (f, m) => {
         const caja = f.querySelector("[data-cli-elegido]"), busc = f.querySelector("[data-cli-buscar]"), res = f.querySelector("[data-res-cli-n]"), inp = f.querySelector("[data-busca-cli-n]");
         const pintarRes = () => {
@@ -102,7 +106,7 @@ window.EMT_COTIZACIONES = (() => {
       },
       alGuardar: async f => {
         if (!elegido) throw new Error("Escoja el cliente.");
-        const id = await D.crearCotizacion({ cliente_id: elegido.id, sitio_id: f.sitio.value ? Number(f.sitio.value) : null, contacto_id: f.contacto.value ? Number(f.contacto.value) : null, titulo: f.titulo.value });
+        const id = await D.crearCotizacion({ cliente_id: elegido.id, sitio_id: f.sitio.value ? Number(f.sitio.value) : null, contacto_id: f.contacto.value ? Number(f.contacto.value) : null, titulo: f.titulo.value, modo: (f.querySelector("[name=modo]:checked") || {}).value || null });
         cerrarCapas(); aviso("Cotización creada."); ir("cotizaciones", id);
       }
     });
@@ -164,7 +168,7 @@ window.EMT_COTIZACIONES = (() => {
             <section class="caja" data-en-paso="2">
               <div class="caja-cab"><h2>Lo que se cotiza</h2><span class="suave" data-n-part></span>${puede ? `<button class="s-btn suave-b chico" type="button" data-opciones>${ico("layers", 14)}Opciones y extras</button>` : ""}</div>
               <div class="partidas" data-partidas></div>
-              <div class="f-agregar"><label class="agregar-a" data-agregar-a-l hidden><span>Agregar a</span><select data-agregar-a></select></label><span class="f-busca">${ico("search", 15)}<input data-busca-est placeholder="Agregar: escriba estructura, kV o kVA" autocomplete="off" aria-label="Agregar estructura"></span><div class="f-res" data-res-est hidden></div></div>${puede ? `<button class="s-btn suave-b chico mano-b" type="button" data-mano>${ico("hammer", 14)}Agregar mano de obra</button>` : ""}
+              <div class="f-agregar"><label class="agregar-a" data-agregar-a-l hidden><span>Agregar a</span><select data-agregar-a></select></label><span class="f-busca" data-solo-mat>${ico("search", 15)}<input data-busca-est placeholder="Agregar: escriba estructura, kV o kVA" autocomplete="off" aria-label="Agregar estructura"></span><div class="f-res" data-res-est hidden></div></div>${puede ? `<div class="fila-b mano-b"><button class="s-btn suave-b chico" type="button" data-libre data-solo-rap>${ico("plus", 14)}Agregar renglón</button><button class="s-btn suave-b chico" type="button" data-libre data-solo-mat>${ico("box", 14)}Agregar material o extra</button><button class="s-btn suave-b chico" type="button" data-mano>${ico("hammer", 14)}Agregar mano de obra</button><button class="s-btn suave-b chico" type="button" data-a-catalogo data-solo-rap>${ico("search", 14)}Usar también el catálogo</button></div>` : ""}
             </section>
             <details class="caja plegable" data-pl="cargos" data-en-paso="3" ${ab("cargos", true)}><summary><span class="pl-t"><h2>Transporte y equipo</h2><span class="suave" data-res-cargos></span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
               <div class="cargos" data-cargos></div>
@@ -187,14 +191,14 @@ window.EMT_COTIZACIONES = (() => {
             <details class="caja plegable" data-pl="expediente" data-en-paso="4" ${ab("expediente", false)}><summary><span class="pl-t"><h2>Expediente</h2><span class="suave" data-res-exp>Todo en un solo PDF</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-exp></div></details>
             <p class="mas-t" data-en-paso="1">Más</p>
             <details class="caja plegable" data-pl="energuate" data-en-paso="1" ${ab("energuate", false)}><summary><span class="pl-t"><h2>Datos para Energuate</h2><span class="suave" data-res-eg>DPI y terrenos del cliente</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-eg-cot></div></details>
-            <p class="mas-t" data-en-paso="2">Más</p>
-            <details class="caja plegable" data-pl="plano" data-en-paso="2" ${ab("plano", false)}><summary><span class="pl-t"><h2>Plano</h2><span class="suave" data-res-plano>Simbología de Energuate</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo"><div data-plano-mini></div><div class="cnt-cot" data-cnt-cot></div><div class="fila-b"><a class="s-btn suave-b" href="#/plano/cot/${c.id}">${ico("pen", 15)}Abrir el plano</a></div></div></details>
-            ${verAum ? `<p class="mas-t" data-en-paso="3">Más</p><details class="caja plegable" data-pp-caja data-pl="piezas" data-en-paso="3" ${ab("piezas", false)}><summary><span class="pl-t"><h2>Precio por pieza</h2><span class="suave" data-res-piezas></span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
+            <p class="mas-t" data-en-paso="2" data-solo-mat>Más</p>
+            <details class="caja plegable" data-solo-mat data-pl="plano" data-en-paso="2" ${ab("plano", false)}><summary><span class="pl-t"><h2>Plano</h2><span class="suave" data-res-plano>Simbología de Energuate</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo"><div data-plano-mini></div><div class="cnt-cot" data-cnt-cot></div><div class="fila-b"><a class="s-btn suave-b" href="#/plano/cot/${c.id}">${ico("pen", 15)}Abrir el plano</a></div></div></details>
+            ${verAum ? `<p class="mas-t" data-en-paso="3" data-solo-mat>Más</p><details class="caja plegable" data-solo-mat data-pp-caja data-pl="piezas" data-en-paso="3" ${ab("piezas", false)}><summary><span class="pl-t"><h2>Precio por pieza</h2><span class="suave" data-res-piezas></span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
               <p class="suave" style="font-size:13.5px;margin:0">Lo que costó cada pieza, lo que se le dice al cliente y lo que se gana. Con el lápiz cambia el precio solo en esta cotización; el catálogo no cambia.</p>
               <label class="busca-v ancho-busca"><span class="sr">Buscar pieza</span>${ico("search", 16)}<input type="search" data-pp-busca placeholder="Buscar material o código" autocomplete="off"></label>
               <div data-pp></div>
             </div></details>` : ""}
-            <details class="caja mats-cot" data-mats data-en-paso="2">
+            <details class="caja mats-cot" data-mats data-solo-mat data-en-paso="2">
               <summary><h2>Lista de materiales para comprar</h2><span class="suave" data-n-mats></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary>
               <label class="busca-v ancho-busca"><span class="sr">Buscar en la lista</span>${ico("search", 16)}<input type="search" data-lm-busca placeholder="Buscar material o código" autocomplete="off"></label>
               <div data-lista-mats></div>
@@ -203,7 +207,7 @@ window.EMT_COTIZACIONES = (() => {
           <aside class="cot-der" data-en-paso="3">
             <section class="caja resumen-cot">
               <fieldset class="bloq" data-bloq2>
-              ${verAum ? `<label class="f-campo aumento">Aumento sobre el costo<span class="f-pct grande"><input data-c="aumento_pct" inputmode="decimal" value="${esc(c.aumento_pct)}" autocomplete="off"><span>%</span></span><small>No lo ve el cliente. Se aplica al material; la mano de obra va aparte.</small></label>` : ""}
+              ${verAum ? `<label class="f-campo aumento" data-solo-mat>Aumento sobre el costo<span class="f-pct grande"><input data-c="aumento_pct" inputmode="decimal" value="${esc(c.aumento_pct)}" autocomplete="off"><span>%</span></span><small>No lo ve el cliente. Se aplica al material; la mano de obra va aparte.</small></label>` : ""}
               <div class="opc">
                 <label class="sw-fila"><span>IVA 12 %</span><input type="checkbox" class="sw" data-opc="iva" ${c.iva ? "checked" : ""}></label>
                 <label class="sw-fila"><span>Imprevistos o administración</span><input type="checkbox" class="sw" data-opc="imp" ${c.imprevistos_pct != null ? "checked" : ""}></label>
@@ -297,7 +301,7 @@ window.EMT_COTIZACIONES = (() => {
     const congelar = () => {
       const kb = D.calcularCotizacion({ ...c, estado: "borrador" }, cat, { todo: true });
       c.precios_fijos = Object.fromEntries(kb.materiales.map(m => [m.material.id, { costo: m.costoU, precio: m.precioU, origen: m.origen, pct: m.pct }]));
-      c.partidas = kb.partidas.map(pp => ({ estructura_id: pp.estructura_id || null, material_id: pp.material_id || null, materiales: pp.materiales || null, descripcion: pp.descripcion, cantidad: pp.cantidad, costo_materiales: pp.costo_materiales, mano_obra: pp.mano_obra, precio_unitario: pp.precio_unitario, del_plano: !!pp.del_plano, grupo: pp.grupo || null, tipo: pp.tipo || null }));
+      c.partidas = kb.partidas.map(pp => ({ estructura_id: pp.estructura_id || null, material_id: pp.material_id || null, materiales: pp.materiales || null, descripcion: pp.descripcion, cantidad: pp.cantidad, costo_materiales: pp.costo_materiales, mano_obra: pp.mano_obra, precio_unitario: pp.precio_unitario, del_plano: !!pp.del_plano, grupo: pp.grupo || null, tipo: pp.tipo || null, clave: pp.clave || null }));
     };
     const partBox = $("[data-partidas]", v), cargoBox = $("[data-cargos]", v), resEst = $("[data-res-est]", v), buscaEst = $("[data-busca-est]", v);
     let k = D.calcularCotizacion(c, cat);
@@ -358,6 +362,7 @@ window.EMT_COTIZACIONES = (() => {
       if (c.estado === "borrador" && k.faltan) avisos.push(`${k.faltan} materiales sin costo en el catálogo: esas estructuras salen más baratas de lo que son.`);
       if (c.estado === "borrador" && k.sinMano) avisos.push(`${k.sinMano} ${k.sinMano === 1 ? "estructura no tiene" : "estructuras no tienen"} mano de obra en el catálogo.`);
       if (verAum && c.estado === "borrador" && k.conAumento && !(Number(c.aumento_pct) > 0)) avisos.push(`Falta el aumento: ${k.conAumento} ${k.conAumento === 1 ? "pieza sale" : "piezas salen"} al mismo precio que el costo.`);
+      if (D.puede(p, "verCosto") && c.estado === "borrador" && k.libresSinCosto) avisos.push(`${k.libresSinCosto} ${k.libresSinCosto === 1 ? "renglón no tiene" : "renglones no tienen"} costo: la ganancia estimada no lo descuenta.`);
       if (verAum && k.sinCosto) avisos.push(`${k.sinCosto} ${k.sinCosto === 1 ? "pieza no tiene" : "piezas no tienen"} costo: su ganancia no se puede calcular.`);
       $("[data-avisos-cot]", v).innerHTML = avisos.map(a => `<p class="aviso-cot">${ico("alerta", 15)}<span>${esc(a)}</span></p>`).join("");
       $("[data-total-barra]", v).textContent = Q(k.total);
@@ -394,16 +399,16 @@ window.EMT_COTIZACIONES = (() => {
     const repintarPartidas = () => { k = D.calcularCotizacion(c, cat, verEsc()); pintarPartidas(); marcar(); pintarTotales(); };
     const verEsc = () => hayOp() ? { opcion: verOp || (c.eleccion && c.eleccion.opcion) || ((c.opciones.lista || [])[0] || {}).id || null, extras: verX || (c.eleccion && c.eleccion.extras) || [] } : null;
     const filaP = (pp, i) => `
-        <div class="partida"><span class="icono ${pp.tipo === "mano" ? "laton" : pp.material_id ? "gris" : pp.estructura && pp.estructura.clase === "transformador" ? "laton" : "azul"} chico">${ico(pp.tipo === "mano" ? "hammer" : pp.material_id ? "box" : pp.estructura && pp.estructura.clase === "transformador" ? "zap" : pp.estructura && pp.estructura.clase === "servicio" ? "wrench" : "torre", 15)}</span>
-          <span class="p-nom" ${pp.estructura ? `data-pver="${i}" role="button" tabindex="0" aria-expanded="${abiertas.has(i)}" title="Ver sus materiales"` : ""}><b>${pp.estructura ? `<span class="p-chev ${abiertas.has(i) ? "abierta" : ""}">${ico("chev", 13, 2.4)}</span>` : ""}${esc(pp.descripcion)}${pp.ajustada ? ' <span class="chip azul chico-c">Ajustada</span>' : ""}${pp.del_plano ? ' <span class="chip gris chico-c">Del plano</span>' : ""}${hayOp() && puede && !fijo() ? ` <button type="button" class="chip-g" data-pgrupo="${i}">Mover</button>` : ""}</b><small>${pp.material_id ? (pp.material ? esc(pp.material.codigo) + " · material suelto" : "Ya no está en el catálogo") : pp.tipo === "mano" ? "Mano de obra" : pp.estructura ? esc([pp.estructura.codigo, pp.estructura.clase === "servicio" ? "Servicio" : pp.estructura.voltaje_kv != null ? cant(pp.estructura.voltaje_kv) + " kV" : D.lineaDe(pp.estructura)].join(" · ")) : "Ya no está en el catálogo"} · <span data-punit="${i}">${esc(Q(pp.precio_unitario))}</span> c/u${pp.faltCosto ? ` · <span class="falta">${pp.faltCosto} sin costo</span>` : ""}</small></span>
+        <div class="partida"><span class="icono ${pp.tipo === "libre" ? "verde" : pp.tipo === "mano" ? "laton" : pp.material_id ? "gris" : pp.estructura && pp.estructura.clase === "transformador" ? "laton" : "azul"} chico">${ico(pp.tipo === "libre" ? (c.modo === "rapida" ? "sheet" : "box") : pp.tipo === "mano" ? "hammer" : pp.material_id ? "box" : pp.estructura && pp.estructura.clase === "transformador" ? "zap" : pp.estructura && pp.estructura.clase === "servicio" ? "wrench" : "torre", 15)}</span>
+          <span class="p-nom" ${pp.estructura ? `data-pver="${i}" role="button" tabindex="0" aria-expanded="${abiertas.has(i)}" title="Ver sus materiales"` : ""}><b>${pp.estructura ? `<span class="p-chev ${abiertas.has(i) ? "abierta" : ""}">${ico("chev", 13, 2.4)}</span>` : ""}${esc(pp.descripcion)}${pp.ajustada ? ' <span class="chip azul chico-c">Ajustada</span>' : ""}${pp.del_plano ? ' <span class="chip gris chico-c">Del plano</span>' : ""}${hayOp() && puede && !fijo() ? ` <button type="button" class="chip-g" data-pgrupo="${i}">Mover</button>` : ""}</b><small>${pp.material_id ? (pp.material ? esc(pp.material.codigo) + " · material suelto" : "Ya no está en el catálogo") : pp.tipo === "mano" ? "Mano de obra" : pp.tipo === "libre" ? (c.modo === "rapida" ? "Precio directo" : "Material o extra") : pp.estructura ? esc([pp.estructura.codigo, pp.estructura.clase === "servicio" ? "Servicio" : pp.estructura.voltaje_kv != null ? cant(pp.estructura.voltaje_kv) + " kV" : D.lineaDe(pp.estructura)].join(" · ")) : "Ya no está en el catálogo"} · <span data-punit="${i}">${esc(Q(pp.precio_unitario))}</span> c/u${pp.faltCosto ? ` · <span class="falta">${pp.faltCosto} sin costo</span>` : ""}</small></span>
           <label class="f-cant"><span class="sr">Cantidad</span><input inputmode="decimal" value="${esc(cant(pp.cantidad))}" data-pcant="${i}" autocomplete="off"></label>
           <b class="e-cifra p-tot" data-ptot="${i}">${esc(Q(pp.total))}</b>
-          <button class="s-ib p-aj" type="button" aria-label="${pp.estructura || pp.tipo === "mano" ? `Cambiar o quitar ${esc(pp.descripcion)}` : `Quitar ${esc(pp.descripcion)}`}" data-pajustar="${i}">${ico("pen", 15)}</button>
+          <button class="s-ib p-aj" type="button" aria-label="${pp.estructura || pp.tipo === "mano" || pp.tipo === "libre" ? `Cambiar o quitar ${esc(pp.descripcion)}` : `Quitar ${esc(pp.descripcion)}`}" data-pajustar="${i}">${ico("pen", 15)}</button>
           <span class="p-qu"></span></div>${pp.estructura && abiertas.has(i) ? panelMats(pp, i) : ""}`;
     const pintarPartidas = () => {
       const sel = $("[data-agregar-a]", v), lab = $("[data-agregar-a-l]", v);
       if (lab) { lab.hidden = !hayOp(); if (hayOp()) { if (!gruposOp().includes(destino)) destino = null; sel.innerHTML = gruposOp().map(g => `<option value="${esc(g || "")}" ${g === destino ? "selected" : ""}>${esc(D.nombreGrupo(c, g))}</option>`).join(""); } }
-      if (!c.partidas.length) { partBox.innerHTML = `<p class="suave vacio-p">Todavía no hay nada. Busque abajo la estructura, el transformador o un material suelto.</p>`; return; }
+      if (!c.partidas.length) { partBox.innerHTML = `<p class="suave vacio-p">${c.modo === "rapida" ? "Todavía no hay nada. Agregue abajo cada renglón con su precio." : "Todavía no hay nada. Busque abajo la estructura, el transformador o un material suelto."}</p>`; return; }
       if (!hayOp()) { partBox.innerHTML = k.partidas.map(filaP).join(""); return; }
       const gs = gruposOp();
       partBox.innerHTML = gs.map(g => {
@@ -482,6 +487,37 @@ window.EMT_COTIZACIONES = (() => {
         } });
       A().formatoAlSalir(m);
     };
+    const nuevaClave = () => "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const editarLibre = i => {
+      if (fijo()) { aviso("Para cambiarla, pásela a Borrador.", "mal"); return; }
+      const pp = i >= 0 ? c.partidas[i] : null, rap = c.modo === "rapida", verCosto = D.puede(p, "verCosto");
+      const nom = rap ? "renglón" : "material o extra";
+      const m = A().modal({ titulo: pp ? (rap ? "Renglón" : "Material o extra") : `Agregar ${nom}`, guardarTxt: pp ? "Guardar" : "Agregar", quitarTxt: "Quitar de la cotización",
+        cuerpo: `<label class="f-campo">Descripción<input name="desc" value="${esc(pp ? pp.descripcion : "")}" autocomplete="off" data-orto placeholder="${rap ? "Por ejemplo: instalación de acometida trifásica" : "Por ejemplo: conector especial que no está en el catálogo"}"></label>
+          <div class="f-fila arriba"><label class="f-campo">Cantidad<input name="cant" inputmode="decimal" value="${esc(cant(pp ? pp.cantidad : 1))}" autocomplete="off"></label>${A().campoMonto("precio", "Precio por unidad", pp ? pp.precio_unitario : null, "Lo que se le cobra al cliente por cada una.")}</div>
+          ${verCosto ? A().campoMonto("costo", "Costo por unidad (opcional)", pp && Number(pp.costo_materiales) > 0 ? pp.costo_materiales : null, "Lo que le cuesta a EMTECSA. Solo lo ve gerencia y sirve para la ganancia estimada.") : ""}
+          <div class="f-totales"><div class="g"><span>Total del renglón</span><b data-lb-tot></b></div></div>`,
+        quitar: pp ? () => { A().cerrarCapas(); quitarPartida(i); aviso("Se quitó de la cotización."); } : null,
+        alAbrir: f => {
+          const tot = () => { const n = leerNum(f.cant.value, 0), u = leerNum(f.precio.value, 0); f.querySelector("[data-lb-tot]").textContent = Q(Math.round(n * u * 100) / 100); };
+          f.addEventListener("input", tot); tot();
+          if (!pp) f.desc.focus();
+        },
+        alGuardar: async f => {
+          const desc = f.desc.value.trim(); if (!desc) throw new Error(`Escriba qué ${rap ? "se cobra" : "material o extra es"}.`);
+          const n = leerNum(f.cant.value, null); if (!(n > 0)) throw new Error("Escriba una cantidad mayor que cero.");
+          const u = numero(f.precio.value); if (u == null || !(u > 0)) throw new Error("Escriba el precio por unidad.");
+          let costo = pp ? Number(pp.costo_materiales) || 0 : 0;
+          if (verCosto) { const cs = numero(f.costo.value); if (cs != null && cs < 0) throw new Error("El costo no puede ser negativo."); costo = cs || 0; }
+          const datos = { descripcion: desc, cantidad: n, precio_unitario: u, costo_materiales: costo };
+          if (pp) Object.assign(c.partidas[i], datos, { clave: pp.clave || nuevaClave() });
+          else c.partidas.push({ estructura_id: null, material_id: null, materiales: null, mano_obra: 0, ...datos, tipo: "libre", clave: nuevaClave(), grupo: hayOp() ? destino || null : null });
+          A().cerrarCapas(); k = D.calcularCotizacion(c, cat); pintarPartidas(); marcar(); pintarTotales();
+        } });
+      A().formatoAlSalir(m);
+    };
+    const ponerModo = () => { cuerpoCot.dataset.modo = c.modo === "rapida" ? "rapida" : "mat"; };
+    ponerModo();
     const ORIGEN = { cotizacion: ["azul", "Solo aquí"], catalogo: ["verde", "Del catálogo"], aumento: ["gris", "Aumento"], fijo: ["gris", "Fijo"] };
     const pasaBusca = (m, q) => !q || (m.material.descripcion + " " + m.material.codigo).toLowerCase().includes(q);
     const pintarPiezas = () => {
@@ -617,6 +653,7 @@ window.EMT_COTIZACIONES = (() => {
     const ajustar = i => {
       const pp = k.partidas[i], part = c.partidas[i];
       if (part.tipo === "mano") { editarMano(i); return; }
+      if (part.tipo === "libre") { editarLibre(i); return; }
       if (!pp.estructura) { A().modal({ titulo: pp.descripcion, guardarTxt: "Listo", quitar: () => { A().cerrarCapas(); quitarPartida(i); aviso("Se quitó de la cotización."); }, quitarTxt: "Quitar de la cotización", cuerpo: `<p class="suave" style="font-size:14px;margin:0">La cantidad se cambia en la misma fila.</p>`, alGuardar: async () => A().cerrarCapas() }); return; }
       const base = pp.estructura.materiales.map(r => ({ material: r.material, cantidad: r.cantidad }));
       let filas = pp.mats.map(r => ({ material: r.material, cantidad: r.cantidad }));
@@ -827,6 +864,8 @@ window.EMT_COTIZACIONES = (() => {
       const q = e.target.closest("[data-pquitar]"); if (q) quitarPartida(Number(q.dataset.pquitar));
       if (e.target.closest("[data-nuevo-cargo]")) editarCargo(-1);
       if (e.target.closest("[data-mano]") && !e.target.closest("fieldset:disabled")) editarMano(-1);
+      if (e.target.closest("[data-libre]")) editarLibre(-1);
+      if (e.target.closest("[data-a-catalogo]")) { if (fijo()) { aviso("Para cambiarla, pásela a Borrador.", "mal"); return; } c.modo = null; ponerModo(); k = D.calcularCotizacion(c, cat); pintarPartidas(); marcar(); pintarTotales(); aviso("Listo. Ahora también puede buscar en el catálogo."); $("[data-busca-est]", v)?.focus(); return; }
       if (e.target.closest("[data-cond-agregar]") && !e.target.closest("fieldset:disabled")) agregarCond();
       const cde = e.target.closest("[data-cond-edit]"); if (cde && !cde.closest("fieldset:disabled")) editarCond(Number(cde.dataset.condEdit));
       const ge = e.target.closest("[data-gedit]"); if (ge) editarCargo(Number(ge.dataset.gedit));
@@ -873,7 +912,7 @@ window.EMT_COTIZACIONES = (() => {
       const ip = e.target.closest("[data-ir-paso]"); if (ip) { irPaso(Number(ip.dataset.irPaso)); return; }
       const sg = e.target.closest("[data-sig]");
       if (sg) {
-        if (sg.dataset.accion === "siguiente") { if (paso === 2 && !c.partidas.length) { aviso("Agregue al menos una estructura o material.", "mal"); $("[data-busca-est]", v)?.focus(); return; } if (sucio && puede && !fijo()) { if (!(await guardarCot())) return; } irPaso(paso + 1); return; }
+        if (sg.dataset.accion === "siguiente") { if (paso === 2 && !c.partidas.length) { aviso(c.modo === "rapida" ? "Agregue al menos un renglón." : "Agregue al menos una estructura o material.", "mal"); if (c.modo !== "rapida") $("[data-busca-est]", v)?.focus(); return; } if (sucio && puede && !fijo()) { if (!(await guardarCot())) return; } irPaso(paso + 1); return; }
         if (sg.dataset.accion === "obra") { if (sucio) { aviso("Guarde primero los cambios de la cotización.", "mal"); return; } window.EMT_OBRAS.desdeCotizacion(c, D.calcularCotizacion(c, cat), cli); return; }
         if (sg.dataset.accion === "mandar") { if (sucio && !(await guardarCot())) return; if (!(await revisarAntesDeMandar())) return; window.EMT_ENLACES.mandar(enlO).catch(err => aviso(err.message, "mal")); return; }
         const vb = $('[data-pdf="ver"]', v); if (vb) vb.click(); return;

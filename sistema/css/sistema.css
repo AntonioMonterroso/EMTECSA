@@ -2184,3 +2184,11 @@ button.eq-rc:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--foco); }
   .barra .barra-der.solo-angosto { display: flex; align-items: center; gap: 10px; }
   .barra .barra-der .rol-chip { display: none; }
 }
+.cuerpo[data-modo="rapida"] [data-solo-mat], .cuerpo:not([data-modo="rapida"]) [data-solo-rap] { display: none !important; }
+.modo-n { display: grid; gap: 8px; }
+.modo-n .opc-f { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+.modo-n .opc-f input { margin-top: 3px; }
+.modo-n .opc-f small { display: block; margin-top: 2px; color: var(--text-muted); font-size: 13px; line-height: 1.35; }
+.mano-b { gap: 10px; }
+.f-fila.arriba { align-items: start; }
+.cuerpo[data-modo="rapida"] .f-agregar:not(:has(.agregar-a:not([hidden]))) { display: none; }

@@ -50,7 +50,7 @@
     const porMat = Object.fromEntries(catalogo.materiales.map(m => [m.id, m]));
     const pct = Number(c.aumento_pct) || 0;
     const partidas = c.partidas.map(p => {
-      if (!p.material_id && !p.estructura_id && (p.tipo === "mano" || p.tipo === "libre")) { const u = Number(p.precio_unitario) || 0; return { ...p, estructura: null, material: null, mats: [], costo_materiales: 0, mano_obra: p.tipo === "mano" ? u : 0, faltCosto: 0, sinCosto: 0, faltMano: false, precio_unitario: u, total: r2(u * p.cantidad) }; }
+      if (!p.material_id && !p.estructura_id && (p.tipo === "mano" || p.tipo === "libre")) { const u = Number(p.precio_unitario) || 0; return { ...p, estructura: null, material: null, mats: [], costo_materiales: p.tipo === "libre" ? r2(p.costo_materiales) : 0, mano_obra: p.tipo === "mano" ? u : 0, faltCosto: 0, sinCosto: 0, faltMano: false, precio_unitario: u, total: r2(u * p.cantidad) }; }
       if (p.material_id) {
         const m = porMat[p.material_id];
         const mats = m ? [{ material: m, cantidad: 1 }] : [];
@@ -75,7 +75,7 @@
     const total = r2(neto + iva);
     const costoMat = r2(dentro.reduce((a, p) => a + p.costo_materiales * p.cantidad, 0));
     const manoObra = r2(dentro.reduce((a, p) => a + (p.mano_obra || 0) * p.cantidad, 0));
-    const faltan = partidas.reduce((a, p) => a + p.faltCosto, 0), sinMano = partidas.filter(p => p.faltMano).length;
+    const faltan = partidas.reduce((a, p) => a + p.faltCosto, 0), sinMano = partidas.filter(p => p.faltMano).length, libresSinCosto = dentro.filter(p => p.tipo === "libre" && !(Number(p.costo_materiales) > 0)).length;
     const mats = {};
     dentro.forEach(p => { (p.mats || []).forEach(m => { const k = m.material.id; mats[k] = mats[k] || { material: m.material, cantidad: 0 }; mats[k].cantidad += m.cantidad * p.cantidad; }); });
     const fijos = !vivo && c.precios_fijos ? c.precios_fijos : null;
@@ -86,7 +86,7 @@
       return { material: x.material, cantidad: cn, costoU: z.costo, precioU: z.precio, origen: z.origen, pct: z.pct, gananciaU: z.costo == null || z.precio == null ? null : r2(z.precio - z.costo), costo: z.costo == null ? null : r2(z.costo * cn), venta: z.precio == null ? null : r2(z.precio * cn), ganancia: z.costo == null || z.precio == null ? null : r2((z.precio - z.costo) * cn) };
     }).sort((a, b) => a.material.descripcion.localeCompare(b.material.descripcion, "es"));
     const sinCosto = materiales.filter(x => x.costoU == null).length, conAumento = materiales.filter(x => x.origen === "aumento").length;
-    return { escenario: esc, partidas, subtotal, cargos, base, imprevistos, descuento, neto, iva, total, costoMat, manoObra, ganancia: r2(neto - costoMat - manoObra), faltan, sinMano, materiales, sinCosto, conAumento };
+    return { escenario: esc, partidas, subtotal, cargos, base, imprevistos, descuento, neto, iva, total, costoMat, manoObra, ganancia: r2(neto - costoMat - manoObra), faltan, sinMano, libresSinCosto, materiales, sinCosto, conAumento };
   }
 
   function escenarios(c, catalogo) {
@@ -226,6 +226,7 @@
     const sumar = (n, v) => { if (Math.abs(v) < 0.005) return; g.set(n, (g.get(n) || 0) + v); };
     k.partidas.filter(p => p.incluida !== false && !p.grupo).forEach(p => {
       if (p.tipo === "mano") { sumar("Mano de obra calificada", p.total); return; }
+      if (p.tipo === "libre") { sumar(c.modo === "rapida" ? "Materiales y trabajos" : "Otros materiales y extras", p.total); return; }
       if (p.estructura && p.estructura.clase === "servicio") { sumar("Servicios", p.total); return; }
       const mo = r((Number(p.mano_obra) || 0) * Number(p.cantidad));
       const linea = D.lineaDe(p.estructura || p.material);
@@ -233,7 +234,7 @@
       sumar("Mano de obra calificada", mo);
     });
     sumar("Gastos administrativos, ingeniería y transporte", (k.cargos || 0) + (k.imprevistos || 0));
-    const orden = n => n.startsWith("Materiales") ? 0 : n.startsWith("Equipos") ? 1 : n === "Servicios" ? 2 : n.startsWith("Mano") ? 3 : 4;
+    const orden = n => n.startsWith("Materiales") ? 0 : n.startsWith("Equipos") ? 1 : n === "Servicios" || n.startsWith("Otros") ? 2 : n.startsWith("Mano") ? 3 : 4;
     return [...g].map(([nombre, total]) => ({ nombre, total: r(total) })).sort((a, b) => orden(a.nombre) - orden(b.nombre));
   }
   function incluyeDe(c, k) {
@@ -272,7 +273,7 @@
       const cl = Object.fromEntries((await D.clientes()).map(c => [c.id, c]));
       return d.cotizaciones.map(c => ({ ...c, cliente: cl[c.cliente_id] || null })).sort((a, b) => b.numero.localeCompare(a.numero));
     }
-    const r = await sb.from("cotizaciones").select("id, numero, cliente_id, sitio_id, contacto_id, titulo, estado, fecha, vigencia_dias, total, descuento_aut, aprobacion, moneda, clientes (id, nombre, nit, telefono)").order("numero", { ascending: false });
+    const r = await sb.from("cotizaciones").select("id, numero, cliente_id, sitio_id, contacto_id, titulo, estado, fecha, vigencia_dias, total, descuento_aut, aprobacion, moneda, modo, clientes (id, nombre, nit, telefono)").order("numero", { ascending: false });
     return (await ok(r, "No se pudo leer la lista de cotizaciones.")).map(c => ({ ...c, cliente: c.clientes }));
   }
 
@@ -283,8 +284,8 @@
     await ok(await sb.from("cotizaciones").update({ vigencia_dias: dias }).eq("id", id), "No se pudo cambiar la vigencia.");
   }
 
-  const COLS_COT = "id, numero, cliente_id, sitio_id, contacto_id, titulo, estado, fecha, vigencia_dias, iva, imprevistos_pct, descuento_tipo, descuento, notas, total, foto, alcance_incluye, alcance_excluye, condiciones, expediente, opciones, eleccion, tramite, version, descuento_aut, aprobacion, moneda, tipo_cambio, creado";
-  const COLS_PART = "id, cotizacion_id, estructura_id, material_id, materiales, descripcion, cantidad, mano_obra, precio_unitario, orden, del_plano, grupo, tipo";
+  const COLS_COT = "id, numero, cliente_id, sitio_id, contacto_id, titulo, estado, fecha, vigencia_dias, iva, imprevistos_pct, descuento_tipo, descuento, notas, total, foto, alcance_incluye, alcance_excluye, condiciones, expediente, opciones, eleccion, tramite, version, descuento_aut, aprobacion, moneda, tipo_cambio, modo, creado";
+  const COLS_PART = "id, cotizacion_id, estructura_id, material_id, materiales, descripcion, cantidad, mano_obra, precio_unitario, orden, del_plano, grupo, tipo, clave";
   const permisosYo = () => { const s2 = window.EMT_APP && window.EMT_APP.sesion(); const p = s2 && s2.perfil; return { costo: D.puede(p, "verCosto"), aumento: D.puede(p, "verCosto") || D.puede(p, "verAumento") }; };
 
   async function cotizacion(id) {
@@ -304,11 +305,11 @@
     return c;
   }
 
-  async function crear({ cliente_id, sitio_id, contacto_id, titulo }) {
+  async function crear({ cliente_id, sitio_id, contacto_id, titulo, modo }) {
     if (!cliente_id) throw new Error("Escoja el cliente.");
     const pct = await aumentoDefecto();
     const emp = await empresa();
-    const base = { foto: "torre-luna-2", alcance_incluye: emp.incluye || null, alcance_excluye: emp.excluye || EXCLUYE_DEF, condiciones: { forma_pago: emp.forma_pago, tiempo_entrega: emp.tiempo_entrega, garantia: emp.garantia, ...textosDe(emp) }, cliente_id, sitio_id: sitio_id || null, contacto_id: contacto_id || null, titulo: String(titulo || "").trim(), estado: "borrador", fecha: (d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10))(new Date()), vigencia_dias: 30, aumento_pct: pct, iva: true, imprevistos_pct: null, descuento_tipo: null, descuento: null, notas: null, total: 0 };
+    const base = { foto: "torre-luna-2", alcance_incluye: emp.incluye || null, alcance_excluye: emp.excluye || EXCLUYE_DEF, condiciones: { forma_pago: emp.forma_pago, tiempo_entrega: emp.tiempo_entrega, garantia: emp.garantia, ...textosDe(emp) }, cliente_id, sitio_id: sitio_id || null, contacto_id: contacto_id || null, titulo: String(titulo || "").trim(), estado: "borrador", fecha: (d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10))(new Date()), vigencia_dias: 30, aumento_pct: pct, iva: true, imprevistos_pct: null, descuento_tipo: null, descuento: null, notas: null, total: 0, modo: modo === "rapida" ? "rapida" : null };
     if (!nube) {
       const d = leer();
       const c = { id: d.sig.c++, numero: await numeroDe("cot", d.cotizaciones), ...base, version: 1, partidas: [], cargos: [], creado: new Date().toISOString() };
@@ -327,7 +328,8 @@
     if (c.imprevistos_pct != null && !(c.imprevistos_pct >= 0)) throw new Error("Los imprevistos no pueden ser negativos.");
     if (c.descuento_tipo && !(c.descuento >= 0)) throw new Error("Revise el descuento.");
     if (c.descuento_tipo === "pct" && c.descuento > 100) throw new Error("El descuento no puede pasar de 100 %.");
-    if (c.partidas.some(p => !(p.cantidad > 0))) throw new Error("Cada estructura necesita una cantidad mayor que cero.");
+    if (c.partidas.some(p => !(p.cantidad > 0))) throw new Error("Cada renglón necesita una cantidad mayor que cero.");
+    if (c.partidas.some(p => p.tipo === "libre" && !String(p.descripcion || "").trim())) throw new Error("Cada renglón necesita su descripción.");
     if (c.cargos.some(g => !String(g.descripcion || "").trim())) throw new Error("Cada cargo de transporte o equipo necesita su descripción.");
     if (c.cargos.some(g => !(g.monto >= 0))) throw new Error("Revise los montos de transporte y equipo.");
     const op = c.opciones || {};
@@ -337,8 +339,8 @@
 
   async function guardar(c, calculo) {
     revisar(c);
-    const cab = { cliente_id: c.cliente_id, sitio_id: c.sitio_id || null, contacto_id: c.contacto_id || null, titulo: String(c.titulo || "").trim(), estado: c.estado, fecha: c.fecha, vigencia_dias: Number(c.vigencia_dias), aumento_pct: Number(c.aumento_pct) || 0, iva: !!c.iva, imprevistos_pct: c.imprevistos_pct, descuento_tipo: c.descuento_tipo || null, descuento: c.descuento_tipo ? c.descuento : null, moneda: c.moneda === "USD" ? "USD" : "GTQ", tipo_cambio: c.moneda === "USD" && Number(c.tipo_cambio) > 0 ? Number(c.tipo_cambio) : null, notas: c.notas ? String(c.notas).trim() : null, total: calculo.total, foto: c.foto || null, alcance_incluye: c.alcance_incluye ? String(c.alcance_incluye).trim() : null, alcance_excluye: c.alcance_excluye ? String(c.alcance_excluye).trim() : null, condiciones: c.condiciones || {}, expediente: c.expediente || null, opciones: c.opciones && ((c.opciones.lista || []).length || (c.opciones.extras || []).length) ? c.opciones : null, eleccion: c.eleccion || null, precios: c.precios && Object.keys(c.precios).length ? c.precios : {}, precios_fijos: c.estado === "borrador" ? null : (c.precios_fijos || null) };
-    const partidas = calculo.partidas.map((p, i) => ({ estructura_id: p.estructura_id || null, material_id: p.material_id || null, materiales: p.materiales || null, descripcion: p.descripcion, cantidad: Number(p.cantidad), costo_materiales: r2(p.costo_materiales), mano_obra: r2(p.mano_obra), precio_unitario: r2(p.precio_unitario), del_plano: !!p.del_plano, grupo: p.grupo || null, tipo: p.tipo || null, orden: i }));
+    const cab = { cliente_id: c.cliente_id, sitio_id: c.sitio_id || null, contacto_id: c.contacto_id || null, titulo: String(c.titulo || "").trim(), estado: c.estado, fecha: c.fecha, vigencia_dias: Number(c.vigencia_dias), aumento_pct: Number(c.aumento_pct) || 0, iva: !!c.iva, imprevistos_pct: c.imprevistos_pct, descuento_tipo: c.descuento_tipo || null, descuento: c.descuento_tipo ? c.descuento : null, moneda: c.moneda === "USD" ? "USD" : "GTQ", tipo_cambio: c.moneda === "USD" && Number(c.tipo_cambio) > 0 ? Number(c.tipo_cambio) : null, notas: c.notas ? String(c.notas).trim() : null, total: calculo.total, foto: c.foto || null, alcance_incluye: c.alcance_incluye ? String(c.alcance_incluye).trim() : null, alcance_excluye: c.alcance_excluye ? String(c.alcance_excluye).trim() : null, condiciones: c.condiciones || {}, expediente: c.expediente || null, opciones: c.opciones && ((c.opciones.lista || []).length || (c.opciones.extras || []).length) ? c.opciones : null, eleccion: c.eleccion || null, precios: c.precios && Object.keys(c.precios).length ? c.precios : {}, precios_fijos: c.estado === "borrador" ? null : (c.precios_fijos || null), modo: c.modo === "rapida" ? "rapida" : null };
+    const partidas = calculo.partidas.map((p, i) => ({ estructura_id: p.estructura_id || null, material_id: p.material_id || null, materiales: p.materiales || null, descripcion: p.descripcion, cantidad: Number(p.cantidad), costo_materiales: r2(p.costo_materiales), mano_obra: r2(p.mano_obra), precio_unitario: r2(p.precio_unitario), del_plano: !!p.del_plano, grupo: p.grupo || null, tipo: p.tipo || null, clave: p.tipo === "libre" ? p.clave || null : null, orden: i }));
     const cargos = c.cargos.map((g, i) => ({ descripcion: String(g.descripcion).trim(), monto: r2(g.monto), orden: i }));
     if (!nube) {
       const d = leer(); const i = d.cotizaciones.findIndex(x => x.id === c.id);
@@ -349,6 +351,7 @@
     const yo = permisosYo();
     if (!yo.aumento) { delete cab.aumento_pct; delete cab.precios; }
     if (!yo.costo) { delete cab.precios_fijos; partidas.forEach(p => { delete p.costo_materiales; }); }
+    else cab.costos_libres = Object.fromEntries(partidas.filter(p => p.tipo === "libre" && p.clave && p.costo_materiales > 0).map(p => [p.clave, p.costo_materiales]));
     await ok(await sb.from("cotizaciones").update(cab).eq("id", c.id), "No se pudo guardar la cotización.");
     await ok(await sb.from("cotizacion_partidas").delete().eq("cotizacion_id", c.id), "No se pudieron guardar las estructuras.");
     if (partidas.length) await ok(await sb.from("cotizacion_partidas").insert(partidas.map(p => ({ ...p, cotizacion_id: c.id }))), "No se pudieron guardar las estructuras.");
