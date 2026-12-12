@@ -216,6 +216,7 @@ window.EMT_COTIZACIONES = (() => {
                 <div class="sub-opc" data-sub-desc ${c.descuento_tipo ? "" : "hidden"}><div class="seg chico" role="group" aria-label="Tipo de descuento"><button type="button" data-dtipo="monto" aria-pressed="${c.descuento_tipo !== "pct"}">Q</button><button type="button" data-dtipo="pct" aria-pressed="${c.descuento_tipo === "pct"}">%</button></div><input class="f-desc" data-c="descuento" inputmode="decimal" value="${esc(c.descuento ?? "")}" placeholder="0" aria-label="Descuento" autocomplete="off"></div>
                 <label class="sw-fila"><span>Propuesta en dólares</span><input type="checkbox" class="sw" data-opc="usd" ${c.moneda === "USD" ? "checked" : ""}></label>
                 <div class="sub-opc usd-opc" data-sub-usd ${c.moneda === "USD" ? "" : "hidden"}><span class="f-monto"><span>Q</span><input data-c="tipo_cambio" inputmode="decimal" value="${esc(c.tipo_cambio || "")}" aria-label="Quetzales por un dólar" autocomplete="off"></span><span class="suave" data-usd-de>por US$1</span><button class="s-btn suave-b chico" type="button" data-usd-hoy>Banguat de hoy</button></div>
+                <label class="sw-fila"><span>Materiales con precio en el PDF</span><input type="checkbox" class="sw" data-opc="mats" ${(c.condiciones || {}).detalle_pdf ? "checked" : ""}></label>
               </div>
               </fieldset>
               <div data-opc-res></div>
@@ -773,6 +774,7 @@ window.EMT_COTIZACIONES = (() => {
       if (t.dataset.c === "sitio_id" || t.dataset.c === "contacto_id") { c[t.dataset.c] = t.value ? Number(t.value) : null; marcar(); }
       if (t.matches("[data-foto]")) { c.foto = t.value; marcar(); }
       if (t.dataset.opc === "iva") { c.iva = t.checked; marcar(); pintarTotales(); }
+      if (t.dataset.opc === "mats") { const cd = { ...(c.condiciones || {}) }; if (t.checked) cd.detalle_pdf = true; else delete cd.detalle_pdf; c.condiciones = cd; marcar(); }
       if (t.dataset.opc === "usd") { c.moneda = t.checked ? "USD" : "GTQ"; $("[data-sub-usd]", v).hidden = !t.checked; if (t.checked && !(Number(c.tipo_cambio) > 0)) await usarCambioHoy(); marcar(); pintarTotales(); }
       if (t.dataset.opc === "imp") { c.imprevistos_pct = t.checked ? (leerNum($('[data-c="imprevistos_pct"]', v).value, 0)) : null; $("[data-sub-imp]", v).hidden = !t.checked; marcar(); pintarTotales(); if (t.checked) $('[data-c="imprevistos_pct"]', v).focus(); }
       if (t.dataset.opc === "desc") { c.descuento_tipo = t.checked ? ($('[data-dtipo="pct"]', v).getAttribute("aria-pressed") === "true" ? "pct" : "monto") : null; c.descuento = t.checked ? leerNum($('[data-c="descuento"]', v).value, 0) : null; $("[data-sub-desc]", v).hidden = !t.checked; marcar(); pintarTotales(); if (t.checked) $('[data-c="descuento"]', v).focus(); }

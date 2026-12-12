@@ -95,6 +95,32 @@
     return { escenario: esc, partidas, subtotal, cargos, base, imprevistos, descuento, neto, iva, total, costoMat, manoObra, ganancia: r2(neto - costoMat - manoObra), faltan, sinMano, libresSinCosto, materiales, sinCosto, conAumento };
   }
 
+  function detalleMateriales(c, k) {
+    const precioDe = Object.fromEntries((k.materiales || []).map(x => [x.material.id, x.precioU]));
+    const mats = new Map(), otros = [];
+    let mo = 0;
+    k.partidas.filter(p => p.incluida !== false).forEach(p => {
+      const cn = Number(p.cantidad) || 0;
+      const suelto = { desc: p.descripcion, um: p.material ? p.material.unidad || "" : "", cantidad: cn, unit: r2(p.precio_unitario), total: r2(p.total) };
+      if (p.tipo === "mano" || p.tipo === "libre" || p.fijo || (p.estructura && p.estructura.clase === "servicio") || !(p.mats || []).length) { otros.push(suelto); return; }
+      p.mats.forEach(m => { const id = m.material.id; const x = mats.get(id) || { material: m.material, cantidad: 0 }; x.cantidad += m.cantidad * cn; mats.set(id, x); });
+      mo += (Number(p.mano_obra) || 0) * cn;
+    });
+    const filas = [...mats.values()].map(x => { const cn = Math.round(x.cantidad * 1000) / 1000, u = precioDe[x.material.id]; return { desc: x.material.descripcion, um: x.material.unidad || "", cantidad: cn, unit: u == null ? null : r2(u), total: u == null ? 0 : r2(u * cn) }; }).sort((a, b) => a.desc.localeCompare(b.desc, "es"));
+    filas.push(...otros);
+    let fMo = null;
+    if (r2(mo) > 0) { fMo = { desc: "Mano de obra calificada", um: "Global", cantidad: 1, unit: r2(mo), total: r2(mo) }; filas.push(fMo); }
+    (c.cargos || []).forEach(g => { const v = r2(g.monto); if (v) filas.push({ desc: g.descripcion || "Transporte y equipo", um: "Global", cantidad: 1, unit: v, total: v }); });
+    if (k.imprevistos) filas.push({ desc: `Imprevistos o administración (${Number(c.imprevistos_pct) || 0} %)`, um: "Global", cantidad: 1, unit: r2(k.imprevistos), total: r2(k.imprevistos) });
+    const suma = r2(k.subtotal + (k.cargos || 0) + (k.imprevistos || 0));
+    const dif = r2(suma - filas.reduce((a, f) => a + f.total, 0));
+    if (Math.abs(dif) >= 0.01) {
+      if (fMo) { fMo.unit = r2(fMo.unit + dif); fMo.total = fMo.unit; }
+      else filas.push({ desc: "Ajuste por redondeo", um: "", cantidad: 1, unit: dif, total: dif });
+    }
+    return { filas, suma };
+  }
+
   function escenarios(c, catalogo) {
     const o = c.opciones || {}, ops = (o.lista || []).length >= 2 ? o.lista : [], xs = o.extras || [];
     const ref = ops.length ? ops[0].id : null;
@@ -375,5 +401,5 @@
     return { ...cat, materiales, estructuras: cat.estructuras.map(e => ({ ...e, materiales: e.materiales.map(x => ({ ...x, material: porId[x.material.id] || x.material })) })) };
   }
 
-  Object.assign(D, { gruposPrecio, ponerAprobacion, incluyeDe, textosDe, renglones, EXCLUYE_DEF, margenMinimo, guardarMargenMinimo, descuentoAutorizado, revisarDescuento, pedirAutorizacion, resolverDescuento, cambioBanguat, ponerVersion, TIPOS_NUM, numeracion, numeroDe, proximosNumeros, guardarNumeracion, catalogoParaCotizacion, empresa, guardarEmpresa, ingenierosDe, ING_K, ESTADOS, IVA, precioPieza, precioEstructura, calcularCotizacion: calcular, aumentoDefecto, guardarAumentoDefecto, cotizaciones, cotizacion, crearCotizacion: crear, guardarCotizacion: guardar, cambiarVigencia, escenariosCotizacion: escenarios, nombreGrupo });
+  Object.assign(D, { gruposPrecio, detalleMateriales, ponerAprobacion, incluyeDe, textosDe, renglones, EXCLUYE_DEF, margenMinimo, guardarMargenMinimo, descuentoAutorizado, revisarDescuento, pedirAutorizacion, resolverDescuento, cambioBanguat, ponerVersion, TIPOS_NUM, numeracion, numeroDe, proximosNumeros, guardarNumeracion, catalogoParaCotizacion, empresa, guardarEmpresa, ingenierosDe, ING_K, ESTADOS, IVA, precioPieza, precioEstructura, calcularCotizacion: calcular, aumentoDefecto, guardarAumentoDefecto, cotizaciones, cotizacion, crearCotizacion: crear, guardarCotizacion: guardar, cambiarVigencia, escenariosCotizacion: escenarios, nombreGrupo });
 })();

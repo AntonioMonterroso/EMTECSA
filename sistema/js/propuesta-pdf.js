@@ -257,7 +257,40 @@ window.EMT_PDF = (() => {
     if (mon === "Q" && D.enLetras) { const ls = partir(`SON: ${D.enLetras(k.total).toUpperCase()}`, F.b, 7.5, W - M - 318); ls.forEach(l => { txt(pg, l, W - M, y, { f: F.b, s: 7.5, c: COL.gris, der: true }); y -= 11; }); }
     y -= 16;
     }
-    if (c.eleccion && ((op.lista || []).length || (op.extras || []).length)) {
+    if (!es && (c.condiciones || {}).detalle_pdf) {
+      const dm = D.detalleMateriales(c, k);
+      if (dm.filas.length) {
+        titulo2("Detalle de materiales");
+        const cm = { c: M, u: M + 40, d: M + 92, p: W - M - 84, t: W - M };
+        const encM = () => {
+          lugar(36);
+          [["CANT.", cm.c, false], ["U/M", cm.u, false], ["DESCRIPCIÓN", cm.d, false], ["P. UNIT.", cm.p, true], ["TOTAL", cm.t, true]].forEach(([t, x, d]) => txt(pg, t, x, y, { f: F.b, s: 7.5, c: COL.gris, der: d }));
+          y -= 8; pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: hex(COL.linea) }); y -= 16;
+        };
+        encM();
+        dm.filas.forEach(f => {
+          const ls = partir(f.desc, F.r, 9, cm.p - cm.d - 70);
+          const alto = ls.length * 12 + 8;
+          if (y - alto < PIE + 30) { cab(); encM(); }
+          txt(pg, cant(f.cantidad), cm.c, y, { s: 9 });
+          txt(pg, String(f.um || "").slice(0, 8), cm.u, y, { s: 8, c: COL.gris });
+          ls.forEach((l, n) => txt(pg, l, cm.d, y - n * 12, { s: 9 }));
+          txt(pg, f.unit == null ? "Sin precio" : Q(f.unit), cm.p, y, { s: 9, c: f.unit == null ? COL.gris : COL.texto, der: true });
+          txt(pg, Q(f.total), cm.t, y, { f: F.s, s: 9, der: true });
+          y -= alto - 4;
+          pg.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 0.4, color: hex(COL.fondo) });
+          y -= 8;
+        });
+        lugar(40);
+        y -= 4;
+        txt(pg, "SUBTOTAL", cm.p, y, { f: F.b, s: 8.5, c: COL.latonT, der: true });
+        txt(pg, Q(dm.suma), cm.t, y, { f: F.b, s: 10.5, der: true });
+        y -= 16;
+        if (c.descuento_tipo || c.iva) { partir(`Es el mismo subtotal del detalle económico, antes de${c.descuento_tipo ? " descuento" : ""}${c.descuento_tipo && c.iva ? " e" : ""}${c.iva ? " IVA" : ""}.`, F.r, 8.5, W - 2 * M).forEach(l => { txt(pg, l, W - M, y, { s: 8.5, c: COL.gris, der: true }); y -= 12; }); }
+        y -= 16;
+      }
+    }
+    if (c.eleccion &&((op.lista || []).length || (op.extras || []).length)) {
       const o = (op.lista || []).find(x => x.id === c.eleccion.opcion), xs = (op.extras || []).filter(x => (c.eleccion.extras || []).includes(x.id));
       parrafo(`Escogida: ${o ? `opción ${o.id}, ${o.nombre}` : "la propuesta base"}${xs.length ? `, con ${xs.map(x => x.nombre).join(" y ")}` : ""}.`, { f: F.s, s: 10, col: COL.gris }); y -= 8;
     }
