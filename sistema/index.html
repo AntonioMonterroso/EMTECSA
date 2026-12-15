@@ -1,101 +1,25 @@
 <!doctype html>
-<html lang="es" data-modo="oscuro" data-modo-fijo>
+<html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EMTECSA</title>
-<meta name="description" content="Sistema de EMTECSA: clientes, cotizaciones por estructura, obras, catálogo y cobros.">
-<meta name="theme-color" content="#07111F">
-<link rel="icon" href="../logo/emtecsa-icono.svg" type="image/svg+xml">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="EMTECSA">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../emtecsa-tokens.css">
-<link rel="stylesheet" href="../emtecsa-base.css">
-<link rel="stylesheet" href="css/sistema.css">
-<link rel="stylesheet" href="css/temas.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ENVOLT</title>
+<link rel="canonical" href="https://studiomonterroso.com/ENVOLT/">
 <script>
-  try { const m = localStorage.getItem("emtecsa.sistema.modo"); if (m === "claro" || m === "oscuro") document.documentElement.dataset.modo = m; else if (m === "auto") delete document.documentElement.dataset.modo; const t = localStorage.getItem("emtecsa.sistema.tema"); if (t && t !== "emtecsa" && /^[a-z]{2,20}$/.test(t)) document.documentElement.dataset.tema = t; const mc = document.querySelector('meta[name="theme-color"]'), bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(); if (mc && bg) mc.content = bg; } catch (e) {}
+(async () => {
+  const destino = "/ENVOLT/" + location.pathname.replace(/^\/EMTECSA\/?/i, "") + location.search + location.hash;
+  try {
+    if ("serviceWorker" in navigator) {
+      const l = await Promise.race([navigator.serviceWorker.getRegistrations(), new Promise(r => setTimeout(() => r([]), 1500))]);
+      await Promise.all(l.filter(x => /\/EMTECSA\/catalogo\//i.test(x.scope)).map(x => x.unregister()));
+      await Promise.all(l.filter(x => /\/EMTECSA\/sistema\//i.test(x.scope)).map(x => x.update().catch(() => {})));
+    }
+  } catch (e) {}
+  location.replace(destino);
+})();
 </script>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;background:#07111F;color:#fff;font:600 18px/1.5 "Plus Jakarta Sans",sans-serif;padding:24px}a{color:#C8A96A}</style>
 </head>
-<body>
-<div id="app" aria-live="polite"></div>
-<div class="avisos" role="status" aria-live="polite" data-avisos></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
-<script src="../emtecsa-ui.js"></script>
-<script src="../emtecsa-geo.js"></script>
-<script src="js/config.js"></script>
-<script src="../emtecsa-errores.js" data-origen="sistema" data-version="2026-11-18-6"></script>
-<script src="js/semilla.js"></script>
-<script src="js/datos.js"></script>
-<script src="js/datos-clientes.js"></script>
-<script src="js/datos-cotizaciones.js"></script>
-<script src="js/datos-obras.js"></script>
-<script src="js/datos-cobros.js"></script>
-<script src="js/simbolos.js"></script>
-<script src="js/datos-compras.js"></script>
-<script src="js/datos-planos.js"></script>
-<script src="js/datos-conteo.js"></script>
-<script src="js/datos-energuate.js"></script>
-<script src="js/datos-equipo.js"></script>
-<script src="js/datos-costos.js"></script>
-<script src="js/datos-tienda.js"></script>
-<script src="js/datos-docs.js"></script>
-<script src="js/datos-enlaces.js"></script>
-<script src="js/datos-seguimiento.js"></script>
-<script src="js/datos-finanzas.js"></script>
-<script src="js/datos-estimaciones.js"></script>
-<script src="js/datos-cambios.js"></script>
-<script src="js/datos-programacion.js"></script>
-<script src="js/datos-documentos.js"></script>
-<script src="js/datos-oportunidades.js"></script>
-<script src="js/datos-visitas.js"></script>
-<script src="js/datos-licitaciones.js"></script>
-<script src="js/cola.js"></script>
-<script src="js/rapido.js"></script>
-<script src="js/temas.js"></script>
-<script src="js/app.js"></script>
-<script src="js/clientes.js"></script>
-<script src="js/cotizaciones.js"></script>
-<script src="js/obras.js"></script>
-<script src="js/cobros.js"></script>
-<script src="js/finanzas.js"></script>
-<script src="js/lector-estados.js"></script>
-<script src="js/estados.js"></script>
-<script src="js/estimaciones.js"></script>
-<script src="js/cambios.js"></script>
-<script src="js/programacion.js"></script>
-<script src="js/documentos.js"></script>
-<script src="js/oportunidades.js"></script>
-<script src="js/visitas.js"></script>
-<script src="js/licitaciones.js"></script>
-<script src="js/compras.js"></script>
-<script src="js/detalle-trafo.js"></script>
-<script src="js/planos.js"></script>
-<script src="js/conteo.js"></script>
-<script src="js/tienda.js"></script>
-<script src="js/empresa.js"></script>
-<script src="js/propuesta-pdf.js"></script>
-<script src="js/cobros-pdf.js"></script>
-<script src="js/expediente.js"></script>
-<script src="js/constancia-pdf.js"></script>
-<script src="js/enlaces.js"></script>
-<script src="js/energuate-docs.js"></script>
-<script src="js/energuate.js"></script>
-<script src="js/equipo.js"></script>
-<script src="js/costos.js"></script>
-<script src="js/seguimiento.js"></script>
-<script src="js/perfil.js"></script>
-<script src="js/dev.js"></script>
-<script src="js/vista-previa.js"></script>
-<script src="js/ficha.js"></script>
-<script src="js/ortografia.js"></script>
-<script src="js/sello-foto.js"></script>
-</body>
+<body><p>Nos mudamos a ENVOLT.</p><p><a href="/ENVOLT/">Abrir la página nueva</a></p></body>
 </html>
