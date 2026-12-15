@@ -83,7 +83,7 @@ window.EMT_PERFIL = (() => {
 
   async function mudarAvisos() {
     const sb = clienteSb(); if (!sb || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || Notification.permission !== "granted") return;
-    const vieja = (await navigator.serviceWorker.getRegistrations()).find(x => /\/EMTECSA\/sistema\/$/.test(x.scope)); if (!vieja) return;
+    const vieja = (await navigator.serviceWorker.getRegistrations()).find(x => /\/(ENVOLT|EMTECSA)\/sistema\/$/.test(x.scope) && x.scope !== new URL("./", location.href).href); if (!vieja) return;
     const antes = await vieja.pushManager.getSubscription(); if (!antes) { await vieja.unregister(); return; }
     const ses = await sb.auth.getSession(); if (!ses.data || !ses.data.session) return;
     const reg = await navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready);

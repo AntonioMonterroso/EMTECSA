@@ -1,4 +1,4 @@
-const CACHE = "envolt-catalogo-v17";
+const CACHE = "envolt-catalogo-v18";
 const BASE = ["./", "index.html", "catalogo.css", "catalogo.js", "almacen.js", "ligado.js", "../sistema/js/config.js", "../envolt-geo.js", "../envolt-errores.js", "datos.js", "comprobante.js", "escena.js", "modelos.js", "ar.js", "vendor/jsm/exporters/USDZExporter.js", "vendor/jsm/libs/fflate.module.js", "vendor/jsm/utils/TextureUtils.js", "vendor/three.module.min.js", "vendor/RoomEnvironment.js", "iconos/icono-192.png", "../envolt-tokens.css", "../envolt-base.css", "../envolt-ui.js", "../logo/envolt-logo-blanco.svg", "../logo/envolt-icono.svg"];
 
 self.addEventListener("install", e => {

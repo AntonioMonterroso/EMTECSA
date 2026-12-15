@@ -151,7 +151,7 @@
   }
 
   if ("serviceWorker" in navigator && /^(https:|http:\/\/(localhost|127\.0\.0\.1))/.test(location.href)) {
-    addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+    addEventListener("load", () => { navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => {}); });
   }
 
   Object.assign(D, { subirPendientes: subir, pedirInstalar, appInstalada: yaInstalada });
