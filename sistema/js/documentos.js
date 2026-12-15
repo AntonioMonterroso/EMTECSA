@@ -80,7 +80,7 @@ window.EMT_DOCUMENTOS = (() => {
     ];
     const m = modal({
       titulo: `Documentos de la obra · ${o.numero}`, guardarTxt: "Bajar todo en una carpeta", soloUno: true,
-      cuerpo: `${puedeC || contrato ? `<section class="docs-s"><h3>Contrato</h3><div class="lista sin-chip">${contrato ? fila("file", `Contrato · <span class="nw">${esc(contrato.numero)}</span>`, `${chip(contrato)}${contrato.firma ? ` · ${esc(contrato.firma.nombre)}` : ""}`, btnAbrir(contrato)) : fila("file", "Contrato de obra", "Se llena solo con los datos de la obra y la propuesta", puedeC ? `<button class="s-btn suave-b chico" type="button" data-doc-nuevo="contrato">${ico("plus", 14)}Armar</button>` : "<span></span>")}</div></section>` : ""}
+      cuerpo: `${puedeC || contrato ? `<section class="docs-s"><h3>Contrato</h3><div class="lista sin-chip">${contrato ? fila("file", `Contrato · <span class="nw">${esc(contrato.numero)}</span>`, `${chip(contrato)}${contrato.firma ? ` · ${esc(contrato.firma.nombre)}` : ""}`, btnAbrir(contrato)) : D.CONTRATOS_EN_REVISION ? fila("file", "Contrato de obra", "Los contratos están en revisión legal. Por ahora no se pueden armar", `<span class="chip ambar">En revisión</span>`) : fila("file", "Contrato de obra", "Se llena solo con los datos de la obra y la propuesta", puedeC ? `<button class="s-btn suave-b chico" type="button" data-doc-nuevo="contrato">${ico("plus", 14)}Armar</button>` : "<span></span>")}</div></section>` : ""}
         <section class="docs-s"><h3>Órdenes de trabajo</h3>${ots.length ? `<div class="lista sin-chip">${ots.map(d => fila("users", `${esc(fCorta(d.programacion_fecha || d.fecha))} · <span class="nw">${esc(d.numero)}</span>`, `${chip(d)} · ${esc((d.datos.recursos || []).map(x => x.nombre).join(", ") || "Sin cuadrilla")}`, btnAbrir(d))).join("")}</div>` : `<p class="suave docs-vacio">Salen de la Programación: en el día que va una cuadrilla, toque su obra y «Orden de trabajo».</p>`}</section>
         <section class="docs-s"><h3>Acta de entrega</h3><div class="lista sin-chip">${acta ? fila("check", `Acta · <span class="nw">${esc(acta.numero)}</span>`, `${chip(acta)}${acta.firma ? ` · recibió ${esc(acta.firma.nombre)}` : ""}`, btnAbrir(acta)) : fila("check", "Acta de entrega", "Con lo instalado, las pruebas y la revisión de entrega; el cliente firma en el teléfono", puedeO ? `<button class="s-btn suave-b chico" type="button" data-doc-nuevo="acta">${ico("plus", 14)}Armar</button>` : "<span></span>")}</div></section>
         ${otros.length ? `<section class="docs-s"><h3>Lo demás de la obra</h3><div class="lista sin-chip">${otros.join("")}</div></section>` : ""}`,
@@ -197,7 +197,8 @@ window.EMT_DOCUMENTOS = (() => {
     const { modal, esc, ico, aviso, cerrarCapas } = A();
     const p = A().sesion().perfil;
     let d; try { d = await D.docObra(id); } catch (er) { aviso(er.message, "mal"); return; }
-    const puede = d.tipo === "contrato" ? D.puede(p, "registrarPago") || D.puede(p, "editarCotizacion") : D.puede(p, "editarObra");
+    const enRevision = d.tipo === "contrato" && D.CONTRATOS_EN_REVISION;
+    const puede = enRevision ? false : d.tipo === "contrato" ? D.puede(p, "registrarPago") || D.puede(p, "editarCotizacion") : D.puede(p, "editarObra");
     const recargar = async () => { if (alCambiar) await alCambiar(); };
     const btn = (k, i, t) => `<button class="s-btn suave-b" type="button" data-da="${k}">${ico(i, 15)}${t}</button>`;
     const extras = [];
@@ -212,14 +213,14 @@ window.EMT_DOCUMENTOS = (() => {
       extras.push(btn("pdf", "eye", "Ver PDF"), btn("papel", "check", "Firmó en papel"), btn("regresar", "pen", "Regresar a borrador"));
       principal = "Mandar otra vez"; accion = () => mandar(o, d, en, recargar);
     }
-    const desc = d.tipo === "contrato" ? (d.estado === "firmado" ? `Firmado por ${d.firma.nombre}${d.firma.puesto ? ", " + d.firma.puesto : ""}${d.firma.en === "enlace" ? " en su enlace" : ""}.` : d.estado === "enviado" ? "Está en el enlace del cliente, esperando su firma." : en ? "Borrador: el cliente todavía no lo ve." : "Borrador. La obra no tiene enlace aprobado; se puede imprimir y firmar en papel.")
+    const desc = d.tipo === "contrato" ? (d.estado === "firmado" ? `Firmado por ${d.firma.nombre}${d.firma.puesto ? ", " + d.firma.puesto : ""}${d.firma.en === "enlace" ? " en su enlace" : ""}.` : enRevision ? "" : d.estado === "enviado" ? "Está en el enlace del cliente, esperando su firma." : en ? "Borrador: el cliente todavía no lo ve." : "Borrador. La obra no tiene enlace aprobado; se puede imprimir y firmar en papel.")
       : d.tipo === "ot" ? `${fCorta(d.programacion_fecha)} · ${(d.datos.recursos || []).map(x => x.nombre).join(", ") || "sin cuadrilla programada"}${d.estado === "firmado" ? ` · recibió ${d.firma.nombre}` : ""}`
       : d.estado === "firmado" ? `Recibió ${d.firma.nombre}${d.firma.puesto ? ", " + d.firma.puesto : ""} el ${fCorta(d.firma.fecha)}.` : `Recibe ${(d.datos.recibe && d.datos.recibe.nombre) || "el cliente"}. Falta su firma.`;
     const m = modal({
       titulo: `${D.TIPOS_DOC_OBRA[d.tipo]} · ${d.numero}`, guardarTxt: principal, extra: extras.join(""), soloUno: true,
       quitar: !puede ? null : d.estado === "borrador" ? async () => { try { await D.quitarDocumento(d.id); cerrarCapas(); aviso("Documento quitado."); await recargar(); } catch (er) { aviso(er.message, "mal"); } } : d.estado !== "anulado" ? () => anular(d, recargar) : null,
       quitarTxt: d.estado === "borrador" ? "Quitar" : "Anular",
-      cuerpo: `<p class="est-estado"><span class="chip ${CHIP[d.estado]}">${esc(D.ESTADOS_DOC_OBRA[d.estado])}</span><span class="suave">${esc(desc)}</span></p>
+      cuerpo: `<p class="est-estado"><span class="chip ${CHIP[d.estado]}">${esc(D.ESTADOS_DOC_OBRA[d.estado])}</span><span class="suave">${esc(desc)}</span></p>${enRevision ? `<div class="nota-local">${ico("shield", 18)}<span style="display:block">Los contratos están en revisión legal. Por ahora solo se pueden ver: no se cambian, no se mandan y no se firman.</span></div>` : ""}
         ${d.tipo === "ot" && (d.datos.etapas || []).length ? `<p class="suave" style="margin:0;font-size:13.5px">Toca: ${esc(d.datos.etapas.map(e => e.nombre).join(", "))}${d.datos.sitio ? ` · ${esc(d.datos.sitio)}` : ""}</p>` : ""}`,
       alGuardar: async () => { await accion(); }
     });

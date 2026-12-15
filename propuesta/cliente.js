@@ -4,6 +4,7 @@
   const nube = !!(CFG.url && CFG.llave && window.supabase);
   const sb = nube ? window.supabase.createClient(CFG.url, CFG.llave, { auth: { persistSession: true, autoRefreshToken: false } }) : null;
   const token = decodeURIComponent(location.hash.slice(1)).trim();
+  const CONTRATOS_EN_REVISION = true;
   const verEquipo = new URLSearchParams(location.search).has("equipo");
   const raiz = document.getElementById("p");
   const MAS = {
@@ -243,9 +244,9 @@
   function estadoHTML() {
     const ap = R.aprobado;
     if (R.equipo) return `<div class="banda azul">${ico("eye", 17)}<span><b>Así la ve su cliente.</b> Esta visita no se cuenta.</span></div>`;
-    if (ap && !(R.est || []).some(s => s.estado === "enviada") && !(R.oc || []).some(s => s.estado === "enviada") && !(R.ct || []).some(s => s.estado === "enviado")) return "";
+    if (ap && !(R.est || []).some(s => s.estado === "enviada") && !(R.oc || []).some(s => s.estado === "enviada") && (CONTRATOS_EN_REVISION || !(R.ct || []).some(s => s.estado === "enviado"))) return "";
     if (R.estado === "borrador") return `<div class="banda ambar">${ico("alerta", 17)}<span><b>EMTECSA está ajustando esta propuesta.</b> Por ahora no se puede aprobar; le avisarán cuando esté lista.</span></div>`;
-    const pc = ap && (R.ct || []).find(s => s.estado === "enviado");
+    const pc = ap && !CONTRATOS_EN_REVISION && (R.ct || []).find(s => s.estado === "enviado");
     if (pc) return `<div class="banda azul est-banda">${ico("firma", 17)}<span><b>Tiene un contrato por firmar.</b> Contrato ${esc(pc.numero)}.</span><button class="e-btn e-btn-p" type="button" data-ct="${pc.id}">Leer</button></div>`;
     const po = ap && (R.oc || []).find(s => s.estado === "enviada");
     if (po) return `<div class="banda azul est-banda">${ico("firma", 17)}<span><b>Tiene una orden de cambio por aprobar.</b> ${esc(po.datos.tipo === "deductivo" ? "Se quitan" : "Se agregan")} ${esc(Q(po.datos.total))}.</span><button class="e-btn e-btn-p" type="button" data-oc="${po.id}">Revisar</button></div>`;
@@ -297,17 +298,18 @@
   function contratosHTML() {
     const l = R.ct || []; if (!R.aprobado || !l.length) return "";
     return `<section class="pc-caja est-c" id="contrato"><h2>Contrato</h2>
-      ${l.map(s => `<div class="est-f"><span class="pr-d"><b>Contrato de obra · <span class="nw">${esc(s.numero)}</span></b>${s.estado === "firmado" && s.firma ? `<small class="ok">Firmado por ${esc(s.firma.nombre)} · ${esc(fechaHora(s.firma.fecha))}</small>` : `<small>Léalo y fírmelo desde aquí.</small>`}</span><span class="est-der">${s.estado === "enviado" ? `<button class="e-btn e-btn-p" type="button" data-ct="${s.id}">${ico("firma", 17)}Leer y firmar</button>` : `<button class="e-btn" type="button" data-ct="${s.id}">Leer</button>`}</span></div>`).join("")}</section>`;
+      ${l.map(s => `<div class="est-f"><span class="pr-d"><b>Contrato de obra · <span class="nw">${esc(s.numero)}</span></b>${s.estado === "firmado" && s.firma ? `<small class="ok">Firmado por ${esc(s.firma.nombre)} · ${esc(fechaHora(s.firma.fecha))}</small>` : `<small>${CONTRATOS_EN_REVISION ? "Está en revisión. Le avisarán cuando lo pueda firmar." : "Léalo y fírmelo desde aquí."}</small>`}</span><span class="est-der">${s.estado === "enviado" && !CONTRATOS_EN_REVISION ? `<button class="e-btn e-btn-p" type="button" data-ct="${s.id}">${ico("firma", 17)}Leer y firmar</button>` : `<button class="e-btn" type="button" data-ct="${s.id}">Leer</button>`}</span></div>`).join("")}</section>`;
   }
   function verContrato(id) {
     const s = (R.ct || []).find(x => x.id === id); if (!s) return;
-    const puede = s.estado === "enviado" && !R.equipo;
+    const puede = s.estado === "enviado" && !R.equipo && !CONTRATOS_EN_REVISION;
     const texto = String((s.datos && s.datos.texto) || "").replace(/\{numero\}/g, s.numero);
     let firma = null;
     abrirHoja(`
       <div class="hoja-cab"><h2>Contrato · <span class="nw">${esc(s.numero)}</span></h2><button class="x" type="button" aria-label="Cerrar" data-cerrar>${ico("x", 18)}</button></div>
       <div class="ct-texto">${texto.split(/\n\s*\n/).map(p => `<p>${esc(p.trim())}</p>`).join("")}</div>
       ${s.estado === "firmado" && s.firma ? `<p class="escogio"><span>Firmado</span><b>${esc(s.firma.nombre)}${s.firma.puesto ? ", " + esc(s.firma.puesto) : ""} · ${esc(fechaHora(s.firma.fecha))}</b></p>` : ""}
+      ${s.estado === "enviado" && CONTRATOS_EN_REVISION ? `<p class="suave">Este contrato está en revisión. Le avisarán cuando lo pueda firmar.</p>` : ""}
       ${puede ? `<form data-f-ct novalidate>
         <label class="campo">Su nombre completo<input name="nombre" autocomplete="name" value="${esc((s.datos && s.datos.cliente_representante) || (R.datos.contacto ? R.datos.contacto.nombre : ""))}" required></label>
         <label class="campo"><span>Puesto <small>opcional</small></span><input name="puesto" autocomplete="organization-title" value="${esc((s.datos && s.datos.cliente_puesto) || "")}"></label>

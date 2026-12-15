@@ -113,6 +113,9 @@ En {ciudad}, el {fecha}, {empresa}, NIT {empresa_nit}, representada por {empresa
 
 Leído este acuerdo, las partes lo aceptan y firman en dos ejemplares, uno para cada parte.`;
   const CAMPOS = ["numero", "ciudad", "fecha", "empresa", "empresa_nit", "empresa_representante", "empresa_puesto", "cliente", "cliente_nit", "cliente_representante", "cliente_puesto", "trabajo", "en_sitio", "propuesta", "monto", "monto_letras", "con_iva", "anticipo", "forma_pago", "inicio", "plazo", "garantia", "empresa_direccion", "empresa_rep_dpi", "cliente_direccion", "cliente_rep_dpi", "alcance", "no_incluye", "anticipo_txt"];
+  const CONTRATOS_EN_REVISION = true;
+  const MSG_REVISION = "Los contratos están en revisión legal. Por ahora solo se pueden ver.";
+  const libre = tipo => { if (CONTRATOS_EN_REVISION && tipo === "contrato") throw new Error(MSG_REVISION); };
   const CLAVE_PL = { formal: "contrato_plantilla", informal: "contrato_plantilla_informal" };
   const BASE_PL = { formal: PLANTILLA, informal: PLANTILLA_INFORMAL };
 
@@ -128,6 +131,7 @@ Leído este acuerdo, las partes lo aceptan y firman en dos ejemplares, uno para 
     return (r.data && typeof r.data.valor === "string" && t(r.data.valor)) ? r.data.valor : base;
   }
   async function guardarPlantillaContrato(texto, tipo = "formal") {
+    libre("contrato");
     const cl = CLAVE_PL[tipo] || CLAVE_PL.formal;
     const v = t(texto); if (v.length < 50) throw new Error("El contrato quedó muy corto.");
     if (!nube) { const k = "emtecsa.sistema.cotizaciones"; let d = {}; try { d = JSON.parse(localStorage.getItem(k)) || {}; } catch (e) {} d.ajustes = d.ajustes || {}; d.ajustes[cl] = v; localStorage.setItem(k, JSON.stringify(d)); return; }
@@ -150,6 +154,7 @@ Leído este acuerdo, las partes lo aceptan y firman en dos ejemplares, uno para 
 
   async function guardarDocumento(obra, x0) {
     const tipo = NOMBRES[x0.tipo] ? x0.tipo : null; if (!tipo) throw new Error("Ese documento no existe.");
+    libre(tipo);
     const fila = { fecha: fechaO(x0.fecha) || hoy(), datos: x0.datos || {}, programacion_fecha: fechaO(x0.programacion_fecha), actualizado: new Date().toISOString() };
     if (x0.id) {
       const v = await doc(x0.id);
@@ -166,17 +171,17 @@ Leído este acuerdo, las partes lo aceptan y firman en dos ejemplares, uno para 
     if (!nube) { const d = leer(); Object.assign(d.docs.find(z => z.id === id), cambios, { actualizado: new Date().toISOString() }); escribir(d); return; }
     await ok(await sb.from("obra_documentos").update({ ...cambios, actualizado: new Date().toISOString() }).eq("id", id), "No se pudo guardar el documento.");
   }
-  async function mandarDocumento(id) { const x = await doc(id); if (x.estado === "borrador") await poner(id, { estado: "enviado" }); }
-  async function regresarDocumento(id) { const x = await doc(id); if (x.estado !== "enviado") throw new Error("Solo se regresa un documento que espera firma."); await poner(id, { estado: "borrador" }); }
+  async function mandarDocumento(id) { const x = await doc(id); libre(x.tipo); if (x.estado === "borrador") await poner(id, { estado: "enviado" }); }
+  async function regresarDocumento(id) { const x = await doc(id); libre(x.tipo); if (x.estado !== "enviado") throw new Error("Solo se regresa un documento que espera firma."); await poner(id, { estado: "borrador" }); }
   async function firmarDocumento(id, f) {
-    const x = await doc(id); if (x.estado === "firmado") throw new Error("Ya está firmado.");
+    const x = await doc(id); libre(x.tipo); if (x.estado === "firmado") throw new Error("Ya está firmado.");
     const n = t(f.nombre).replace(/\s+/g, " "); if (n.length < 3) throw new Error("Escriba el nombre de quien firma.");
     if (f.firma && !/^data:image\/png;base64,/.test(f.firma)) throw new Error("Falta la firma.");
     await poner(id, { estado: "firmado", firma: { nombre: n, puesto: t(f.puesto) || null, firma: f.firma || null, fecha: new Date().toISOString(), en: f.en || "sistema", por: t(f.por) || null } });
   }
-  async function anularDocumento(id, motivo) { if (!t(motivo)) throw new Error("Escriba por qué se anula."); await poner(id, { estado: "anulado", motivo_anulado: t(motivo) }); }
+  async function anularDocumento(id, motivo) { libre((await doc(id)).tipo); if (!t(motivo)) throw new Error("Escriba por qué se anula."); await poner(id, { estado: "anulado", motivo_anulado: t(motivo) }); }
   async function quitarDocumento(id) {
-    const x = await doc(id); if (x.estado !== "borrador") throw new Error("Solo se quita un documento en borrador.");
+    const x = await doc(id); libre(x.tipo); if (x.estado !== "borrador") throw new Error("Solo se quita un documento en borrador.");
     if (!nube) { const d = leer(); d.docs = d.docs.filter(z => z.id !== id); escribir(d); return; }
     await ok(await sb.from("obra_documentos").delete().eq("id", id), "No se pudo quitar el documento.");
   }
@@ -244,5 +249,5 @@ Leído este acuerdo, las partes lo aceptan y firman en dos ejemplares, uno para 
     };
   }
 
-  Object.assign(D, { TIPOS_DOC_OBRA: NOMBRES, ESTADOS_DOC_OBRA: ESTADOS, CAMPOS_CONTRATO: CAMPOS, PLANTILLA_CONTRATO: PLANTILLA, PLANTILLAS_CONTRATO: BASE_PL, plantillaContrato, guardarPlantillaContrato, documentosObra, docObra: doc, guardarDocumento, mandarDocumento, regresarDocumento, firmarDocumento, anularDocumento, quitarDocumento, datosContrato, llenarContrato: llenar, datosOT, datosActa });
+  Object.assign(D, { TIPOS_DOC_OBRA: NOMBRES, ESTADOS_DOC_OBRA: ESTADOS, CAMPOS_CONTRATO: CAMPOS, PLANTILLA_CONTRATO: PLANTILLA, PLANTILLAS_CONTRATO: BASE_PL, CONTRATOS_EN_REVISION, plantillaContrato, guardarPlantillaContrato, documentosObra, docObra: doc, guardarDocumento, mandarDocumento, regresarDocumento, firmarDocumento, anularDocumento, quitarDocumento, datosContrato, llenarContrato: llenar, datosOT, datosActa });
 })();
