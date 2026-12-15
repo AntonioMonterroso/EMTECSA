@@ -39,7 +39,7 @@ window.EMT_DEV = (() => {
   function reporte(x) {
     const f = d => new Date(d).toLocaleString("es-GT", { dateStyle: "medium", timeStyle: "short" });
     return [
-      `Error en el sistema de EMTECSA (${(TIPO[x.tipo] || TIPO.error)[0].toLowerCase()})`,
+      `Error en el sistema de ENVOLT (${(TIPO[x.tipo] || TIPO.error)[0].toLowerCase()})`,
       ``,
       `Mensaje: ${x.mensaje}`,
       `Dónde: ${ORIGEN[x.origen] || x.origen}`,
@@ -55,7 +55,7 @@ window.EMT_DEV = (() => {
       `Dónde falló en el código:`,
       x.pila || "(sin detalle)",
       ``,
-      `Archivos del sistema: EMTECSA/sistema/js, EMTECSA/catalogo y EMTECSA/propuesta.`,
+      `Archivos del sistema: ENVOLT/sistema/js, ENVOLT/catalogo y ENVOLT/propuesta.`,
       `Busca la causa, corrígela sin cambiar nada más y dime qué cambiaste y cómo probarlo.`
     ].filter(l => l !== null).join("\n");
   }
@@ -101,7 +101,7 @@ window.EMT_DEV = (() => {
 
   async function vista(v) {
     const { esc, ico } = A();
-    if (!puedeVer()) { v.innerHTML = `<div class="vacio"><h2>Sin acceso</h2><p>${sb ? "Esta parte la ve solo Desarrollo." : "Los errores se ven cuando la base de EMTECSA está conectada."}</p><a class="s-btn suave-b" href="#/hoy">Regresar a Hoy</a></div>`; return; }
+    if (!puedeVer()) { v.innerHTML = `<div class="vacio"><h2>Sin acceso</h2><p>${sb ? "Esta parte la ve solo Desarrollo." : "Los errores se ven cuando la base de ENVOLT está conectada."}</p><a class="s-btn suave-b" href="#/hoy">Regresar a Hoy</a></div>`; return; }
     v.innerHTML = `<div class="cuerpo"><div class="cab-v"><div><h1 class="t">Errores del sistema</h1><p class="desc">Lo que falló a cualquier usuario en el sistema, el catálogo o la página del cliente. Sin montos ni datos de clientes.</p></div></div><p class="suave" style="font-size:13.5px">Cargando…</p></div>`;
     ultimos = await leer();
     const recargar = () => A().quieto(() => vista(v));

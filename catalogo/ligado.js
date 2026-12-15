@@ -48,7 +48,7 @@ window.EMT_LIGADO = (() => {
         const linea = lineaPara(x), l = D.lineas.find(z => z.id === linea);
         const modelo = modeloDe(x.nombre, l && l.modelo);
         if (l && !l.modelo) l.modelo = modelo;
-        nuevos.push({ id: "s-" + x.codigo, linea, nombre: bonito(x.nombre), detalle: x.servicio ? "Servicio de EMTECSA, a cotizar según su obra." : "A cotizar según su obra.", modelo, modo: "cotizar", codigos: [x.codigo], unidad: x.unidad || null, ficha: [["Código", x.codigo], ...(x.unidad ? [["Unidad", x.unidad]] : []), ...(x.servicio ? [["Tipo", "Servicio"]] : [])], sistema: true });
+        nuevos.push({ id: "s-" + x.codigo, linea, nombre: bonito(x.nombre), detalle: x.servicio ? "Servicio de ENVOLT, a cotizar según su obra." : "A cotizar según su obra.", modelo, modo: "cotizar", codigos: [x.codigo], unidad: x.unidad || null, ficha: [["Código", x.codigo], ...(x.unidad ? [["Unidad", x.unidad]] : []), ...(x.servicio ? [["Tipo", "Servicio"]] : [])], sistema: true });
       });
     }
     D.productos.splice(0, D.productos.length, ...ORIG_P, ...nuevos);

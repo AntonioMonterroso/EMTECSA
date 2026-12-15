@@ -40,7 +40,7 @@ window.EMT_EXPEDIENTE = (() => {
     if (!activas.length) throw new Error("Escoja al menos una parte para el expediente.");
     const out = await PDFDocument.create();
     out.registerFontkit(window.fontkit);
-    out.setTitle(`Expediente ${c.numero}${cli ? " · " + cli.nombre : ""}`); out.setAuthor(emp.nombre || "EMTECSA"); out.setCreator("Sistema EMTECSA");
+    out.setTitle(`Expediente ${c.numero}${cli ? " · " + cli.nombre : ""}`); out.setAuthor(emp.nombre || "ENVOLT"); out.setCreator("Sistema ENVOLT");
     const F = { r: await out.embedFont(fuentes[0], { subset: true }), s: await out.embedFont(fuentes[1], { subset: true }), b: await out.embedFont(fuentes[2], { subset: true }), x: await out.embedFont(fuentes[3], { subset: true }) };
     const txt = (pg, t, x, y, { f = F.r, s = 10, c: col = COL.texto, der = false } = {}) => { const tt = String(t == null ? "" : t); pg.drawText(tt, { x: der ? x - f.widthOfTextAtSize(tt, s) : x, y, size: s, font: f, color: hex(col) }); };
 

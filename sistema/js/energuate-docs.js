@@ -31,7 +31,7 @@ window.EMT_EG_DOCS = (() => {
     let pg = null, y = 0;
     const txt = (t, xx, yy, { f = F.r, s = 9.5, c = "#0E1D33", der = false, cen = false } = {}) => { const tt = String(t == null ? "" : t); const w = f.widthOfTextAtSize(tt, s); pg.drawText(tt, { x: der ? xx - w : cen ? xx - w / 2 : xx, y: yy, size: s, font: f, color: hex(c) }); };
     let logo = null;
-    if (membrete) { try { const png = await window.EMT_PDF.base.svgAPng("../logo/emtecsa-logo.svg", 900); logo = await doc.embedPng(png); } catch (e) {} }
+    if (membrete) { try { const png = await window.EMT_PDF.base.svgAPng("../logo/envolt-logo.svg", 900); logo = await doc.embedPng(png); } catch (e) {} }
     const nueva = () => {
       pg = doc.addPage([W, H]); y = H - M;
       if (membrete) {
@@ -89,7 +89,7 @@ window.EMT_EG_DOCS = (() => {
 
   const v = (x, k) => (x.v[k] == null ? "" : String(x.v[k]));
   const obraN = x => (x.cot && x.cot.titulo) || x.o.titulo || "";
-  const empN = x => x.emp.razon_social || x.emp.nombre || "EMTECSA";
+  const empN = x => x.emp.razon_social || "EMTECSA";
 
   async function boleta(x) {
     const { doc, F, hex } = await pdfDesde("boleta-solicitante.pdf");

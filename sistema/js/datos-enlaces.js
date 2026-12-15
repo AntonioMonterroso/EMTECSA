@@ -34,7 +34,7 @@
       cliente: cli ? { nombre: cli.nombre, razon_social: cli.razon_social || null } : null,
       contacto: contacto ? { nombre: contacto.nombre, puesto: contacto.puesto || null } : null,
       sitio: sitio ? { nombre: sitio.nombre, lugar: [sitio.municipio, sitio.departamento].filter(Boolean).join(", ") || null } : null,
-      empresa: { nombre: emp.nombre || "EMTECSA", razon_social: emp.razon_social || null, nit: emp.nit || null, telefono: emp.telefono || null, correo: emp.correo || null, web: emp.web || null, ciudad: emp.ciudad || null, firma_nombre: emp.firma_nombre || null, firma_puesto: emp.firma_puesto || null },
+      empresa: { nombre: emp.nombre || "ENVOLT", razon_social: emp.razon_social || null, nit: emp.nit || null, telefono: emp.telefono || null, correo: emp.correo || null, web: emp.web || null, ciudad: emp.ciudad || null, firma_nombre: emp.firma_nombre || null, firma_puesto: emp.firma_puesto || null },
       partidas: k.partidas.filter(p => (es && es.hay) || p.incluida !== false).map(p => ({ d: p.descripcion, c: Number(p.cantidad), g: es && es.hay ? p.grupo || null : null })),
       cargos: (c.cargos || []).map(g => ({ d: String(g.descripcion || "").trim() })),
       tot: totDe(k),

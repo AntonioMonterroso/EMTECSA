@@ -46,7 +46,7 @@ window.EMT_SELLO = (() => {
   }
   async function cargarLogo() {
     if (logo) return logo;
-    try { const im = new Image(); im.src = "../logo/emtecsa-logo-blanco.svg"; await im.decode(); logo = im; } catch (e) { logo = null; }
+    try { const im = new Image(); im.src = "../logo/envolt-logo-blanco.svg"; await im.decode(); logo = im; } catch (e) { logo = null; }
     return logo;
   }
 

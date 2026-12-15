@@ -1,13 +1,13 @@
 "use strict";
-const VERSION = "emtecsa-2026-12-15-57";
+const VERSION = "envolt-sistema-2026-12-15-59";
 const BASE = [
   "./", "./index.html", "./manifest.webmanifest", "./css/sistema.css", "./css/temas.css", "./js/temas.js",
   "./js/config.js", "./js/semilla.js", "./js/datos.js", "./js/datos-clientes.js", "./js/datos-cotizaciones.js", "./js/datos-obras.js", "./js/datos-cobros.js", "./js/simbolos.js", "./js/datos-compras.js", "./js/datos-planos.js", "./js/cola.js", "./js/rapido.js", "./js/detalle-trafo.js", "./js/planos.js", "./js/datos-tienda.js", "./js/tienda.js", "./js/datos-docs.js", "./js/expediente.js", "./js/datos-enlaces.js", "./js/datos-conteo.js", "./js/conteo.js", "./js/datos-energuate.js", "./js/energuate-docs.js", "./js/energuate.js", "./js/datos-equipo.js", "./js/equipo.js", "./js/datos-costos.js", "./js/costos.js", "./js/datos-seguimiento.js", "./js/seguimiento.js", "./js/perfil.js", "./js/dev.js", "./js/vista-previa.js", "./js/ficha.js", "./js/ortografia.js", "./js/sello-foto.js", "./plantillas/dictamen-capacidad.xlsx", "./plantillas/dictamen-medida-centralizacion.xlsx", "./plantillas/derecho-de-paso.docx", "./plantillas/boleta-solicitante.pdf", "./plantillas/requisitos-licencia.pdf", "./js/constancia-pdf.js", "./js/enlaces.js", "./marcas/energuate.png", "./marcas/eegsa.png",
   "./js/app.js", "./js/clientes.js", "./js/cotizaciones.js", "./js/obras.js", "./js/cobros.js", "./js/finanzas.js", "./js/datos-finanzas.js", "./js/lector-estados.js", "./js/estados.js", "./js/estimaciones.js", "./js/datos-estimaciones.js", "./js/cambios.js", "./js/datos-cambios.js", "./js/programacion.js", "./js/datos-programacion.js", "./js/documentos.js", "./js/datos-documentos.js", "./js/oportunidades.js", "./js/datos-oportunidades.js", "./js/visitas.js", "./js/datos-visitas.js", "./js/licitaciones.js", "./js/datos-licitaciones.js", "./js/compras.js", "./js/empresa.js", "./js/propuesta-pdf.js", "./js/cobros-pdf.js",
   "./fuentes/PlusJakartaSans-Regular.ttf", "./fuentes/PlusJakartaSans-SemiBold.ttf", "./fuentes/PlusJakartaSans-Bold.ttf", "./fuentes/PlusJakartaSans-ExtraBold.ttf",
   "./iconos/icono-192.png", "./iconos/icono-512.png", "./iconos/apple-touch-icon.png",
-  "../emtecsa-tokens.css", "../emtecsa-base.css", "../emtecsa-ui.js", "../emtecsa-geo.js", "../emtecsa-errores.js",
-  "../logo/emtecsa-icono.svg", "../logo/emtecsa-logo.svg", "../logo/emtecsa-logo-blanco.svg",
+  "../envolt-tokens.css", "../envolt-base.css", "../envolt-ui.js", "../envolt-geo.js", "../envolt-errores.js",
+  "../logo/envolt-icono.svg", "../logo/envolt-logo.svg", "../logo/envolt-logo-blanco.svg",
   "../img/sistema-noche.jpg", "../img/lineas-luna.jpg", "../img/torre-luna-2.jpg", "../img/aisladores.jpg", "../img/torre-luna.jpg", "../img/subestacion-luces.jpg", "../img/torre-hora-azul.jpg", "../img/poste-noche.jpg", "../img/cables-negros.jpg"
 ];
 const LIBRERIAS = [
@@ -26,7 +26,7 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("emtecsa-") && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith("envolt-sistema-") || k.startsWith("emtecsa-")) && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", e => {
@@ -61,8 +61,8 @@ self.addEventListener("fetch", e => {
 
 self.addEventListener("push", e => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: "EMTECSA", cuerpo: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || "EMTECSA", { body: d.cuerpo || "", icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", tag: d.etiqueta || "emtecsa", renotify: true, data: { url: d.url || "./#/hoy" } }));
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: "ENVOLT", cuerpo: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || "ENVOLT", { body: d.cuerpo || "", icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", tag: d.etiqueta || "envolt", renotify: true, data: { url: d.url || "./#/hoy" } }));
 });
 
 self.addEventListener("notificationclick", e => {

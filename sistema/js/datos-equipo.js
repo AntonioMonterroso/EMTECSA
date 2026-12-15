@@ -22,7 +22,7 @@
     if (!nube) {
       const d = leer(), p = yo();
       const lista = d.usuarios.slice();
-      if (!lista.some(u => u.id === "prueba")) lista.unshift({ id: "prueba", nombre: "Daniel", correo: "prueba@emtecsa", rol: "gerencia", activo: true, aprobado: true, creado: null, yo: true });
+      if (!lista.some(u => u.id === "prueba")) lista.unshift({ id: "prueba", nombre: "Daniel", correo: "prueba@envolt", rol: "gerencia", activo: true, aprobado: true, creado: null, yo: true });
       return lista.map(u => ({ ...u, yo: u.id === "prueba" }));
     }
     const r = await sb.from("perfiles").select("id, nombre, correo, rol, activo, aprobado, creado").order("creado");

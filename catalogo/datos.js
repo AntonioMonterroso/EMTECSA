@@ -3,7 +3,7 @@ window.EMT_CATALOGO = {
   ivaIncluido: true,
 
   empresa: {
-    nombre: "EMTECSA",
+    nombre: "ENVOLT",
     lema: "Energía con respaldo",
     telefono: null,
     whatsapp: null,

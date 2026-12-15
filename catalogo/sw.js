@@ -1,12 +1,12 @@
-const CACHE = "emtecsa-catalogo-v16";
-const BASE = ["./", "index.html", "catalogo.css", "catalogo.js", "almacen.js", "ligado.js", "../sistema/js/config.js", "../emtecsa-geo.js", "../emtecsa-errores.js", "datos.js", "comprobante.js", "escena.js", "modelos.js", "ar.js", "vendor/jsm/exporters/USDZExporter.js", "vendor/jsm/libs/fflate.module.js", "vendor/jsm/utils/TextureUtils.js", "vendor/three.module.min.js", "vendor/RoomEnvironment.js", "iconos/icono-192.png", "../emtecsa-tokens.css", "../emtecsa-base.css", "../emtecsa-ui.js", "../logo/emtecsa-logo-blanco.svg", "../logo/emtecsa-icono.svg"];
+const CACHE = "envolt-catalogo-v17";
+const BASE = ["./", "index.html", "catalogo.css", "catalogo.js", "almacen.js", "ligado.js", "../sistema/js/config.js", "../envolt-geo.js", "../envolt-errores.js", "datos.js", "comprobante.js", "escena.js", "modelos.js", "ar.js", "vendor/jsm/exporters/USDZExporter.js", "vendor/jsm/libs/fflate.module.js", "vendor/jsm/utils/TextureUtils.js", "vendor/three.module.min.js", "vendor/RoomEnvironment.js", "iconos/icono-192.png", "../envolt-tokens.css", "../envolt-base.css", "../envolt-ui.js", "../logo/envolt-logo-blanco.svg", "../logo/envolt-icono.svg"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(BASE.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => (n.startsWith("envolt-catalogo-") || n.startsWith("emtecsa-")) && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", e => {
@@ -20,8 +20,8 @@ self.addEventListener("fetch", e => {
 
 self.addEventListener("push", e => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: "EMTECSA", cuerpo: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || "EMTECSA", { body: d.cuerpo || "", icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", tag: d.etiqueta || "emtecsa", data: { url: d.url || "../sistema/#/tienda" } }));
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: "ENVOLT", cuerpo: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || "ENVOLT", { body: d.cuerpo || "", icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", tag: d.etiqueta || "envolt", data: { url: d.url || "../sistema/#/tienda" } }));
 });
 
 self.addEventListener("notificationclick", e => {

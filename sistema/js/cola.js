@@ -134,7 +134,7 @@
 
   let instalar = null;
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); instalar = e; });
-  addEventListener("appinstalled", () => { instalar = null; A() && A().aviso("La app de EMTECSA quedó instalada."); });
+  addEventListener("appinstalled", () => { instalar = null; A() && A().aviso("La app de ENVOLT quedó instalada."); });
   const yaInstalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   const esIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   async function pedirInstalar() {
@@ -144,8 +144,8 @@
     modal({
       titulo: "Instalar en el teléfono", guardarTxt: "Entendido",
       cuerpo: esIphone()
-        ? `<ol class="pasos-inst"><li>Abra esta página en <b>Safari</b>.</li><li>Toque el botón <b>Compartir</b> ${ico("arrowR", 14)} abajo de la pantalla.</li><li>Escoja <b>Agregar a pantalla de inicio</b> y toque <b>Agregar</b>.</li></ol><p class="suave" style="font-size:13.5px">Queda el ícono de EMTECSA y abre sin la barra del navegador.</p>`
-        : `<ol class="pasos-inst"><li>Abra el menú del navegador (los tres puntos arriba a la derecha).</li><li>Toque <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li></ol><p class="suave" style="font-size:13.5px">Queda el ícono de EMTECSA y abre sin la barra del navegador.</p>`,
+        ? `<ol class="pasos-inst"><li>Abra esta página en <b>Safari</b>.</li><li>Toque el botón <b>Compartir</b> ${ico("arrowR", 14)} abajo de la pantalla.</li><li>Escoja <b>Agregar a pantalla de inicio</b> y toque <b>Agregar</b>.</li></ol><p class="suave" style="font-size:13.5px">Queda el ícono de ENVOLT y abre sin la barra del navegador.</p>`
+        : `<ol class="pasos-inst"><li>Abra el menú del navegador (los tres puntos arriba a la derecha).</li><li>Toque <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li></ol><p class="suave" style="font-size:13.5px">Queda el ícono de ENVOLT y abre sin la barra del navegador.</p>`,
       alGuardar: async () => cerrarCapas()
     });
   }

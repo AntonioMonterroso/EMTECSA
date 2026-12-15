@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>EMTECSA · Catálogo</title>
+<title>ENVOLT · Catálogo</title>
 <meta name="description" content="Media tensión, paneles solares, lámparas solares, motores y repuestos de generador. Lo acompañamos desde el pedido hasta la entrega.">
 <meta name="theme-color" content="#07111F">
 <meta property="og:type" content="website">
-<meta property="og:title" content="EMTECSA · Catálogo">
+<meta property="og:title" content="ENVOLT · Catálogo">
 <meta property="og:description" content="Media tensión, paneles solares, lámparas solares, motores y repuestos de generador. Lo acompañamos desde el pedido hasta la entrega.">
-<meta property="og:image" content="https://studiomonterroso.com/EMTECSA/img/compartir.jpg">
+<meta property="og:image" content="https://studiomonterroso.com/ENVOLT/img/compartir.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="../logo/emtecsa-icono.svg" type="image/svg+xml">
+<link rel="icon" href="../logo/envolt-icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="iconos/apple-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>html.cargando, html.cargando body { overflow: hidden; } .entrada { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: #07111F; transition: opacity 560ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear 560ms; } .entrada-logo { position: relative; width: clamp(297px, 59vw, 975px); opacity: 0; transition: opacity 260ms cubic-bezier(0.23, 1, 0.32, 1), transform 600ms cubic-bezier(0.23, 1, 0.32, 1); } .entrada-logo.visible { opacity: 1; } .entrada-logo img { display: block; width: 100%; height: auto; } .entrada-logo .base { opacity: 0.16; } .entrada-logo .lleno-marco { position: absolute; inset: 0; overflow: hidden; transform: translateX(-100%); will-change: transform; } .entrada-logo .lleno { transform: translateX(100%); will-change: transform; } .entrada.fuera { opacity: 0; visibility: hidden; }</style>
-<link rel="preload" href="../logo/emtecsa-logo-blanco.svg" as="image" type="image/svg+xml" fetchpriority="high">
+<link rel="preload" href="../logo/envolt-logo-blanco.svg" as="image" type="image/svg+xml" fetchpriority="high">
 <link rel="preload" href="img/portada-alta.webp" as="image" type="image/webp" media="(max-aspect-ratio: 85/100)" fetchpriority="high">
 <link rel="preload" href="img/portada-ancha.webp" as="image" type="image/webp" media="(min-aspect-ratio: 85/100)" fetchpriority="high">
 <link rel="preload" href="modelos/postes.glb" as="fetch" crossorigin="anonymous" fetchpriority="low">
@@ -44,14 +44,14 @@
 <link rel="modulepreload" href="vendor/jsm/lines/LineMaterial.js" fetchpriority="low">
 <link rel="modulepreload" href="vendor/jsm/lines/LineGeometry.js" fetchpriority="low">
 <link rel="modulepreload" href="vendor/jsm/lines/LineSegmentsGeometry.js" fetchpriority="low">
-<link rel="stylesheet" href="../emtecsa-tokens.css">
-<link rel="stylesheet" href="../emtecsa-base.css">
+<link rel="stylesheet" href="../envolt-tokens.css">
+<link rel="stylesheet" href="../envolt-base.css">
 <link rel="stylesheet" href="catalogo.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
-<script src="../emtecsa-ui.js"></script>
-<script src="../emtecsa-geo.js"></script>
+<script src="../envolt-ui.js"></script>
+<script src="../envolt-geo.js"></script>
 <script src="../sistema/js/config.js"></script>
-<script src="../emtecsa-errores.js" data-origen="catalogo" data-version="2026-11-18-6"></script>
+<script src="../envolt-errores.js" data-origen="catalogo" data-version="2026-11-18-6"></script>
 <script src="datos.js"></script>
 <script src="almacen.js"></script>
 <script src="ligado.js"></script>
@@ -60,7 +60,7 @@
 <script src="catalogo.js" defer></script>
 </head>
 <body>
-<div class="entrada" id="entrada" aria-hidden="true"><div class="entrada-logo"><img class="base" src="../logo/emtecsa-logo-blanco.svg" alt="" width="1720" height="276"><div class="lleno-marco"><img class="lleno" src="../logo/emtecsa-logo-blanco.svg" alt="" width="1720" height="276"></div></div></div>
+<div class="entrada" id="entrada" aria-hidden="true"><div class="entrada-logo"><img class="base" src="../logo/envolt-logo-blanco.svg" alt="" width="1720" height="276"><div class="lleno-marco"><img class="lleno" src="../logo/envolt-logo-blanco.svg" alt="" width="1720" height="276"></div></div></div>
 <script>
 (function () {
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -92,7 +92,7 @@
 
 <header class="barra" id="barra">
   <div class="ancho barra-in">
-    <div class="marca-fila"><a class="logo" href="#inicio" aria-label="EMTECSA, inicio"><img src="../logo/emtecsa-logo-blanco.svg" alt="EMTECSA" width="138" height="22"></a></div>
+    <div class="marca-fila"><a class="logo" href="#inicio" aria-label="ENVOLT, inicio"><img src="../logo/envolt-logo-blanco.svg" alt="ENVOLT" width="138" height="22"></a></div>
     <nav class="menu" aria-label="Secciones">
       <a href="#lineas">Lo que vendemos</a>
       <a href="#productos">Catálogo</a>
@@ -126,7 +126,7 @@
     <div class="ancho heroe-cap" data-cap="5"><span class="eti">Lámparas solares</span><p class="cap-t">Luz toda la noche,<br><span class="laton">sin pagar luz.</span></p><p class="cap-s">Para calles, parqueos y fincas, con panel y batería.</p><a class="e-btn" href="#productos" data-linea-ir="lamparas" data-i="arrow">Ver lámparas solares</a></div>
     <div class="ancho heroe-cap" data-cap="6"><span class="eti">Motores y generadores</span><p class="cap-t">Que nada<br><span class="laton">se detenga.</span></p><p class="cap-s">Motores, rebobinado y repuestos de generador.</p><a class="e-btn" href="#productos" data-linea-ir="motores" data-i="arrow">Ver motores y repuestos</a></div>
     <div class="ancho heroe-cap" data-cap="3"><span class="eti">De punta a punta</span><p class="cap-t">Hasta donde<br><span class="laton">llegue su obra.</span></p><a class="e-btn e-btn-p" href="#productos" data-i="arrow">Ver catálogo</a></div>
-    <div class="heroe-marca" aria-hidden="true"><img src="../logo/emtecsa-logo-blanco.svg" alt=""><span>Energía con respaldo</span></div>
+    <div class="heroe-marca" aria-hidden="true"><img src="../logo/envolt-logo-blanco.svg" alt=""><span>Energía con respaldo</span></div>
     <div class="ancho heroe-in">
       <h1 class="heroe-t" id="t-heroe"><span class="palabra"><span>Energía</span></span> <span class="palabra"><span>con</span></span> <span class="palabra"><span class="laton">respaldo.</span></span></h1>
       <p class="heroe-sub aparece" style="--d:4">Media tensión, paneles y lámparas solares, motores y repuestos de generador. Lo acompañamos desde el pedido hasta la entrega.</p>
@@ -202,9 +202,9 @@
 <footer class="cierre">
   <img class="cierre-foto" src="../img/cierre-noche.jpg" alt="" loading="lazy" decoding="async">
   <div class="ancho">
-    <p class="cierre-logo revela"><img src="../logo/emtecsa-logo-blanco.svg" alt="EMTECSA" loading="lazy"></p>
+    <p class="cierre-logo revela"><img src="../logo/envolt-logo-blanco.svg" alt="ENVOLT" loading="lazy"></p>
     <div class="pie-datos" id="pie-datos"></div>
-    <p class="cierre-pie"><span>Energía con respaldo. © <span id="anio"></span> EMTECSA. Fotos provisionales de Unsplash.</span><span>Monterroso Dev Studio</span></p>
+    <p class="cierre-pie"><span>Energía con respaldo. © <span id="anio"></span> ENVOLT. Fotos provisionales de Unsplash.</span><span>Monterroso Dev Studio</span></p>
   </div>
 </footer>
 

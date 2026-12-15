@@ -106,7 +106,7 @@ window.EMT_SEGUIMIENTO = (() => {
       if (e.target.closest("[data-seg-ext]")) { if (ctx.sucio()) { aviso("Guarde primero los cambios de la cotización.", "mal"); return; } extender(c, s, ctx); return; }
       if (e.target.closest("[data-seg-wa]")) {
         const url = enlace && enlace.activo ? D.urlEnlace(enlace.token) : "";
-        const txt = `Buenos días${per.nombre ? ", " + per.nombre.split(" ")[0] : ""}. Le escribo de ${emp.nombre || "EMTECSA"} por la propuesta ${c.numero}${c.titulo ? " (" + c.titulo + ")" : ""}.${url ? " Aquí la puede ver y aprobar: " + url : ""} ¿Tuvo oportunidad de revisarla?`;
+        const txt = `Buenos días${per.nombre ? ", " + per.nombre.split(" ")[0] : ""}. Le escribo de ${emp.nombre || "ENVOLT"} por la propuesta ${c.numero}${c.titulo ? " (" + c.titulo + ")" : ""}.${url ? " Aquí la puede ver y aprobar: " + url : ""} ¿Tuvo oportunidad de revisarla?`;
         window.open(`https://wa.me/${per.tel}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
         editarContacto(c, null, s, ctx.recargarSeg, "whatsapp");
       }

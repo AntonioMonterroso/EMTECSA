@@ -8,7 +8,24 @@ window.EMT_PLANOS = (() => {
   const LINEAS_PALETA = [["mt3f", "3F media tensión"], ["mt2f", "2F media tensión"], ["mt1f", "1F media tensión"], ["bt", "Baja tensión"], ["triplex", "Triplex No. 2"], ["at69", "Alta tensión 69 kV"], ["cerco", "Cerco o lindero"], ["zanjon", "Zanjón o quebrada"], ["camino", "Camino"]];
   const HERR = [["mover", "Mover", "map"], ["simbolo", "Símbolo", "plus"], ["linea", "Línea", "cable"], ["texto", "Texto", "pen"]];
   const MES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
-  let est = { herr: "mover", simbolo: "poste9_pr", linea: { t: "mt1f", e: "proyectado" }, sel: null, desde: null };
+  let est = { herr: "mover", simbolo: "poste9_pr", linea: { t: "mt1f", e: "proyectado" }, sel: null, desde: null, unir: true, ult: null };
+  const MOVIL = "(max-width: 760px), (max-height: 500px) and (pointer: coarse)";
+  const esPoste = s => /^(poste|tubo|caja_deriv)/.test(s);
+  const TRAZO = {
+    deshacer: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    todo: '<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    gps: '<path d="M2 12h3M19 12h3M12 2v3M12 19v3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/>',
+    mas: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
+  };
+  const tr = (n, w = 20) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRAZO[n]}</svg>`;
+  function aUTM(lat, lng, zonaFija) {
+    const zona = zonaFija || Math.floor((lng + 180) / 6) + 1, a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, e2 = f * (2 - f), ep = e2 / (1 - e2);
+    const g = Math.PI / 180, fi = lat * g, dl = (lng - ((zona - 1) * 6 - 180 + 3)) * g, sn = Math.sin(fi), cs = Math.cos(fi), t = Math.tan(fi) ** 2, c = ep * cs * cs, A1 = cs * dl, N = a / Math.sqrt(1 - e2 * sn * sn);
+    const M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * fi - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * fi) + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * fi) - (35 * e2 ** 3 / 3072) * Math.sin(6 * fi));
+    const e = k0 * N * (A1 + (1 - t + c) * A1 ** 3 / 6 + (5 - 18 * t + t * t + 72 * c - 58 * ep) * A1 ** 5 / 120) + 500000;
+    const n = k0 * (M + N * Math.tan(fi) * (A1 * A1 / 2 + (5 - t + 9 * c + 4 * c * c) * A1 ** 4 / 24 + (61 - 58 * t + t * t + 600 * c - 330 * ep) * A1 ** 6 / 720)) + (lat < 0 ? 10000000 : 0);
+    return { z: `${zona} ${"CDEFGHJKLMNPQRSTUVWX"[Math.max(0, Math.min(19, Math.floor((lat + 80) / 8)))]}`, e: Math.round(e), n: Math.round(n) };
+  }
   const x2 = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const n2 = n => (Math.round(n * 100) / 100).toFixed(2);
 
@@ -160,7 +177,7 @@ window.EMT_PLANOS = (() => {
   }
   async function logosDe(mc) {
     const out = {};
-    try { out.emp = await aDataUrl("../logo/emtecsa-logo.svg"); } catch (e) {}
+    try { out.emp = await aDataUrl("../logo/envolt-logo.svg"); } catch (e) {}
     return out;
   }
 
@@ -169,7 +186,7 @@ window.EMT_PLANOS = (() => {
     const svgs = hojas(d, mc, await logosDe(mc));
     await window.EMT_PDF.base.preparar();
     const doc = await window.PDFLib.PDFDocument.create();
-    doc.setTitle(nombre); doc.setCreator("Sistema EMTECSA");
+    doc.setTitle(nombre); doc.setCreator("Sistema ENVOLT");
     for (const svg of svgs) {
       const img = new Image();
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -188,7 +205,7 @@ window.EMT_PLANOS = (() => {
 
   function machoteInicial(base) {
     const hoy = new Date();
-    return { proyecto: "Proyecto introducción energía eléctrica", titulo: "Planta de distribución", subtitulo: "Proyectado", servicio: "120V", tension: "13.8 kV", fecha: `${MES[hoy.getMonth()]} ${hoy.getFullYear()}`, escala: "Indicada", dimensiones: "Mts.", formato: "1/1", levanto: "EMTECSA", mods: [], ...base };
+    return { proyecto: "Proyecto introducción energía eléctrica", titulo: "Planta de distribución", subtitulo: "Proyectado", servicio: "120V", tension: "13.8 kV", fecha: `${MES[hoy.getMonth()]} ${hoy.getFullYear()}`, escala: "Indicada", dimensiones: "Mts.", formato: "1/1", levanto: "ENVOLT", mods: [], ...base };
   }
 
   async function datosBase(tipo, id) {
@@ -221,22 +238,44 @@ window.EMT_PLANOS = (() => {
     const puede = D.puede(A().sesion().perfil, "editarPlano");
     const [catC, cfgC] = tipo === "cot" ? await Promise.all([D.catalogo(), D.ajustesConteo()]) : [null, null];
     await DT().preparar();
-    est.sel = null; est.desde = null;
+    est.sel = null; est.desde = null; est.ult = null;
+    const mq = matchMedia(MOVIL);
+    let movil = mq.matches;
+    if (puede && movil && !d.elementos.length) est.herr = "simbolo";
     let vb = d.vista || null, guardando = null, buscaS = "";
     v.innerHTML = `
-      <div class="cuerpo plano-v">
+      <div class="cuerpo plano-v${movil ? " movil" : ""}">
         <a class="volver" href="${info.volver}">${ico("chev", 16, 2.2)}${esc(info.titulo)}</a>
-        <div class="cab-v"><div><h1 class="t">Plano</h1></div><div class="fila-b"><span class="guardado" data-pl-est>Todo guardado</span>${tipo === "cot" ? `<button class="s-btn suave-b" type="button" data-conteo-pl>${ico("layers", 15)}Conteo</button>` : ""}<button class="s-btn suave-b" type="button" data-hoja>${ico("eye", 15)}Ver la hoja</button><button class="e-btn e-btn-salida" type="button" data-pl-pdf>${ico("download", 15)}PDF tabloide</button></div></div>
-        ${puede ? `<div class="pl-herr" role="toolbar" aria-label="Herramientas">${HERR.map(([k, n, i]) => `<button type="button" data-herr="${k}" aria-pressed="${est.herr === k}">${ico(i, 16)}<span>${n}</span></button>`).join("")}<span class="esp"></span><button type="button" data-zoom="-1" aria-label="Alejar">−</button><button type="button" data-zoom="1" aria-label="Acercar">+</button><button type="button" data-encajar aria-label="Ver todo">${ico("layers", 16)}</button></div>` : ""}
+        <div class="cab-v"><div><h1 class="t">Plano</h1><small class="pl-sub">${esc(info.titulo)}</small></div><div class="fila-b"><span class="guardado" data-pl-est>Todo guardado</span>${tipo === "cot" ? `<button class="s-btn suave-b" type="button" data-conteo-pl>${ico("layers", 15)}Conteo</button>` : ""}<button class="s-btn suave-b" type="button" data-hoja>${ico("eye", 15)}Ver la hoja</button><button class="e-btn e-btn-salida" type="button" data-pl-pdf>${ico("download", 15)}PDF tabloide</button><button class="pl-mas" type="button" data-pl-mas aria-label="Más opciones del plano">${tr("mas", 22)}</button></div></div>
+        ${puede ? `<div class="pl-herr" role="toolbar" aria-label="Herramientas">${HERR.map(([k, n, i]) => `<button type="button" data-herr="${k}" aria-pressed="${est.herr === k}">${ico(i, 16)}<span>${n}</span></button>`).join("")}<span class="esp"></span><button type="button" data-zoom="-1" aria-label="Alejar">−</button><button type="button" data-zoom="1" aria-label="Acercar">+</button><button type="button" data-encajar aria-label="Ver todo">${ico("layers", 16)}</button></div>` : `<div class="pl-herr" role="toolbar" aria-label="Acercar el plano"><span class="esp"></span><button type="button" data-zoom="-1" aria-label="Alejar">−</button><button type="button" data-zoom="1" aria-label="Acercar">+</button><button type="button" data-encajar aria-label="Ver todo">${ico("layers", 16)}</button></div>`}
         <div class="pl-ayuda" data-pl-ayuda></div>
-        <div class="pl-lienzo"><svg data-lienzo xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg><div class="pl-norte" aria-hidden="true"><svg viewBox="-20 -20 40 40">${S.P.norte.svg()}</svg></div></div>
+        <div class="pl-lienzo"><svg data-lienzo xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg><div class="pl-norte" aria-hidden="true"><svg viewBox="-20 -20 40 40">${S.P.norte.svg()}</svg></div><div class="pl-mira" data-mira hidden aria-hidden="true"><svg viewBox="-30 -30 60 60" width="60" height="60"><circle r="13"/><path d="M0-28V-6M0 6V28M-28 0H-6M6 0H28"/></svg></div><div class="pl-flota">${puede ? `<button type="button" data-deshacer aria-label="Deshacer" disabled>${tr("deshacer")}</button>` : ""}<button type="button" data-zoom="1" aria-label="Acercar">+</button><button type="button" data-zoom="-1" aria-label="Alejar">−</button><button type="button" data-encajar aria-label="Ver todo el plano">${tr("todo")}</button></div></div>
+        <div class="pl-panel" data-pl-panel></div>
         <div data-pl-props></div>
-        <details class="caja plegable pl-mach" data-pl="machote" open><summary><span class="pl-t"><h2>Machote</h2><span class="suave">Sale abajo de cada hoja</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo"><div class="mach-vista" data-mach-vista></div><div data-mach-form></div><div data-dt-form></div></div></details>
+        <details class="caja plegable pl-mach" data-pl="machote" open><summary><span class="pl-t"><h2>Machote</h2><span class="suave">Sale abajo de cada hoja</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo"><div class="pl-mach-x"><b>Datos del plano</b><button class="s-btn lleno chico" type="button" data-mach-cerrar>Listo</button></div><div class="mach-vista" data-mach-vista></div><div data-mach-form></div><div data-dt-form></div></div></details>
       </div>`;
     const svg = $("[data-lienzo]", v), props = $("[data-pl-props]", v), ayuda = $("[data-pl-ayuda]", v);
     const encajar = () => { const b = limites(d); const r = svg.getBoundingClientRect(); const asp = r.width / Math.max(1, r.height); let w = b.w, h = b.h; if (w / h < asp) w = h * asp; else h = w / asp; vb = { x: b.x + b.w / 2 - w / 2, y: b.y + b.h / 2 - h / 2, w, h }; };
     if (!vb) encajar();
+    const foto = () => JSON.stringify([d.elementos, d.lineas, d.textos, d.sig, d.ref || null]);
+    const pila = [];
+    let previo = foto(), ultCambio = 0;
+    const anotar = () => {
+      const f = foto(); if (f === previo) return;
+      const t = Date.now(), sigue = t - ultCambio < 900 && /^(input|textarea)$/i.test((document.activeElement || {}).tagName || "");
+      if (!sigue || !pila.length) { pila.push(previo); if (pila.length > 60) pila.shift(); }
+      previo = f; ultCambio = t; botonDeshacer();
+    };
+    const botonDeshacer = () => { const b = $("[data-deshacer]", v); if (b) b.disabled = !pila.length; };
+    const deshacer = () => {
+      if (!pila.length) return;
+      previo = pila.pop(); const [el, ln, tx, sig, rf] = JSON.parse(previo);
+      d.elementos = el; d.lineas = ln; d.textos = tx; d.sig = sig; if (rf) d.ref = rf; else delete d.ref;
+      est.sel = null; est.desde = el.some(x => x.id === est.desde) ? est.desde : null; est.ult = null; ultCambio = 0;
+      botonDeshacer(); marcar(); pintar(); pintarProps(); pintarPanel();
+    };
     const marcar = () => {
+      anotar();
       const s2 = $("[data-pl-est]", v); s2.textContent = "Guardando…"; s2.className = "guardado sin";
       clearTimeout(guardando);
       guardando = setTimeout(async () => { try { d.vista = vb; await D.guardarPlano(tipo, id, d, mc); s2.textContent = "Todo guardado"; s2.className = "guardado"; } catch (err) { s2.textContent = "No se guardó"; aviso(err.message, "mal"); } }, 700);
@@ -249,14 +288,105 @@ window.EMT_PLANOS = (() => {
       let grid = "";
       for (let x = Math.floor(vb.x / paso) * paso; x < vb.x + vb.w; x += paso) grid += `<line x1="${x}" y1="${vb.y}" x2="${x}" y2="${vb.y + vb.h}" stroke="#E6EAEF" stroke-width="${vb.w / 900}"/>`;
       for (let y = Math.floor(vb.y / paso) * paso; y < vb.y + vb.h; y += paso) grid += `<line x1="${vb.x}" y1="${y}" x2="${vb.x + vb.w}" y2="${y}" stroke="#E6EAEF" stroke-width="${vb.w / 900}"/>`;
-      svg.innerHTML = `<rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="#fff"/>${grid}${dibujo(d, { editor: true, sel: est.sel, desde: est.desde })}`;
+      svg.innerHTML = `<rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="#fff"/>${grid}${dibujo(d, { editor: true, sel: est.sel, desde: est.desde })}${guia()}`;
+      pintarDist();
       const msg = { mover: "Toque un símbolo, una línea o un texto para editarlo. Arrastre para moverlo; arrastre el fondo para recorrer el plano.", simbolo: `Toque el plano para poner: <b>${esc(S.P[est.simbolo].n)}${S.P[est.simbolo].e ? " " + S.P[est.simbolo].e : ""}</b>. <button class="s-link" type="button" data-paleta>Cambiar símbolo</button>`, linea: `${est.desde ? "Ahora toque el poste donde termina" : "Toque el poste donde empieza"} la línea: <b>${esc(S.L[est.linea.t].n)} ${S.L[est.linea.t].color ? "" : est.linea.e}</b>. Tocar el fondo pone un punto de quiebre. <button class="s-link" type="button" data-paleta-l>Cambiar línea</button>`, texto: "Toque el plano donde va el texto." };
       ayuda.innerHTML = puede ? msg[est.herr] : "Vista del plano.";
     };
     const mundo = (cx, cy) => { const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy; const r = pt.matrixTransform(svg.getScreenCTM().inverse()); return [r.x, r.y]; };
     const nuevoId = () => d.sig++;
+    const centro = () => [vb.x + vb.w / 2, vb.y + vb.h / 2];
+    const ultimo = () => { const l = d.elementos.filter(e => esPoste(e.s)); return l.find(e => e.id === est.ult) || l[l.length - 1] || null; };
+    const encadena = () => movil && puede && est.herr === "simbolo" && est.unir && esPoste(est.simbolo) && ultimo();
+    const tramo = () => { const u = encadena(); if (!u) return null; const [ax, ay] = pos(d, u), [bx, by] = centro(); return { u, ax, ay, bx, by, m: Math.hypot(bx - ax, by - ay) }; };
+    const guia = () => { const t = tramo(); return t ? `<line x1="${t.ax}" y1="${t.ay}" x2="${t.bx}" y2="${t.by}" stroke="#8A6A22" stroke-width="${vb.w / 220}" stroke-dasharray="${vb.w / 55} ${vb.w / 80}"/>` : ""; };
+    const pintarDist = () => { const b = $("[data-dist] b", v), t = b && tramo(); if (t) b.textContent = `${n2(t.m)} m`; };
+    const centrar = (x, y) => { vb = { ...vb, x: x - vb.w / 2, y: y - vb.h / 2 }; };
+    const pintarPanel = () => {
+      const box = $("[data-pl-panel]", v), mira = $("[data-mira]", v);
+      const conMira = movil && puede && (est.herr === "simbolo" || est.herr === "texto");
+      mira.hidden = !conMira;
+      if (!movil) { box.innerHTML = ""; return; }
+      if (!puede) { box.innerHTML = `<p class="pl-nota">Acerque con dos dedos. Arrastre para recorrer el plano.</p>`; return; }
+      if (est.herr === "mover") { box.innerHTML = `<p class="pl-nota">${d.elementos.length ? "Toque un poste, una línea o un texto para editarlo." : "El plano está vacío. Toque Símbolo para empezar."}</p>`; return; }
+      if (est.herr === "texto") { box.innerHTML = `<div class="pl-dos"><button class="s-btn lleno" type="button" data-poner>Poner texto aquí</button></div>`; return; }
+      const L2 = S.L[est.linea.t], nomL = `${(LINEAS_PALETA.find(x => x[0] === est.linea.t) || [0, L2.n])[1]}${L2.color ? "" : " · " + est.linea.e}`;
+      if (est.herr === "linea") {
+        box.innerHTML = `<button class="pl-elige" type="button" data-paleta-l><svg viewBox="-24 -6 48 12" width="48" height="14" aria-hidden="true">${S.trazo(est.linea.t, est.linea.e, -22, 0, 22, 0)}</svg><span>${esc(nomL)}</span><em>Cambiar</em></button>
+          <div class="pl-linea"><span>${est.desde ? "Toque el siguiente poste" : "Toque el poste donde empieza"}</span>${est.desde ? `<button class="s-btn suave-b" type="button" data-fin-linea>Terminar línea</button>` : ""}</div>`;
+        return;
+      }
+      const P2 = S.P[est.simbolo], puedeUnir = esPoste(est.simbolo);
+      box.innerHTML = `<button class="pl-elige" type="button" data-paleta>${S.icono(["p", est.simbolo], 44)}<span>${esc(P2.n)}${P2.e ? " · " + P2.e : ""}</span><em>Cambiar</em></button>
+        ${puedeUnir ? `<div class="pl-unir"><button type="button" role="switch" aria-checked="${est.unir}" data-unir><i></i><span>Unir los postes</span></button>${encadena() ? `<button class="pl-dist" type="button" data-dist aria-label="Escribir los metros exactos"><b></b>${ico("pen", 13)}</button>` : ""}</div>` : ""}
+        <div class="pl-dos"><button class="s-btn suave-b" type="button" data-gps>${tr("gps", 18)}Mi ubicación</button><button class="s-btn lleno" type="button" data-poner>Poner aquí</button></div>`;
+      pintarDist();
+    };
+    const ponerSimbolo = (x, y, extra = {}) => {
+      const n = { id: d.sig, s: est.simbolo, x, y, rot: 0, ...extra };
+      const u = encadena();
+      if (movil && esPoste(n.s)) {
+        const [nx, ny] = pos(d, n), cerca2 = d.elementos.find(e => { if (!esPoste(e.s)) return false; const [ex, ey] = pos(d, e); return Math.hypot(ex - nx, ey - ny) < 0.5; });
+        if (cerca2) { aviso(`Ahí ya está ${cerca2.cod || "un poste"}. Mueva el plano hasta el siguiente.`, "mal"); return null; }
+      }
+      nuevoId();
+      if (/^poste/.test(n.s)) n.cod = `P-${String(d.elementos.filter(z => /^poste/.test(z.s)).length).padStart(2, "0")}`;
+      d.elementos.push(n);
+      if (u) d.lineas.push({ id: nuevoId(), t: est.linea.t, e: est.linea.e, a: u.id, b: n.id, verM: true });
+      if (esPoste(n.s)) est.ult = n.id;
+      est.sel = movil ? null : "e" + n.id;
+      marcar(); pintar(); pintarProps(); pintarPanel();
+      return n;
+    };
+    const ponerTexto = (x, y) => { const n = { id: nuevoId(), x, y, txt: "Texto", c: "n", tam: 1 }; d.textos.push(n); est.sel = "t" + n.id; props.classList.add("abierto"); marcar(); pintar(); pintarProps(); setTimeout(() => { const ta = props.querySelector('[data-t="txt"]'); ta && (ta.focus(), ta.select()); }, 30); };
+    const metrosExactos = () => {
+      const t = tramo(); if (!t) return;
+      modal({ titulo: "Metros exactos", guardarTxt: "Poner poste", cuerpo: `<label class="f-campo">Distancia desde ${esc(t.u.cod || "el poste anterior")}<input name="m" inputmode="decimal" autocomplete="off" value="${n2(t.m)}"><small>El poste queda hacia donde apunta la mira, a esa distancia.</small></label>`,
+        alAbrir: f => { const i = f.querySelector("input"); i.focus(); i.select(); },
+        alGuardar: async f => {
+          const m = Number(String(f.querySelector("input").value).replace(/,/g, "").trim());
+          if (!(m > 0)) throw new Error("Escriba los metros, por ejemplo 42.50.");
+          const ux = t.m > 0.01 ? (t.bx - t.ax) / t.m : 1, uy = t.m > 0.01 ? (t.by - t.ay) / t.m : 0, x = t.ax + ux * m, y = t.ay + uy * m;
+          cerrarCapas(); centrar(x, y); ponerSimbolo(x, y);
+        } });
+    };
+    const ponerConGPS = (b, destino) => {
+      if (!navigator.geolocation) { aviso("Este teléfono no da la ubicación.", "mal"); return; }
+      b.disabled = true; const antes = b.innerHTML; b.textContent = "Ubicando…";
+      const fin = () => { b.disabled = false; b.innerHTML = antes; };
+      navigator.geolocation.getCurrentPosition(g => {
+        fin(); if (!svg.isConnected) return;
+        const otro = d.elementos.find(e => e !== destino && e.utm && e.utm.e != null && e.utm.n != null), zona = otro ? parseInt(otro.utm.z, 10) || null : null;
+        const utm = aUTM(g.coords.latitude, g.coords.longitude, zona), [cx, cy] = centro();
+        const el = destino ? d.elementos.find(e => e.id === destino.id) : !d.ref ? d.elementos.find(e => { if (!esPoste(e.s)) return false; const [ex, ey] = pos(d, e); return Math.hypot(ex - cx, ey - cy) < 0.5; }) : null;
+        if (destino && !el) return;
+        let n = el;
+        if (el) { const [ex, ey] = pos(d, el); if (!d.ref) d.ref = { e: utm.e - ex, n: utm.n + ey }; el.utm = utm; el.verUtm = true; marcar(); }
+        else { const sinRef = !d.ref; if (sinRef) d.ref = { e: utm.e - cx, n: utm.n + cy }; n = ponerSimbolo(utm.e - d.ref.e, d.ref.n - utm.n, { utm, verUtm: true }); if (!n) { if (sinRef) delete d.ref; return; } }
+        const [x, y] = pos(d, n); if (!destino) centrar(x, y); pintar(); pintarProps(); pintarPanel(); marcarVista();
+        const pm = Math.round(g.coords.accuracy || 0), q = n.cod || "El símbolo";
+        aviso(pm > 15 ? `${q} quedó con coordenadas, pero el GPS puede fallar unos ${pm} m. Revíselas.` : `${q} quedó con sus coordenadas. Margen del GPS: ${pm} m.`, pm > 15 ? "mal" : undefined);
+      }, er => { fin(); aviso(er.code === 1 ? "Dé permiso de ubicación a esta página para usar el GPS." : "No se encontró la ubicación. Pruebe al aire libre.", "mal"); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    };
+    const masOpciones = () => {
+      const ops = [["[data-hoja]", "eye", "Ver la hoja"], ["[data-pl-pdf]", "download", "PDF tabloide"], ["[data-conteo-pl]", "layers", "Conteo de materiales"], ["mach", "file", "Datos del plano"]].filter(([q]) => q === "mach" || $(q, v));
+      const m = modal({ titulo: "Plano", guardarTxt: "Cerrar", soloUno: true, cuerpo: `<div class="pl-ops">${ops.map(([q, i, n]) => `<button type="button" data-op='${q}'>${ico(i, 20)}<span>${n}</span>${ico("chev", 16, 2.2)}</button>`).join("")}</div>`, alGuardar: async () => cerrarCapas() });
+      m.querySelector(".pl-ops").addEventListener("click", ev => { const b = ev.target.closest("[data-op]"); if (!b) return; const q = b.dataset.op; cerrarCapas(); if (q === "mach") { $(".pl-mach", v).open = true; $(".plano-v", v).classList.add("ver-mach"); } else $(q, v).click(); });
+    };
+    const masCerca = (cx, cy, e) => {
+      const px = svg.getBoundingClientRect().width / vb.w, r = (wx, wy) => { const p = svg.createSVGPoint(); p.x = wx; p.y = wy; const q = p.matrixTransform(svg.getScreenCTM()); return Math.hypot(q.x - cx, q.y - cy); };
+      let mejor = null, dist = 26;
+      d.elementos.forEach(x => { const [ex, ey] = pos(d, x), q = r(ex, ey); if (q < dist) { dist = q; mejor = { el: x.id }; } });
+      if (mejor || e === "poste") return mejor;
+      dist = 22;
+      d.textos.forEach(x => { const q = r(x.x, x.y); if (q < dist) { dist = q; mejor = { tx: x.id }; } });
+      if (mejor) return mejor;
+      const m = porId(d), [wx, wy] = mundo(cx, cy); dist = 18;
+      d.lineas.forEach(l => { const a = m[l.a], b = m[l.b]; if (!a || !b) return; const [ax, ay] = pos(d, a), [bx, by] = pos(d, b), dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((wx - ax) * dx + (wy - ay) * dy) / (dx * dx + dy * dy || 1))), q = Math.hypot(wx - ax - t * dx, wy - ay - t * dy) * px; if (q < dist) { dist = q; mejor = { ln: l.id }; } });
+      return mejor;
+    };
 
-    const pintarMach = () => { $("[data-mach-vista]", v).innerHTML = `<svg viewBox="12 650 ${W - 24} 130" class="mach-svg" role="img" aria-label="Machote">${machoteSVG(mc, d, { emp: "../logo/emtecsa-logo.svg" })}</svg>`; };
+    const pintarMach = () => { $("[data-mach-vista]", v).innerHTML = `<svg viewBox="12 650 ${W - 24} 130" class="mach-svg" role="img" aria-label="Machote">${machoteSVG(mc, d, { emp: "../logo/envolt-logo.svg" })}</svg>`; };
     const CAMPOS = [["proyecto", "Proyecto"], ["solicitante", "Nombre del solicitante"], ["direccion", "Dirección del proyecto"], ["servicio", "Servicio solicitado"], ["comunidad", "Comunidad"], ["aldea", "Aldea"], ["departamento", "Departamento"], ["municipio", "Municipio"], ["solicito", "Solicitó"], ["superviso", "Supervisó"], ["levanto", "Levantó"], ["verifico", "Verificó"], ["dibujo", "Dibujó"], ["jefe", "Jefe de proyecto"], ["aprobo", "Aprobó"], ["tension", "Tensión de proyecto"], ["fecha", "Fecha"], ["escala", "Escala"], ["dimensiones", "Dimensiones"], ["formato", "Formato"], ["titulo", "Título del plano"], ["subtitulo", "Subtítulo"]];
     const DEL_TITULO = ["titulo", "subtitulo"];
     const pintarForm = () => {
@@ -279,15 +409,16 @@ window.EMT_PLANOS = (() => {
       if (props.contains(document.activeElement) && document.activeElement.matches("select[data-pe]")) document.activeElement.blur();
       const e = elSel(), l = lnSel(), t = txSel();
       if (!puede || (!e && !l && !t)) { props.innerHTML = ""; return; }
-      const quitar = `<span class="acc"><button class="s-btn suave-b chico" type="button" data-quitar-sel>${ico("trash", 14)}Quitar</button><button class="s-btn lleno chico" type="button" data-listo-sel>Listo</button></span>`;
+      const quitar = `<span class="acc"><button class="s-btn suave-b chico pl-datos" type="button" data-datos-sel>${props.classList.contains("abierto") ? "Ocultar" : "Editar"}</button><button class="s-btn suave-b chico" type="button" data-quitar-sel>${ico("trash", 14)}Quitar</button><button class="s-btn lleno chico" type="button" data-listo-sel>Listo</button></span>`;
       if (e && e.s === "punto") { props.innerHTML = `<div class="caja pl-props"><div class="caja-cab"><h2>Punto de quiebre</h2>${quitar}</div><p class="suave" style="margin:0;font-size:13.5px">Sirve para doblar una línea. Arrástrelo para moverlo.</p></div>`; return; }
       if (e) {
         const u = e.utm || {};
-        props.innerHTML = `<div class="caja pl-props"><div class="caja-cab"><h2>${esc(S.P[e.s].n)}</h2>${quitar}</div>
+        props.innerHTML = `<div class="caja pl-props"><div class="caja-cab"><h2>${e.cod ? `<span class="pl-cod">${esc(e.cod)} · </span>` : ""}${esc(S.P[e.s].n)}</h2>${quitar}</div>
           <div class="f-fila"><label class="f-campo">Símbolo<select data-p="s">${S.PALETA.map(([g, ks]) => `<optgroup label="${esc(g)}">${ks.map(k2 => `<option value="${k2}" ${e.s === k2 ? "selected" : ""}>${esc(S.P[k2].n)}${S.P[k2].e ? " · " + S.P[k2].e : ""}</option>`).join("")}</optgroup>`).join("")}</select></label>
           <label class="f-campo">Código<input data-p="cod" value="${esc(e.cod || "")}" placeholder="P-01" autocomplete="off"></label></div>
           ${window.EMT_CONTEO.propsElemento(e, d, catC, cfgC, mc)}
           <label class="f-campo">Detalle<textarea data-p="det" rows="2" placeholder="10/500daN METAL, 10 KVA, TEN 13.8…">${esc(e.det || "")}</textarea></label>
+          <button class="s-btn suave-b pl-gps-el" type="button" data-gps-el>${tr("gps", 18)}Usar mi ubicación</button>
           <div class="f-fila utm-f"><label class="f-campo">Zona<input data-u="z" value="${esc(u.z || "15 P")}" autocomplete="off"></label><label class="f-campo">Este (X)<input data-u="e" inputmode="numeric" value="${esc(u.e ?? "")}" placeholder="0609490" autocomplete="off"></label><label class="f-campo">Norte (Y)<input data-u="n" inputmode="numeric" value="${esc(u.n ?? "")}" placeholder="1674240" autocomplete="off"></label></div>
           <div class="f-fila"><label class="f-check"><input type="checkbox" data-p="verUtm" ${e.verUtm ? "checked" : ""}><span>Mostrar las coordenadas en el plano</span></label><label class="f-campo">Número en círculo<input data-p="num" value="${esc(e.num || "")}" inputmode="numeric" placeholder="1" autocomplete="off"></label></div>
           <label class="f-campo">Girar<input type="range" min="-180" max="180" step="5" data-p="rot" value="${e.rot || 0}"></label>
@@ -314,7 +445,7 @@ window.EMT_PLANOS = (() => {
         const pin = () => { const q = A().normal(buscaS); caja.innerHTML = S.PALETA.map(([g, ks]) => { const l = ks.filter(k2 => !q || A().normal(S.P[k2].n + " " + g + " " + S.P[k2].e).includes(q)); return l.length ? `<p class="res-t">${esc(g)}</p><div class="paleta-g">${l.map(k2 => `<button type="button" class="pal-b ${est.simbolo === k2 ? "on" : ""}" data-escoger="${k2}">${S.icono(["p", k2], 44)}<span>${esc(S.P[k2].n)}${S.P[k2].e ? `<small>${S.P[k2].e}</small>` : ""}</span></button>`).join("")}</div>` : ""; }).join("") || `<p class="suave">Nada con «${esc(buscaS)}».</p>`; };
         pin();
         f.querySelector("[data-bs]").addEventListener("input", ev => { buscaS = ev.target.value; pin(); });
-        mm.addEventListener("click", ev => { const b = ev.target.closest("[data-escoger]"); if (!b) return; est.simbolo = b.dataset.escoger; est.herr = "simbolo"; cerrarCapas(); actualizarHerr(); pintar(); });
+        mm.addEventListener("click", ev => { const b = ev.target.closest("[data-escoger]"); if (!b) return; est.simbolo = b.dataset.escoger; est.herr = "simbolo"; cerrarCapas(); actualizarHerr(); pintar(); pintarPanel(); });
       },
       alGuardar: async () => cerrarCapas()
     });
@@ -322,7 +453,7 @@ window.EMT_PLANOS = (() => {
       titulo: "Escoger línea", guardarTxt: "Listo",
       cuerpo: `<div class="seg ancho" role="group" aria-label="Estado de la línea"><button type="button" data-le="proyectado" aria-pressed="${est.linea.e === "proyectado"}">Proyectada (roja)</button><button type="button" data-le="existente" aria-pressed="${est.linea.e === "existente"}">Existente (negra)</button></div><div class="paleta-g lineas">${LINEAS_PALETA.map(([k2, n]) => `<button type="button" class="pal-b ${est.linea.t === k2 ? "on" : ""}" data-lt="${k2}"><svg viewBox="-24 -6 48 12" width="70" height="18" aria-hidden="true">${S.trazo(k2, est.linea.e, -22, 0, 22, 0)}</svg><span>${n}</span></button>`).join("")}</div>`,
       alAbrir: (f, mm) => { mm.addEventListener("click", ev => { const a = ev.target.closest("[data-le]"); if (a) { est.linea.e = a.dataset.le; f.querySelectorAll("[data-le]").forEach(b => b.setAttribute("aria-pressed", String(b === a))); f.querySelectorAll("[data-lt] svg").forEach((s2, i) => { s2.innerHTML = S.trazo(LINEAS_PALETA[i][0], est.linea.e, -22, 0, 22, 0); }); } const b = ev.target.closest("[data-lt]"); if (b) { est.linea.t = b.dataset.lt; f.querySelectorAll("[data-lt]").forEach(x => x.classList.toggle("on", x === b)); } }); },
-      alGuardar: async () => { est.herr = "linea"; est.desde = null; cerrarCapas(); actualizarHerr(); pintar(); }
+      alGuardar: async () => { est.herr = "linea"; est.desde = null; cerrarCapas(); actualizarHerr(); pintar(); pintarPanel(); }
     });
     const actualizarHerr = () => v.querySelectorAll("[data-herr]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.herr === est.herr)));
 
@@ -334,19 +465,25 @@ window.EMT_PLANOS = (() => {
       if (ptrs.size === 2) { const [p1, p2] = [...ptrs.values()]; pinch = { dist: Math.hypot(p1[0] - p2[0], p1[1] - p2[1]), vb: { ...vb }, c: mundo((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2) }; arr = null; return; }
       const [wx, wy] = mundo(e.clientX, e.clientY);
       const el = e.target.closest("[data-el]"), eti = e.target.closest("[data-eti]"), ln = e.target.closest("[data-ln]"), tx = e.target.closest("[data-tx]");
-      arr = { x0: e.clientX, y0: e.clientY, wx, wy, mov: false, el: el && Number(el.dataset.el), eti: eti && Number(eti.dataset.eti), ln: ln && Number(ln.dataset.ln), tx: tx && Number(tx.dataset.tx), vb: { ...vb } };
+      arr = { x0: e.clientX, y0: e.clientY, wx, wy, mov: false, el: el && Number(el.dataset.el), eti: eti && Number(eti.dataset.eti), ln: ln && Number(ln.dataset.ln), tx: tx && Number(tx.dataset.tx), vb: { ...vb }, dedo: e.pointerType !== "mouse" };
+      if (arr.dedo && puede) {
+        const c = est.herr === "mover" ? masCerca(e.clientX, e.clientY) : est.herr === "linea" ? masCerca(e.clientX, e.clientY, "poste") : null;
+        if (c && (arr.eti == null || arr.eti === c.el || c.el != null)) { if (c.el != null && arr.eti === c.el && est.sel === "e" + c.el) arr.el = null; else { arr.el = arr.eti = arr.ln = arr.tx = null; Object.assign(arr, c); } }
+        const mio = arr.el != null ? "e" + arr.el : arr.eti != null ? "e" + arr.eti : arr.tx != null ? "t" + arr.tx : null;
+        arr.fijo = movil && mio !== est.sel;
+      }
     });
     svg.addEventListener("pointermove", e => {
       if (!ptrs.has(e.pointerId)) return;
       ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-      if (pinch && ptrs.size === 2) { const [p1, p2] = [...ptrs.values()]; const f = pinch.dist / Math.max(10, Math.hypot(p1[0] - p2[0], p1[1] - p2[1])); const w = Math.min(5000, Math.max(5, pinch.vb.w * f)), h = pinch.vb.h * (w / pinch.vb.w); vb = { x: pinch.c[0] - (pinch.c[0] - pinch.vb.x) * (w / pinch.vb.w), y: pinch.c[1] - (pinch.c[1] - pinch.vb.y) * (w / pinch.vb.w), w, h }; pintar(); return; }
+      if (pinch && ptrs.size === 2) { const [p1, p2] = [...ptrs.values()]; const f = pinch.dist / Math.max(10, Math.hypot(p1[0] - p2[0], p1[1] - p2[1])); const w = Math.min(5000, Math.max(5, pinch.vb.w * f)), h = pinch.vb.h * (w / pinch.vb.w); const r2 = svg.getBoundingClientRect(); vb = { x: pinch.c[0] - ((p1[0] + p2[0]) / 2 - r2.left) / r2.width * w, y: pinch.c[1] - ((p1[1] + p2[1]) / 2 - r2.top) / r2.height * h, w, h }; pintar(); return; }
       if (!arr) return;
-      if (!arr.mov && Math.hypot(e.clientX - arr.x0, e.clientY - arr.y0) < 6) return;
+      if (!arr.mov && Math.hypot(e.clientX - arr.x0, e.clientY - arr.y0) < (arr.dedo ? 10 : 6)) return;
       arr.mov = true;
       const [wx, wy] = mundo(e.clientX, e.clientY);
-      const editable = puede && est.herr === "mover";
+      const editable = puede && est.herr === "mover" && !arr.fijo;
       if (editable && arr.eti != null) { const x = d.elementos.find(z => z.id === arr.eti); const [px, py] = pos(d, x); x.eti = { dx: wx - px, dy: wy - py }; pintar(); arr.cambio = true; return; }
-      if (editable && arr.el != null) { const x = d.elementos.find(z => z.id === arr.el); if (!(x.utm && x.utm.e != null && x.utm.n != null && ref(d))) { x.x = wx; x.y = wy; pintar(); arr.cambio = true; return; } }
+      if (editable && arr.el != null) { const x = d.elementos.find(z => z.id === arr.el); if (!(x.utm && x.utm.e != null && x.utm.n != null && ref(d))) { if (arr.dedo && !arr.off) arr.off = [x.x - arr.wx, x.y - arr.wy]; const o = arr.off || [0, 0]; x.x = wx + o[0]; x.y = wy + o[1]; pintar(); arr.cambio = true; return; } }
       if (editable && arr.tx != null) { const x = d.textos.find(z => z.id === arr.tx); if (!arr.off) arr.off = [x.x - arr.wx, x.y - arr.wy]; x.x = wx + arr.off[0]; x.y = wy + arr.off[1]; pintar(); arr.cambio = true; return; }
       const r = svg.getBoundingClientRect(), esc2 = arr.vb.w / r.width;
       vb = { ...arr.vb, x: arr.vb.x - (e.clientX - arr.x0) * esc2, y: arr.vb.y - (e.clientY - arr.y0) * esc2 * (arr.vb.h / arr.vb.w) / (r.height / r.width) };
@@ -360,17 +497,18 @@ window.EMT_PLANOS = (() => {
       if (a.mov) { if (a.cambio) marcar(); else marcarVista(); return; }
       if (!puede) return;
       const [wx, wy] = [a.wx, a.wy];
-      if (est.herr === "simbolo") { const n = { id: nuevoId(), s: est.simbolo, x: wx, y: wy, rot: 0 }; if (/^poste/.test(est.simbolo)) n.cod = `P-${String(d.elementos.filter(z => /^poste/.test(z.s)).length).padStart(2, "0")}`; d.elementos.push(n); est.sel = "e" + n.id; marcar(); pintar(); pintarProps(); return; }
-      if (est.herr === "texto") { const n = { id: nuevoId(), x: wx, y: wy, txt: "Texto", c: "n", tam: 1 }; d.textos.push(n); est.sel = "t" + n.id; marcar(); pintar(); pintarProps(); setTimeout(() => { const ta = props.querySelector('[data-t="txt"]'); ta && (ta.focus(), ta.select()); }, 30); return; }
+      if (est.herr === "simbolo") { ponerSimbolo(wx, wy); return; }
+      if (est.herr === "texto") { ponerTexto(wx, wy); return; }
       if (est.herr === "linea") {
         let destino = a.el != null ? a.el : a.eti;
         if (destino == null) { const n = { id: nuevoId(), s: "punto", x: wx, y: wy }; d.elementos.push(n); destino = n.id; }
         if (est.desde == null) est.desde = destino;
         else if (est.desde !== destino) { d.lineas.push({ id: nuevoId(), t: est.linea.t, e: est.linea.e, a: est.desde, b: destino, verM: true }); est.desde = destino; marcar(); }
-        pintar(); return;
+        pintar(); pintarPanel(); return;
       }
       est.sel = a.el != null ? "e" + a.el : a.eti != null ? "e" + a.eti : a.ln != null ? "l" + a.ln : a.tx != null ? "t" + a.tx : null;
-      if (est.sel && matchMedia("(max-width: 900px)").matches) {
+      props.classList.remove("abierto");
+      if (est.sel && !movil && matchMedia("(max-width: 900px)").matches) {
         const r = svg.getBoundingClientRect(), tope = innerHeight * 0.46, py = a.y0;
         if (py > tope) { const deseado = (Math.max(r.top, 70) + tope) / 2; vb = { ...vb, y: vb.y + (py - deseado) * (vb.h / r.height) }; }
       }
@@ -410,10 +548,26 @@ window.EMT_PLANOS = (() => {
     };
     v.onclick = async e => {
       const h = e.target.closest("[data-herr]");
-      if (h) { if (h.dataset.herr === "simbolo" && est.herr === "simbolo") { paleta(); return; } if (h.dataset.herr === "linea" && est.herr === "linea") { paletaL(); return; } est.herr = h.dataset.herr; est.desde = null; if (est.herr === "simbolo" && !d.elementos.length) paleta(); actualizarHerr(); pintar(); return; }
+      if (h) { if (h.dataset.herr === "simbolo" && est.herr === "simbolo") { paleta(); return; } if (h.dataset.herr === "linea" && est.herr === "linea") { paletaL(); return; } est.herr = h.dataset.herr; est.desde = null; if (movil && est.sel) { est.sel = null; pintarProps(); } if (est.herr === "simbolo" && !d.elementos.length && !movil) paleta(); actualizarHerr(); pintar(); pintarPanel(); return; }
+      if (e.target.closest("[data-deshacer]")) { deshacer(); return; }
+      if (e.target.closest("[data-unir]")) { est.unir = !est.unir; pintar(); pintarPanel(); return; }
+      if (e.target.closest("[data-poner]")) { const [cx, cy] = centro(); if (est.herr === "texto") ponerTexto(cx, cy); else ponerSimbolo(cx, cy); return; }
+      if (e.target.closest("[data-dist]")) { metrosExactos(); return; }
+      if (e.target.closest("[data-gps]")) { ponerConGPS(e.target.closest("[data-gps]")); return; }
+      if (e.target.closest("[data-gps-el]")) { ponerConGPS(e.target.closest("[data-gps-el]"), elSel()); return; }
+      if (e.target.closest("[data-fin-linea]")) { est.desde = null; pintar(); pintarPanel(); return; }
+      if (e.target.closest("[data-pl-mas]")) { masOpciones(); return; }
+      if (e.target.closest("[data-mach-cerrar]")) { $(".plano-v", v).classList.remove("ver-mach"); return; }
+      if (e.target.closest("[data-datos-sel]")) {
+        const ab = props.classList.toggle("abierto"); pintarProps();
+        const x = elSel(), tx2 = txSel(), l = lnSel(), m = porId(d);
+        const p2 = x ? pos(d, x) : tx2 ? [tx2.x, tx2.y] : l && m[l.a] && m[l.b] ? [(pos(d, m[l.a])[0] + pos(d, m[l.b])[0]) / 2, (pos(d, m[l.a])[1] + pos(d, m[l.b])[1]) / 2] : null;
+        if (ab && p2) { const r2 = svg.getBoundingClientRect(), libre = Math.max(80, innerHeight * 0.45 - r2.top); vb = { ...vb, x: p2[0] - vb.w / 2, y: p2[1] - vb.h * (libre / 2) / r2.height }; pintar(); }
+        return;
+      }
       if (e.target.closest("[data-paleta]")) { paleta(); return; }
       if (e.target.closest("[data-paleta-l]") && !e.target.closest(".modal")) { paletaL(); return; }
-      const z = e.target.closest("[data-zoom]"); if (z) { const f = z.dataset.zoom === "1" ? 0.7 : 1.4; const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2; vb = { x: cx - vb.w * f / 2, y: cy - vb.h * f / 2, w: vb.w * f, h: vb.h * f }; pintar(); marcarVista(); return; }
+      const z = e.target.closest("[data-zoom]"); if (z) { const f = Math.min(5000, Math.max(5, vb.w * (z.dataset.zoom === "1" ? 0.7 : 1.4))) / vb.w; const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2; vb = { x: cx - vb.w * f / 2, y: cy - vb.h * f / 2, w: vb.w * f, h: vb.h * f }; pintar(); marcarVista(); return; }
       if (e.target.closest("[data-encajar]")) { encajar(); pintar(); marcarVista(); return; }
       if (e.target.closest("[data-listo-sel]")) { est.sel = null; pintar(); pintarProps(); return; }
       if (e.target.closest("[data-quitar-sel]")) {
@@ -421,7 +575,7 @@ window.EMT_PLANOS = (() => {
         if (x) { d.elementos = d.elementos.filter(z2 => z2 !== x); d.lineas = d.lineas.filter(z2 => z2.a !== x.id && z2.b !== x.id); }
         if (l) d.lineas = d.lineas.filter(z2 => z2 !== l);
         if (tx) d.textos = d.textos.filter(z2 => z2 !== tx);
-        est.sel = null; pintar(); pintarProps(); marcar(); aviso("Quitado del plano."); return;
+        est.sel = null; pintar(); pintarProps(); marcar(); pintarPanel(); aviso("Quitado del plano."); return;
       }
       if (e.target.closest("[data-conteo-pl]")) {
         const c = await D.cotizacion(id); if (!c) return;
@@ -432,8 +586,9 @@ window.EMT_PLANOS = (() => {
       if (e.target.closest("[data-hoja]")) {
         const logos = await logosDe(mc);
         const hs = hojas(d, mc, logos);
-        const m = modal({ titulo: hs.length > 1 ? "Hojas del plano" : "Hoja del plano", guardarTxt: "Cerrar", cuerpo: hs.map(h => `<div class="hoja-plano">${h}</div>`).join(""), alGuardar: async () => cerrarCapas() });
+        const m = modal({ titulo: hs.length > 1 ? "Hojas del plano" : "Hoja del plano", guardarTxt: "Cerrar", cuerpo: hs.map(h => `<div class="hoja-z"><div class="hoja-z-b"><button type="button" data-hz="-1" aria-label="Alejar">−</button><button type="button" data-hz="1" aria-label="Acercar">+</button><button type="button" data-hz="0" aria-label="Ver toda la hoja">${ico("layers", 16)}</button></div><div class="hoja-plano">${h}</div></div>`).join(""), alGuardar: async () => cerrarCapas() });
         m.classList.add("modal-hoja");
+        m.querySelectorAll(".hoja-z").forEach(acercarHoja);
         return;
       }
       if (e.target.closest("[data-pl-pdf]")) {
@@ -444,8 +599,48 @@ window.EMT_PLANOS = (() => {
       }
     };
     $(".plano-v", v).addEventListener("keydown", e => { if ((e.key === "Delete" || e.key === "Backspace") && est.sel && !/input|textarea|select/i.test(e.target.tagName)) v.querySelector("[data-quitar-sel]")?.click(); });
-    pintar(); pintarProps();
-    new ResizeObserver(() => { const r = svg.getBoundingClientRect(); if (r.width && vb) { const asp = r.width / r.height; vb = { ...vb, h: vb.w / asp }; pintar(); } }).observe(svg);
+    pintar(); pintarProps(); pintarPanel();
+    const cambioAncho = () => { if (!svg.isConnected) { mq.removeEventListener("change", cambioAncho); return; } movil = mq.matches; $(".plano-v", v).classList.toggle("movil", movil); $(".plano-v", v).classList.remove("ver-mach"); pintar(); pintarProps(); pintarPanel(); };
+    mq.addEventListener("change", cambioAncho);
+    let anchoAntes = 0;
+    new ResizeObserver(() => { const r = svg.getBoundingClientRect(); if (r.width && r.height && vb) { const h = vb.w * r.height / r.width; vb = { ...vb, y: r.width === anchoAntes ? vb.y : vb.y + (vb.h - h) / 2, h }; anchoAntes = r.width; pintar(); } }).observe(svg);
+  }
+
+  function acercarHoja(caja) {
+    const hoja = caja.querySelector(".hoja-plano"), svg = hoja.querySelector("svg");
+    const [x0, y0, w0, h0] = svg.getAttribute("viewBox").split(/[ ,]+/).map(Number);
+    let z = 1, x = x0, y = y0, dos = null, uno = null;
+    const poner = () => {
+      z = Math.min(12, Math.max(1, z));
+      const w = w0 / z, h = h0 / z;
+      x = Math.min(x0 + w0 - w, Math.max(x0, x)); y = Math.min(y0 + h0 - h, Math.max(y0, y));
+      svg.setAttribute("viewBox", `${x} ${y} ${w} ${h}`);
+      caja.classList.toggle("cerca", z > 1.001);
+      caja.querySelector('[data-hz="-1"]').disabled = caja.querySelector('[data-hz="0"]').disabled = z <= 1.001;
+      caja.querySelector('[data-hz="1"]').disabled = z >= 12;
+    };
+    const parte = (cx, cy) => { const r = svg.getBoundingClientRect(); return [(cx - r.left) / r.width, (cy - r.top) / r.height]; };
+    const hacia = (nz, fx, fy, px = x + fx * w0 / z, py = y + fy * h0 / z) => { z = Math.min(12, Math.max(1, nz)); x = px - fx * w0 / z; y = py - fy * h0 / z; poner(); };
+    const medir = t => ({ d: Math.max(10, Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)), f: parte((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2) });
+    const empezar = e => {
+      uno = null; dos = null;
+      if (e.touches.length === 2) { const m = medir(e.touches); dos = { d: m.d, z, px: x + m.f[0] * w0 / z, py: y + m.f[1] * h0 / z }; e.preventDefault(); }
+      else if (e.touches.length === 1 && z > 1.001) uno = { cx: e.touches[0].clientX, cy: e.touches[0].clientY, x, y };
+    };
+    const correr = (cx, cy) => { const r = svg.getBoundingClientRect(); x = uno.x - (cx - uno.cx) / r.width * w0 / z; y = uno.y - (cy - uno.cy) / r.height * h0 / z; poner(); };
+    hoja.addEventListener("touchstart", empezar, { passive: false });
+    hoja.addEventListener("touchmove", e => {
+      if (dos && e.touches.length === 2) { e.preventDefault(); const m = medir(e.touches); hacia(dos.z * m.d / dos.d, m.f[0], m.f[1], dos.px, dos.py); }
+      else if (uno && e.touches.length === 1) { e.preventDefault(); correr(e.touches[0].clientX, e.touches[0].clientY); }
+    }, { passive: false });
+    hoja.addEventListener("touchend", empezar, { passive: false });
+    hoja.addEventListener("touchcancel", () => { uno = dos = null; });
+    hoja.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0 && z > 1.001) { uno = { cx: e.clientX, cy: e.clientY, x, y }; hoja.setPointerCapture(e.pointerId); } });
+    hoja.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && uno) correr(e.clientX, e.clientY); });
+    hoja.addEventListener("pointerup", e => { if (e.pointerType === "mouse") uno = null; });
+    hoja.addEventListener("wheel", e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const f = parte(e.clientX, e.clientY); hacia(z * Math.exp(-e.deltaY * 0.01), f[0], f[1]); }, { passive: false });
+    caja.addEventListener("click", e => { const b = e.target.closest("[data-hz]"); if (!b) return; const k = Number(b.dataset.hz); hacia(k === 0 ? 1 : z * (k > 0 ? 1.6 : 1 / 1.6), 0.5, 0.5); });
+    poner();
   }
 
   return { vista, hojaSVG, miniatura, planoBytes, machoteInicial };

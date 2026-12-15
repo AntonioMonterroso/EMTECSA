@@ -2,7 +2,7 @@
 window.EMT_ORTO = (() => {
   const API = "https://api.languagetool.org/v2/check";
   const CLAVE = "emtecsa.sistema.ortografia";
-  const PROPIAS = ["emtecsa", "energuate", "eegsa", "deorsa", "deocsa", "kva", "kv", "kw", "hp", "nit", "dpi", "cui", "rtu", "sat", "igss", "fel", "iva", "isr", "banguat", "whatsapp", "tiktok", "linkedin", "youtube", "facebook", "instagram", "gt", "guatemala", "retalhuleu", "cuyotenango", "sayaxché", "petén", "quetzaltenango", "mazatenango", "escuintla", "chimaltenango", "sacatepéquez", "suchitepéquez", "huehuetenango", "totonicapán", "sololá", "alta verapaz", "baja verapaz", "izabal", "zacapa", "chiquimula", "jutiapa", "jalapa", "el progreso", "san marcos", "quiché"];
+  const PROPIAS = ["emtecsa", "envolt", "energuate", "eegsa", "deorsa", "deocsa", "kva", "kv", "kw", "hp", "nit", "dpi", "cui", "rtu", "sat", "igss", "fel", "iva", "isr", "banguat", "whatsapp", "tiktok", "linkedin", "youtube", "facebook", "instagram", "gt", "guatemala", "retalhuleu", "cuyotenango", "sayaxché", "petén", "quetzaltenango", "mazatenango", "escuintla", "chimaltenango", "sacatepéquez", "suchitepéquez", "huehuetenango", "totonicapán", "sololá", "alta verapaz", "baja verapaz", "izabal", "zacapa", "chiquimula", "jutiapa", "jalapa", "el progreso", "san marcos", "quiché"];
   const SALTAR = new Set(["whitespace", "typographical", "style", "locale-violation"]);
   const vistos = new Set();
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

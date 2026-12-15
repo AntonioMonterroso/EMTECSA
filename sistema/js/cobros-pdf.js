@@ -12,9 +12,9 @@
     const hex = h => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
     const doc = await PDFDocument.create();
     doc.registerFontkit(window.fontkit);
-    doc.setTitle(titulo); doc.setAuthor(emp.nombre || "EMTECSA"); doc.setCreator("Sistema EMTECSA");
+    doc.setTitle(titulo); doc.setAuthor(emp.nombre || "ENVOLT"); doc.setCreator("Sistema ENVOLT");
     const F = { r: await doc.embedFont(fR, { subset: true }), s: await doc.embedFont(fS, { subset: true }), b: await doc.embedFont(fB, { subset: true }), x: await doc.embedFont(fX, { subset: true }) };
-    const logo = await doc.embedPng(await svgAPng("../logo/emtecsa-logo-blanco.svg", 1000));
+    const logo = await doc.embedPng(await svgAPng("../logo/envolt-logo-blanco.svg", 1000));
     const txt = (pg, t, x, y, { f = F.r, s = 10, c = COL.texto, der = false, centro = false } = {}) => { const tt = String(t == null ? "" : t); const w = f.widthOfTextAtSize(tt, s); pg.drawText(tt, { x: der ? x - w : centro ? x - w / 2 : x, y, size: s, font: f, color: hex(c) }); };
     const cabeza = (pg, eti, grande, chico) => {
       pg.drawRectangle({ x: 0, y: H - 118, width: W, height: 118, color: hex(COL.noche) });
@@ -132,7 +132,7 @@
     dato("Teléfono", prov.telefono || "", 400, y, W - M - 400);
     y -= 52;
     dato("Obra", [obra.titulo, cli ? cli.nombre : ""].filter(Boolean).join(" · "), M, y, 300);
-    dato("Entregar en", sitio ? [sitio.nombre, sitio.direccion, sitio.municipio].filter(Boolean).join(", ") : "Bodega de EMTECSA", 400, y, W - M - 400);
+    dato("Entregar en", sitio ? [sitio.nombre, sitio.direccion, sitio.municipio].filter(Boolean).join(", ") : "Bodega de ENVOLT", 400, y, W - M - 400);
     y -= 60;
     y = cabTabla(pg, y);
     let total = 0;
@@ -261,7 +261,7 @@
     if (y < PIE + 70) { pg = doc.addPage([W, H]); paginas.push(pg); y = H - M - 90; }
     const ap = est.aprobado;
     const firmaX = (x, nombre, rol) => { pg.drawLine({ start: { x, y }, end: { x: x + 210, y }, thickness: 0.8, color: hex(COL.texto) }); txt(pg, nombre || "", x + 105, y - 16, { f: F.b, s: 10, centro: true }); txt(pg, rol, x + 105, y - 30, { s: 8.5, c: COL.gris, centro: true }); };
-    firmaX(M, emp.firma_nombre || emp.nombre || "EMTECSA", ["Elaboró", emp.firma_puesto].filter(Boolean).join(" · "));
+    firmaX(M, emp.firma_nombre || emp.nombre || "ENVOLT", ["Elaboró", emp.firma_puesto].filter(Boolean).join(" · "));
     if (ap && ap.firma && /^data:image\/png;base64,/.test(ap.firma)) {
       try { const img = await doc.embedPng(Uint8Array.from(atob(ap.firma.split(",")[1]), c => c.charCodeAt(0))); const hF = 46, wF = Math.min(200, hF * img.width / img.height); pg.drawImage(img, { x: W - M - 105 - wF / 2, y: y + 4, width: wF, height: hF }); } catch (e) {}
     }
@@ -322,7 +322,7 @@
     if (y < PIE + 70) { pg = doc.addPage([W, H]); paginas.push(pg); y = H - M - 90; }
     const ap = oc.aprobado;
     const firmaX = (x, nombre, rol) => { pg.drawLine({ start: { x, y }, end: { x: x + 210, y }, thickness: 0.8, color: hex(COL.texto) }); txt(pg, nombre || "", x + 105, y - 16, { f: F.b, s: 10, centro: true }); txt(pg, rol, x + 105, y - 30, { s: 8.5, c: COL.gris, centro: true }); };
-    firmaX(M, emp.firma_nombre || emp.nombre || "EMTECSA", ["Elaboró", emp.firma_puesto].filter(Boolean).join(" · "));
+    firmaX(M, emp.firma_nombre || emp.nombre || "ENVOLT", ["Elaboró", emp.firma_puesto].filter(Boolean).join(" · "));
     if (ap && ap.firma && /^data:image\/png;base64,/.test(ap.firma)) {
       try { const img = await doc.embedPng(Uint8Array.from(atob(ap.firma.split(",")[1]), c => c.charCodeAt(0))); const hF = 46, wF = Math.min(200, hF * img.width / img.height); pg.drawImage(img, { x: W - M - 105 - wF / 2, y: y + 4, width: wF, height: hF }); } catch (e) {}
     }
@@ -430,7 +430,7 @@
     const nueva = () => { pg = doc.addPage([W, H]); paginas.push(pg); y = H - M - 10; };
     const lugar = h => { if (y - h < PIE + 30) nueva(); };
     const parr = (t2, s = 10, f = F.r, c = COL.texto) => partir(t2, f, s, W - 2 * M).forEach(l => { lugar(14); txt(pg, l, M, y, { s, f, c }); y -= 14; });
-    parr(`${emp.razon_social || emp.nombre || "EMTECSA"} entrega a ${d.cliente || "el cliente"} la obra ${[d.obra && d.obra.numero, d.obra && d.obra.titulo].filter(Boolean).join(" · ")}${d.sitio ? `, en ${d.sitio}` : ""}, terminada el ${fLarga(d.fecha || dc.fecha)}.`);
+    parr(`${emp.razon_social || "EMTECSA"} entrega a ${d.cliente || "el cliente"} la obra ${[d.obra && d.obra.numero, d.obra && d.obra.titulo].filter(Boolean).join(" · ")}${d.sitio ? `, en ${d.sitio}` : ""}, terminada el ${fLarga(d.fecha || dc.fecha)}.`);
     y -= 10;
     const titulo = t2 => { lugar(40); pg.drawRectangle({ x: M, y: y - 8, width: W - 2 * M, height: 22, color: hex(COL.marino) }); txt(pg, t2, M + 8, y, { f: F.b, s: 8, c: "#FFFFFF" }); y -= 26; };
     if ((d.equipos || []).length) { titulo("EQUIPOS INSTALADOS"); d.equipos.forEach(e => { lugar(18); txt(pg, e.d, M + 8, y, { f: F.s, s: 10 }); txt(pg, e.serie ? "Serie " + e.serie : "Sin serie anotada", W - M - 8, y, { s: 9, c: COL.gris, der: true }); y -= 16; }); y -= 8; }
@@ -444,7 +444,7 @@
     if (d.observaciones) { titulo("OBSERVACIONES"); parr(d.observaciones, 9.5); y -= 8; }
     parr("Con su firma, EL CLIENTE recibe la obra. Tiene cinco días hábiles para señalar observaciones por escrito.", 9, F.r, COL.gris);
     y -= 60; if (y < PIE + 70) { nueva(); y = H - M - 90; }
-    await firmaEn(doc, pg, txt, F, hex, M, y, null, d.entrega || emp.firma_nombre || "", ["Entrega", emp.nombre || "EMTECSA"].filter(Boolean).join(" · "));
+    await firmaEn(doc, pg, txt, F, hex, M, y, null, d.entrega || emp.firma_nombre || "", ["Entrega", emp.nombre || "ENVOLT"].filter(Boolean).join(" · "));
     const fr = dc.firma;
     await firmaEn(doc, pg, txt, F, hex, W - M - 210, y, fr, fr ? fr.nombre : (d.recibe && d.recibe.nombre) || "", fr ? ["Recibe", fr.puesto, fFirma(fr)].filter(Boolean).join(" · ") : ["Recibe", d.recibe && d.recibe.puesto].filter(Boolean).join(" · "));
     paginas.forEach((p, i) => { pie(p); txt(p, `Página ${i + 1} de ${paginas.length}`, W - M, PIE - 4, { s: 7.5, c: COL.gris, der: true }); });

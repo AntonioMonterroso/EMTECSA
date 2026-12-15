@@ -43,13 +43,13 @@
 
   const CFG = window.EMTECSA_CONFIG || {};
   const nube = !!(CFG.url && CFG.llave);
-  const ERRORES = { telefono_invalido: "Revise su número de teléfono.", nombre_invalido: "Revise su nombre.", muchos_pedidos: "Ya recibimos varios pedidos de este número. Espere un momento o escríbanos.", archivo_grande: "El comprobante pesa mucho. Tómele una foto más pequeña o mande el PDF.", tipo_invalido: "Mande el comprobante como foto o PDF.", no_espera_comprobante: "Este pedido ya tiene comprobante. Espere la revisión de EMTECSA.", pedido_no_existe: "No encontramos su pedido. Escríbanos para ayudarle." };
+  const ERRORES = { telefono_invalido: "Revise su número de teléfono.", nombre_invalido: "Revise su nombre.", muchos_pedidos: "Ya recibimos varios pedidos de este número. Espere un momento o escríbanos.", archivo_grande: "El comprobante pesa mucho. Tómele una foto más pequeña o mande el PDF.", tipo_invalido: "Mande el comprobante como foto o PDF.", no_espera_comprobante: "Este pedido ya tiene comprobante. Espere la revisión de ENVOLT.", pedido_no_existe: "No encontramos su pedido. Escríbanos para ayudarle." };
   async function rpc(fn, args) {
     let r;
     try { r = await fetch(CFG.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: CFG.llave, Authorization: "Bearer " + CFG.llave, "Content-Type": "application/json" }, body: JSON.stringify(args) }); }
     catch (x) { throw new Error("No hay conexión. Revise su internet e intente otra vez."); }
     let d = null; try { d = await r.json(); } catch (x) {}
-    if (!r.ok) throw new Error(ERRORES[d && d.message] || "No se pudo enviar a EMTECSA. Intente otra vez en un momento.");
+    if (!r.ok) throw new Error(ERRORES[d && d.message] || "No se pudo enviar a ENVOLT. Intente otra vez en un momento.");
     return d;
   }
   const DEL_SERVIDOR = ["id", "estado", "total", "comprobante", "notaEmtecsa", "historia", "creado", "actualizado"];

@@ -196,12 +196,12 @@
   };
   const API = nube ? N : L;
   const ERR = {
-    no_existe: "Este enlace ya no está activo. Escríbale a EMTECSA para que le mande uno nuevo.",
+    no_existe: "Este enlace ya no está activo. Escríbale a ENVOLT para que le mande uno nuevo.",
     vencida: "La propuesta venció. Escríbanos para actualizarla.",
-    no_disponible: "EMTECSA está ajustando esta propuesta. Por ahora no se puede aprobar; le avisarán cuando esté lista.",
+    no_disponible: "ENVOLT está ajustando esta propuesta. Por ahora no se puede aprobar; le avisarán cuando esté lista.",
     nombre: "Escriba su nombre completo.", puesto: "El puesto es muy largo.", firma: "Falta su firma. Firme en el recuadro.",
     eleccion: "Escoja una de las opciones.",
-    texto: "Escriba su mensaje.", no_aprobada: "Primero apruebe la propuesta.", datos: "Revise los datos: hay algo que no se pudo guardar.", muchos: "Ya mandó muchos mensajes hoy. Llame a EMTECSA o intente mañana.",
+    texto: "Escriba su mensaje.", no_aprobada: "Primero apruebe la propuesta.", datos: "Revise los datos: hay algo que no se pudo guardar.", muchos: "Ya mandó muchos mensajes hoy. Llame a ENVOLT o intente mañana.",
     red: "No hay conexión. Revise el internet e intente otra vez."
   };
 
@@ -218,21 +218,21 @@
       tel ? `<a class="e-btn" href="tel:+${tel}">${ico("tel", 17)}Llamar</a>` : "",
       emp.correo ? `<a class="e-btn" href="mailto:${esc(emp.correo)}?subject=${encodeURIComponent("Propuesta " + numero)}">${ico("mail", 17)}Correo</a>` : ""
     ].filter(Boolean).join("");
-    return btns ? `<section class="pc-caja contacto"><h2>¿Dudas? Hable con ${esc(emp.nombre || "EMTECSA")}</h2>${emp.firma_nombre ? `<p class="suave">${esc(emp.firma_nombre)}${emp.firma_puesto ? " · " + esc(emp.firma_puesto) : ""}</p>` : ""}<div class="btns">${btns}</div></section>` : "";
+    return btns ? `<section class="pc-caja contacto"><h2>¿Dudas? Hable con ${esc(emp.nombre || "ENVOLT")}</h2>${emp.firma_nombre ? `<p class="suave">${esc(emp.firma_nombre)}${emp.firma_puesto ? " · " + esc(emp.firma_puesto) : ""}</p>` : ""}<div class="btns">${btns}</div></section>` : "";
   }
   function pie(emp) {
-    return `<footer class="pp"><b>${esc(emp.razon_social || emp.nombre || "EMTECSA")}</b>${[emp.nit ? "NIT " + emp.nit : "", emp.ciudad, emp.web].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}</footer>`;
+    return `<footer class="pp"><b>${esc(emp.razon_social || emp.nombre || "ENVOLT")}</b>${[emp.nit ? "NIT " + emp.nit : "", emp.ciudad, emp.web].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}</footer>`;
   }
 
   function pintarNoHay() {
-    raiz.innerHTML = `<section class="vacio-c"><span class="ic-c">${ico("link", 26)}</span><h1>Este enlace ya no está activo</h1><p>Puede ser que EMTECSA lo haya cambiado. Escríbales para que le manden uno nuevo.</p></section>`;
+    raiz.innerHTML = `<section class="vacio-c"><span class="ic-c">${ico("link", 26)}</span><h1>Este enlace ya no está activo</h1><p>Puede ser que ENVOLT lo haya cambiado. Escríbales para que le manden uno nuevo.</p></section>`;
   }
 
   function pintarVencido() {
     const d = R.datos, emp = d.empresa || {};
     document.querySelector("[data-num]").textContent = d.numero;
     raiz.innerHTML = `<section class="vacio-c"><span class="ic-c ambar">${ico("clock", 26)}</span><span class="eti">Propuesta ${esc(d.numero)}</span><h1>Esta propuesta venció</h1><p>Era válida hasta el ${esc(fecha(R.vence))}. Escríbanos y se la actualizamos.</p>
-      <div class="btns"><button class="e-btn e-btn-p" type="button" data-msg>${ico("chat", 17)}Escribir a ${esc(emp.nombre || "EMTECSA")}</button></div></section>
+      <div class="btns"><button class="e-btn e-btn-p" type="button" data-msg>${ico("chat", 17)}Escribir a ${esc(emp.nombre || "ENVOLT")}</button></div></section>
       ${mensajesHTML()}${contactoHTML(emp, d.numero)}${pie(emp)}`;
   }
 
@@ -245,7 +245,7 @@
     const ap = R.aprobado;
     if (R.equipo) return `<div class="banda azul">${ico("eye", 17)}<span><b>Así la ve su cliente.</b> Esta visita no se cuenta.</span></div>`;
     if (ap && !(R.est || []).some(s => s.estado === "enviada") && !(R.oc || []).some(s => s.estado === "enviada") && (CONTRATOS_EN_REVISION || !(R.ct || []).some(s => s.estado === "enviado"))) return "";
-    if (R.estado === "borrador") return `<div class="banda ambar">${ico("alerta", 17)}<span><b>EMTECSA está ajustando esta propuesta.</b> Por ahora no se puede aprobar; le avisarán cuando esté lista.</span></div>`;
+    if (R.estado === "borrador") return `<div class="banda ambar">${ico("alerta", 17)}<span><b>ENVOLT está ajustando esta propuesta.</b> Por ahora no se puede aprobar; le avisarán cuando esté lista.</span></div>`;
     const pc = ap && !CONTRATOS_EN_REVISION && (R.ct || []).find(s => s.estado === "enviado");
     if (pc) return `<div class="banda azul est-banda">${ico("firma", 17)}<span><b>Tiene un contrato por firmar.</b> Contrato ${esc(pc.numero)}.</span><button class="e-btn e-btn-p" type="button" data-ct="${pc.id}">Leer</button></div>`;
     const po = ap && (R.oc || []).find(s => s.estado === "enviada");
@@ -346,7 +346,7 @@
   function pintar() {
     const d = R.datos, emp = d.empresa || {}, t = d.tot || {}, ap = R.aprobado;
     const puedeAprobar = !ap && R.estado === "enviada";
-    document.title = `Propuesta ${d.numero} · ${emp.nombre || "EMTECSA"}`;
+    document.title = `Propuesta ${d.numero} · ${emp.nombre || "ENVOLT"}`;
     document.querySelector("[data-num]").textContent = d.numero + (Number(d.version) > 1 ? ` · V${d.version}` : "");
     const arch = R.archivos || [];
     const prop = arch.find(a => a.cual === "propuesta"), expd = arch.find(a => a.cual === "expediente");
@@ -373,7 +373,7 @@
             ${ap && ap.eleccion_txt ? `<p class="escogio"><span>Escogió</span><b>${esc(ap.eleccion_txt)}</b></p>` : ""}
             <span class="l">${d.opciones && !ap ? (t.con_iva ? "Total con lo escogido, con IVA" : "Total con lo escogido") : t.con_iva ? "Total con IVA" : "Total"}</span>
             <b class="e-cifra grande" data-total-vivo>${esc(M(ap ? ap.total : d.opciones ? selActual().total : t.total))}</b>
-            <small class="suave">${ap ? "Gracias por su confianza. EMTECSA ya recibió el aviso y le contactará para programar el trabajo." : R.vencido ? "" : `Válida hasta el ${esc(fecha(R.vence))}`}</small>
+            <small class="suave">${ap ? "Gracias por su confianza. ENVOLT ya recibió el aviso y le contactará para programar el trabajo." : R.vencido ? "" : `Válida hasta el ${esc(fecha(R.vence))}`}</small>
             ${d.moneda === "USD" && d.tc ? `<small class="suave usd-n">En dólares (US$) · Q ${esc(Number(d.tc).toLocaleString("en-US", { maximumFractionDigits: 5 }))} por US$1</small>` : ""}
             <div class="acc">
               ${puedeAprobar ? `<button class="e-btn e-btn-p ancho" type="button" data-aprobar>${ico("firma", 18)}Aprobar con mi firma</button>` : ""}
@@ -532,7 +532,7 @@
     abrirHoja(`
       <div class="hoja-cab"><h2>Datos para Energuate</h2><button class="x" type="button" aria-label="Cerrar" data-cerrar>${ico("x", 18)}</button></div>
       <form data-f-tr novalidate>
-        <p class="suave chico">Con esto EMTECSA llena la boleta del solicitante y los permisos de paso para la licencia de construcción.</p>
+        <p class="suave chico">Con esto ENVOLT llena la boleta del solicitante y los permisos de paso para la licencia de construcción.</p>
         ${SOL.map(([k, n, ac]) => `<label class="campo">${esc(n)}${/ref_|correo/.test(k) ? " <small>opcional</small>" : ""}<input name="${k}" value="${esc(sol[k] || "")}" autocomplete="${ac}" ${k === "sol_dpi" ? 'inputmode="numeric"' : ""}></label>`).join("")}
         <p class="esc-t" style="margin-top:8px">Terrenos de otras personas por donde pasa la línea</p>
         <div data-ters>${ters.map(terHTML).join("")}</div>
@@ -651,14 +651,14 @@
 
   function gracias() {
     const ap = R.aprobado;
-    abrirHoja(`<div class="hecho"><span class="ic-c verde">${ico("check", 28)}</span><h2>Propuesta aprobada</h2><p><b>Firmada por ${esc(ap.nombre)}</b><br>${esc(fechaHora(ap.fecha))}</p>${ap.eleccion_txt ? `<p class="escogio"><span>Escogió</span><b>${esc(ap.eleccion_txt)} · ${esc(M(ap.total))}</b></p>` : ""}<p>${esc(R.datos.empresa.nombre || "EMTECSA")} ya recibió el aviso y le contactará para programar el trabajo.</p>
+    abrirHoja(`<div class="hecho"><span class="ic-c verde">${ico("check", 28)}</span><h2>Propuesta aprobada</h2><p><b>Firmada por ${esc(ap.nombre)}</b><br>${esc(fechaHora(ap.fecha))}</p>${ap.eleccion_txt ? `<p class="escogio"><span>Escogió</span><b>${esc(ap.eleccion_txt)} · ${esc(M(ap.total))}</b></p>` : ""}<p>${esc(R.datos.empresa.nombre || "ENVOLT")} ya recibió el aviso y le contactará para programar el trabajo.</p>
       <button class="e-btn e-btn-p ancho" type="button" data-tramite>${ico("pen", 18)}Llenar mis datos para Energuate</button><button class="e-btn ancho" type="button" data-constancia>${ico("download", 18)}Descargar la constancia</button><button class="e-btn ancho" type="button" data-cerrar>Después</button></div>`);
   }
 
   function mensaje() {
     const d = R.datos;
     abrirHoja(`
-      <div class="hoja-cab"><h2>${R.vencido ? "Escribir a " + esc(d.empresa.nombre || "EMTECSA") : "Pedir un cambio o preguntar"}</h2><button class="x" type="button" aria-label="Cerrar" data-cerrar>${ico("x", 18)}</button></div>
+      <div class="hoja-cab"><h2>${R.vencido ? "Escribir a " + esc(d.empresa.nombre || "ENVOLT") : "Pedir un cambio o preguntar"}</h2><button class="x" type="button" aria-label="Cerrar" data-cerrar>${ico("x", 18)}</button></div>
       <form data-f-msg novalidate>
         <label class="campo">Su mensaje<textarea name="texto" rows="5" maxlength="2000" placeholder="${R.vencido ? "Por ejemplo: necesitamos la propuesta actualizada para este mes." : "Por ejemplo: ¿se puede cambiar el transformador a 75 kVA?"}"></textarea></label>
         <p class="suave chico">Le llega directo a quien preparó la propuesta.</p>

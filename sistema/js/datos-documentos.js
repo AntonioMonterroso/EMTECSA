@@ -201,7 +201,7 @@ Leído este acuerdo, las partes lo aceptan y firman en dos ejemplares, uno para 
     const formaPlan = plan.length ? plan.map(p => `${p.descripcion}${p.porcentaje != null ? ` (${p.porcentaje} %)` : ""}: ${Q(p.monto)}`).join("; ") + "." : "";
     return {
       numero: "", ciudad: emp.ciudad || "Guatemala", fecha: fLarga(hoy()),
-      empresa: emp.razon_social || emp.nombre || "EMTECSA", empresa_nit: emp.nit ? D.nitBonito(emp.nit) : "", empresa_representante: emp.rep_nombre || emp.firma_nombre || "", empresa_puesto: emp.rep_puesto || emp.firma_puesto || "", empresa_rep_dpi: emp.rep_dpi || "", empresa_direccion: emp.direccion || "",
+      empresa: emp.razon_social || "EMTECSA", empresa_nit: emp.nit ? D.nitBonito(emp.nit) : "", empresa_representante: emp.rep_nombre || emp.firma_nombre || "", empresa_puesto: emp.rep_puesto || emp.firma_puesto || "", empresa_rep_dpi: emp.rep_dpi || "", empresa_direccion: emp.direccion || "",
       cliente: cli ? (cli.razon_social || cli.nombre) : "", cliente_nit: cli ? D.nitBonito(cli.nit || "CF") : "", cliente_representante: (rep && rep.nombre) || (ct && ct.nombre) || "", cliente_puesto: (rep && rep.puesto) || (ct && ct.puesto) || "", cliente_rep_dpi: (rep && rep.dpi) || "", cliente_direccion: cli ? cli.direccion || (sitio && [sitio.direccion, sitio.municipio, sitio.departamento].filter(Boolean).join(", ")) || "" : "",
       alcance: cot ? D.incluyeDe(cot, k).join("; ") : "", no_incluye: cot ? D.renglones(cot.alcance_excluye).join("; ") : "",
       anticipo_txt: ant ? `, es decir ${Q(ant.monto)}` : total ? `, es decir ${Q(Math.round(total * 70) / 100)}` : "",

@@ -66,7 +66,7 @@ window.EMT_PERFIL = (() => {
     return sub ? "activo" : "apagado";
   }
   async function activarAvisos() {
-    const sb = clienteSb(); if (!sb) throw new Error("Los avisos funcionan con la base de EMTECSA conectada.");
+    const sb = clienteSb(); if (!sb) throw new Error("Los avisos funcionan con la base de ENVOLT conectada.");
     const per = await Notification.requestPermission(); if (per !== "granted") throw new Error("El teléfono no dio permiso para avisos. Actívelo en los ajustes del navegador.");
     const reg = await navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready);
     let sub = await reg.pushManager.getSubscription();
@@ -80,6 +80,21 @@ window.EMT_PERFIL = (() => {
     const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
     if (sub) { const sb = clienteSb(); if (sb) await sb.from("push_suscripciones").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
   }
+
+  async function mudarAvisos() {
+    const sb = clienteSb(); if (!sb || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) || Notification.permission !== "granted") return;
+    const vieja = (await navigator.serviceWorker.getRegistrations()).find(x => /\/EMTECSA\/sistema\/$/.test(x.scope)); if (!vieja) return;
+    const antes = await vieja.pushManager.getSubscription(); if (!antes) { await vieja.unregister(); return; }
+    const ses = await sb.auth.getSession(); if (!ses.data || !ses.data.session) return;
+    const reg = await navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready);
+    const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) });
+    const j = sub.toJSON();
+    const r = await sb.from("push_suscripciones").upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, navegador: navigator.userAgent.slice(0, 200) }, { onConflict: "endpoint" });
+    if (r.error) return;
+    await sb.from("push_suscripciones").delete().eq("endpoint", antes.endpoint);
+    await antes.unsubscribe(); await vieja.unregister();
+  }
+  addEventListener("load", () => setTimeout(() => mudarAvisos().catch(() => {}), 5000));
 
   async function vista(v) {
     const { esc, ico, aviso, modal, cerrarCapas, guardia } = A();
@@ -132,7 +147,7 @@ window.EMT_PERFIL = (() => {
     const pintarAvisos = async () => {
       const box = v.querySelector("[data-avisos]"), res = v.querySelector("[data-av-res]"); if (!box) return;
       const st = await estadoAvisos().catch(() => "no");
-      const T = { activo: ["Activados", "Le llegan avisos aunque el sistema esté cerrado."], apagado: ["Apagados", "Actívelos para enterarse al momento de pedidos, comprobantes y lo que el cliente haga en su enlace."], bloqueado: ["Bloqueados", "El navegador tiene bloqueados los avisos de esta página. Permítalos en sus ajustes y vuelva aquí."], instalar: ["Falta instalar", "En iPhone los avisos llegan solo con la app instalada: Compartir › Agregar a pantalla de inicio. Luego ábrala desde el ícono."], no: ["No disponibles", D.nube || D.sbErrores ? "Este navegador no recibe avisos. Pruebe con Chrome o Safari actualizados." : "Los avisos funcionan con la base de EMTECSA conectada."] }[st];
+      const T = { activo: ["Activados", "Le llegan avisos aunque el sistema esté cerrado."], apagado: ["Apagados", "Actívelos para enterarse al momento de pedidos, comprobantes y lo que el cliente haga en su enlace."], bloqueado: ["Bloqueados", "El navegador tiene bloqueados los avisos de esta página. Permítalos en sus ajustes y vuelva aquí."], instalar: ["Falta instalar", "En iPhone los avisos llegan solo con la app instalada: Compartir › Agregar a pantalla de inicio. Luego ábrala desde el ícono."], no: ["No disponibles", D.nube || D.sbErrores ? "Este navegador no recibe avisos. Pruebe con Chrome o Safari actualizados." : "Los avisos funcionan con la base de ENVOLT conectada."] }[st];
       res.textContent = T[0];
       box.innerHTML = `<p class="suave" style="margin:0;font-size:13.5px">${esc(T[1])}</p><div class="fila-b">${st === "apagado" ? `<button class="s-btn lleno" type="button" data-av-on>${ico("check", 15)}Activar avisos</button>` : st === "activo" ? `<button class="s-btn suave-b" type="button" data-av-prueba>Mandar un aviso de prueba</button><button class="s-btn suave-b" type="button" data-av-off>Apagar en este teléfono</button>` : st === "instalar" && D.pedirInstalar ? `<button class="s-btn suave-b" type="button" data-av-inst>Cómo instalar</button>` : ""}</div>`;
     };

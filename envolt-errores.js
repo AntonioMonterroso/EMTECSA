@@ -13,7 +13,7 @@ window.EMT_ERRORES = (() => {
     .replace(/(token|p_token|access_token|apikey)=[^&\s"]+/gi, "$1=[oculto]")
     .replace(/#[A-Za-z0-9_-]{30,}/g, "#[enlace]")
     .replace(/Q\s?[\d,]+\.\d{2}/g, "Q [monto]");
-  const pantalla = () => limpiar(location.pathname.replace(/^.*\/EMTECSA/, "") + location.hash.replace(/\/\d+/g, "/:id"));
+  const pantalla = () => limpiar(location.pathname.replace(/^.*\/(ENVOLT|EMTECSA)(?=\/)/, "") + location.hash.replace(/\/\d+/g, "/:id"));
   const huella = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
   const tokenUsuario = () => {
     try {

@@ -19,7 +19,7 @@ window.EMT_VISITAS = (() => {
     if (!l.some(u => u.id === p.id)) l.unshift({ id: p.id, nombre: p.nombre, rol: p.rol });
     return l;
   }
-  const mensaje = (v, emp) => { const n = String(v.contacto || "").trim().split(/\s+/)[0]; return `Buen día${n ? ", " + n : ""}. Le escribimos de ${emp.nombre || "EMTECSA"} para confirmar la visita técnica del ${fDia(v.fecha)}${v.hora ? " a las " + v.hora : ""}. Va ${v.ingeniero_nombre || "nuestro ingeniero"}${v.lugar ? ` a ${v.lugar}` : ""}. ¿Nos confirma, por favor?`; };
+  const mensaje = (v, emp) => { const n = String(v.contacto || "").trim().split(/\s+/)[0]; return `Buen día${n ? ", " + n : ""}. Le escribimos de ${emp.nombre || "ENVOLT"} para confirmar la visita técnica del ${fDia(v.fecha)}${v.hora ? " a las " + v.hora : ""}. Va ${v.ingeniero_nombre || "nuestro ingeniero"}${v.lugar ? ` a ${v.lugar}` : ""}. ¿Nos confirma, por favor?`; };
 
   async function vista(v) {
     const { esc, ico } = A();

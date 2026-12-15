@@ -38,7 +38,7 @@ window.EMT_FINANZAS = (() => {
     const filaCuenta = c => `<div class="fila con-lapiz" style="cursor:default"><span class="icono ${c.tipo === "tarjeta" ? "ambar" : ambito === "personal" ? "mezcla" : "azul"}">${ico(ICONO_C[c.tipo] || "wallet", 18)}</span><span><b>${esc(c.nombre)}</b><small>${esc([D.FIN_TIPOS_CUENTA[c.tipo], c.banco, c.numero ? "··" + String(c.numero).slice(-4) : ""].filter(Boolean).join(" · "))}</small></span><span class="der"><b class="e-cifra ${c.saldo < 0 ? "falta" : ""}">${c.tipo === "tarjeta" && c.saldo < 0 ? "Debe " + esc(dinero(-c.saldo, c.moneda)) : esc(dinero(c.saldo, c.moneda))}</b>${c.moneda === "USD" ? `<small>≈ ${esc(Q(enQ(c)))}</small>` : ""}${c.tipo === "tarjeta" && c.saldo < 0 && c.activo !== false ? `<small><button class="chip-b est azul" type="button" data-pagar-tarjeta="${c.id}">Pagar tarjeta</button></small>` : ""}</span><button class="s-ib" type="button" aria-label="Editar ${esc(c.nombre)}" data-ed-cuenta="${c.id}">${ico("pen", 15)}</button></div>`;
     v.innerHTML = `
       <div class="cuerpo">
-        <div class="cab-v"><div><h1 class="t">${titulo}</h1><p class="desc">${ambito === "personal" ? "Sus cuentas, ingresos y gastos personales. Solo usted los ve: ni el resto del equipo ni la empresa." : "Las cuentas de EMTECSA con su saldo, y cada ingreso y gasto con su categoría. Lo ven gerencia y administración."}</p></div><div class="fila-b">${D.puede(p, "finanzasPersonales") ? `<button class="s-btn suave-b" type="button" data-retiro>${ico("layers", 15)}Sacar para mí</button>` : ""}${activas.length ? `<button class="s-btn lleno" type="button" data-nuevo-mov>${ico("plus", 16)}Registrar movimiento</button>` : ""}</div></div>
+        <div class="cab-v"><div><h1 class="t">${titulo}</h1><p class="desc">${ambito === "personal" ? "Sus cuentas, ingresos y gastos personales. Solo usted los ve: ni el resto del equipo ni la empresa." : "Las cuentas de ENVOLT con su saldo, y cada ingreso y gasto con su categoría. Lo ven gerencia y administración."}</p></div><div class="fila-b">${D.puede(p, "finanzasPersonales") ? `<button class="s-btn suave-b" type="button" data-retiro>${ico("layers", 15)}Sacar para mí</button>` : ""}${activas.length ? `<button class="s-btn lleno" type="button" data-nuevo-mov>${ico("plus", 16)}Registrar movimiento</button>` : ""}</div></div>
         ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: lo que anote se queda en esta computadora.</span></div>`}
         <div class="widgets">
           <div class="w"><span class="w-cab"><span class="icono laton">${ico("wallet", 18)}</span></span><span class="l">Disponible</span><b>${esc(Q(disponible))}</b><small>${deuda < 0 ? `Tarjetas: debe ${esc(Q(-deuda))}` : `${activas.length} ${activas.length === 1 ? "cuenta" : "cuentas"}`}</small></div>
@@ -469,7 +469,7 @@ window.EMT_FINANZAS = (() => {
         ${r.prest ? `<p class="suave" style="font-size:13px;margin:0">Préstamos recibidos: ${esc(Q(r.prest))}. No se cuentan como ingreso porque se tienen que devolver.</p>` : ""}
         <p class="suave" style="font-size:12.5px;margin:0">No incluye lo pasado entre cuentas ni lo anulado. Lo que está en dólares se suma en quetzales a ${esc(Q(f.cambio))}.</p>`,
       alAbrir: (fm, m2) => m2.addEventListener("click", async ev => {
-        if (ev.target.closest("[data-rep-pdf]")) { try { aviso("Armando el PDF…"); const b = await window.EMT_PDF.reporteFinanzas({ ...r, ambito, etRes, emp: await D.empresa() }); window.EMT_PDF.mostrar(b, `Finanzas ${ambito === "empresa" ? "EMTECSA" : "personales"} - ${r.titulo}.pdf`); } catch (err) { aviso("No se pudo armar el PDF.", "mal"); } }
+        if (ev.target.closest("[data-rep-pdf]")) { try { aviso("Armando el PDF…"); const b = await window.EMT_PDF.reporteFinanzas({ ...r, ambito, etRes, emp: await D.empresa() }); window.EMT_PDF.mostrar(b, `Finanzas ${ambito === "empresa" ? "ENVOLT" : "personales"} - ${r.titulo}.pdf`); } catch (err) { aviso("No se pudo armar el PDF.", "mal"); } }
         if (ev.target.closest("[data-rep-xls]")) {
           try {
             aviso("Armando el Excel…");
@@ -486,7 +486,7 @@ window.EMT_FINANZAS = (() => {
             wm.getRow(1).font = { bold: true };
             f.movimientos.filter(m => !m.anulado && (tipoP === "mes" ? String(m.fecha).slice(0, 7) === val : String(m.fecha).slice(0, 4) === val)).slice().reverse().forEach(m => { const c = porId2[m.cuenta_id] || {}; const rw = wm.addRow([m.fecha, { ingreso: "Ingreso", gasto: "Gasto", transferencia: "Entre cuentas" }[m.tipo], c.nombre || "", cat[m.categoria_id] || "", m.descripcion || "", m.referencia || "", m.monto, c.moneda === "USD" ? "US$" : "Q"]); rw.getCell(7).numFmt = "#,##0.00"; });
             const u = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-            const a = document.createElement("a"); a.href = u; a.download = `Finanzas ${ambito === "empresa" ? "EMTECSA" : "personales"} - ${r.titulo}.xlsx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
+            const a = document.createElement("a"); a.href = u; a.download = `Finanzas ${ambito === "empresa" ? "ENVOLT" : "personales"} - ${r.titulo}.xlsx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
           } catch (err) { aviso(err.message || "No se pudo armar el Excel.", "mal"); }
         }
       }),
@@ -578,7 +578,7 @@ window.EMT_FINANZAS = (() => {
         if (!(montoA > 0)) throw new Error("Escriba lo que entra a su cuenta.");
         const oid = "R-" + Date.now().toString(36), nota = fm.nota.value.trim(), fecha = fm.fecha.value;
         await D.ligarMovimiento({ ambito: "empresa", tipo: "gasto", cuenta_id: a.id, monto, fecha, categoria: t0[2], descripcion: `${t0[1]} del dueño${nota ? " · " + nota : ""}`, origen: "retiro", origen_id: oid });
-        try { await D.ligarMovimiento({ ambito: "personal", tipo: "ingreso", cuenta_id: b.id, monto: montoA, fecha, categoria: t0[3], descripcion: `${t0[1]} de EMTECSA${nota ? " · " + nota : ""}`, origen: "retiro", origen_id: oid }); }
+        try { await D.ligarMovimiento({ ambito: "personal", tipo: "ingreso", cuenta_id: b.id, monto: montoA, fecha, categoria: t0[3], descripcion: `${t0[1]} de ENVOLT${nota ? " · " + nota : ""}`, origen: "retiro", origen_id: oid }); }
         catch (err) { await D.anularPorOrigen("retiro", oid, "No se pudo anotar en lo personal").catch(() => {}); throw err; }
         cerrarCapas(); aviso("Anotado en la empresa y en lo personal."); await recargar();
       }
