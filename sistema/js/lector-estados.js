@@ -21,6 +21,10 @@
   const libPdf = () => pPdf || (pPdf = cargar(PDFJS + "pdf.min.js", "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e", "pdfjsLib").then(l => { if (!l.GlobalWorkerOptions.workerSrc) l.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; return l; }).catch(e => { pPdf = null; throw e; }));
   const libXls = () => pXls || (pXls = cargar(XLSX_URL, "sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw", "XLSX").catch(e => { pXls = null; throw e; }));
 
+  const OCR_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+  let pOcr = null;
+  const libOcr = () => pOcr || (pOcr = cargar(OCR_URL, "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F", "Tesseract").catch(e => { pOcr = null; throw e; }));
+
   const RE_MONTO = /^(-|\()?(?:q\.?|us\$|\$|gtq|usd)?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})(\))?(-)?(cr)?$/i;
   const RE_SOLO_MON = /^(q\.?|us\$|\$|gtq|usd)$/i;
   function montoTok(t) {
@@ -72,15 +76,15 @@
   }
   const RESUMEN = /^(saldo|total|sub ?total|pago minimo|pago de contado|pago contado|limite|disponible|intereses del periodo|resumen|movimientos del periodo)\b/;
 
-  function filasDeLineas(paginas) {
+  function filasDeLineas(paginas, imagen) {
     const filas = [], textos = [];
     paginas.forEach(lineas => {
-      let col = null, ultima = null;
+      let col = null, ultima = null, lugar = null;
       lineas.forEach((toks, li) => {
         const texto = toks.map(t => t.t).join(" ");
         const reg = { texto, toks };
         textos.push(reg);
-        const c = cabecera(toks); if (c) { col = c; ultima = null; return; }
+        const c = cabecera(toks); if (c) { col = c; ultima = null; const lu = imagen && toks.find(t => /^(lugar|agencia|oficina)$/.test(normal(t.t))); lugar = lu ? (lu.x0 + lu.x1) / 2 : null; return; }
         let k = 0, f = null;
         for (; k < Math.min(2, toks.length); k++) {
           const resto = toks.slice(k).map(t => t.t).join(" ");
@@ -90,7 +94,7 @@
         }
         if (!f) {
           const sinMontos = !toks.some(t => montoTok(t.t));
-          if (ultima && ultima.li === li - 1 && sinMontos && texto.length < 70 && !RESUMEN.test(normal(texto)) && !fechaEn(texto)) { ultima.desc = (ultima.desc + " " + texto).slice(0, 160); ultima.li = li; }
+          if (ultima && ultima.li === li - 1 && (!imagen || toks[0].y - ultima.y < 16) && sinMontos && texto.length < 70 && !RESUMEN.test(normal(texto)) && !fechaEn(texto)) { ultima.desc = (ultima.desc + " " + texto).slice(0, 160); ultima.li = li; }
           else ultima = null;
           return;
         }
@@ -111,6 +115,7 @@
           if (t.num && (c3 || !col)) mt = { v: Math.abs(t.val), neg: t.val < 0, cr: false };
           if (mt && t.celda && col && !c3) mt = null;
           if (mt) { amts.push({ ...mt, x, col: c3 }); return; }
+          if (lugar != null && /^\d{1,4}$/.test(t.t) && Math.abs(x - lugar) < 20) return;
           palabras.push(t.t);
         });
         if (!amts.length) { ultima = null; return; }
@@ -118,7 +123,7 @@
         if (!ref) { const i = palabras.findIndex(x => /^\d{5,}$/.test(x)); if (i === 0 || i === palabras.length - 1) ref = palabras.splice(i, 1)[0]; }
         const desc = palabras.join(" ").replace(/\s+/g, " ").trim();
         if (RESUMEN.test(normal(desc))) { ultima = null; return; }
-        const fila = { f, desc, ref, amts, li };
+        const fila = { f, desc, ref, amts, li, y: toks[0].y };
         filas.push(fila); ultima = fila; reg.mov = true;
       });
     });
@@ -152,17 +157,18 @@
 
   function bancoDe(t) {
     const n = normal(t);
-    const l = [["BAC Credomatic", /credomatic|\bbac\b/], ["Banco Industrial", /banco industrial|bi en linea|bienlinea/], ["Banrural", /banrural|desarrollo rural/], ["G&T Continental", /g ?& ?t\b|\bg y t\b|continental/]].map(([b, re]) => [b, n.search(re)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]);
+    const l = [["BAC Credomatic", /credomatic|\bbac\b/], ["Banco Industrial", /banco industrial|bi en linea|bienlinea/], ["Banrural", /banrural|desarrollo rural/], ["BAM", /\bbam\b|bamvirtual|agromercantil/], ["G&T Continental", /g ?& ?t\b|\bg y t\b|continental/]].map(([b, re]) => [b, n.search(re)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]);
     return l.length ? l[0][0] : null;
   }
   function numerosDe(t) {
     const s = new Set();
     String(t).replace(/(?:[x*•]{2,}[\s\-]?)(\d{4})\b/gi, (a, b) => { s.add(b); return a; });
+    String(t).replace(/[x*•]{2,}[\s\-]?(\d[\d\-]{4,}\d)\b/gi, (a, b) => { const d = b.replace(/\D/g, ""); if (d.length >= 5) s.add(d.slice(-4)); return a; });
     String(t).replace(/\b(\d[\d\-]{6,}\d)\b/g, a => { const d = a.replace(/\D/g, ""); if (d.length >= 8 && d.length <= 20) s.add(d.slice(-4)); return a; });
     return [...s];
   }
 
-  async function lineasPDF(buf, pedirClave) {
+  async function lineasPDF(buf, pedirClave, alMirar) {
     const pdfjs = await libPdf();
     let clave = undefined, doc = null;
     for (let intento = 0; intento < 4 && !doc; intento++) {
@@ -194,7 +200,34 @@
         return toks;
       }));
     }
-    if (letras < 40) throw new Error("Este PDF es una imagen escaneada y no trae texto. Descargue de la banca en línea el PDF original o el Excel.");
+    if (letras < 40) return lineasImagen(doc, alMirar);
+    return paginas;
+  }
+
+  async function lineasImagen(doc, alMirar) {
+    if (doc.numPages > 12) throw new Error("Este PDF no trae texto y tiene muchas páginas. Descargue de la banca en línea el Excel.");
+    if (alMirar) alMirar();
+    const T = await libOcr(), ESC = 3, paginas = [];
+    let letras = 0;
+    const w = await T.createWorker("spa", 1);
+    try {
+      await w.setParameters({ tessedit_pageseg_mode: "11", preserve_interword_spaces: "1" });
+      for (let p = 1; p <= doc.numPages; p++) {
+        const pg = await doc.getPage(p), vp = pg.getViewport({ scale: ESC }), c = document.createElement("canvas");
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const cx = c.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height);
+        await pg.render({ canvasContext: cx, viewport: vp }).promise;
+        const { data } = await w.recognize(c);
+        c.width = c.height = 0;
+        const pal = (data.words || []).filter(z => z.text.trim() && /[0-9a-záéíóúñ]/i.test(z.text)).map(z => ({ t: z.text.trim().replace(/^[|\[\]]+|[|\[\]]+$/g, ""), x0: z.bbox.x0 / ESC, x1: z.bbox.x1 / ESC, y: (z.bbox.y0 + z.bbox.y1) / 2 / ESC, h: (z.bbox.y1 - z.bbox.y0) / ESC })).filter(z => z.t);
+        letras += pal.reduce((a, z) => a + z.t.length, 0);
+        const grupos = [];
+        pal.sort((a, b) => a.y - b.y).forEach(z => { const g = grupos.find(gg => Math.abs(gg.y - z.y) <= Math.max(2.5, Math.min(gg.h, z.h) * 0.5)); if (g) g.items.push(z); else grupos.push({ y: z.y, h: z.h, items: [z] }); });
+        paginas.push(grupos.sort((a, b) => a.y - b.y).map(g => g.items.sort((a, b) => a.x0 - b.x0).map(({ t, x0, x1 }) => ({ t, x0, x1, y: g.y }))));
+      }
+    } finally { await w.terminate(); }
+    if (letras < 40) throw new Error("No se pudo leer este PDF. Descargue de la banca en línea el PDF original o el Excel.");
+    paginas.imagen = true;
     return paginas;
   }
 
@@ -229,12 +262,12 @@
     const op = opciones || {};
     const esPdf = /\.pdf$/i.test(file.name) || /pdf/.test(file.type);
     if (file.size > 25e6) throw new Error("El archivo pesa mucho. Use uno de menos de 25 MB.");
-    const paginas = esPdf ? await lineasPDF(await file.arrayBuffer(), op.pedirClave) : await lineasHoja(file);
+    const paginas = esPdf ? await lineasPDF(await file.arrayBuffer(), op.pedirClave, op.alMirar) : await lineasHoja(file);
     return analizar(paginas, { pdf: esPdf, hoy: op.hoy });
   }
 
   function analizar(paginas, op) {
-    const { filas, textos } = filasDeLineas(paginas);
+    const { filas, textos } = filasDeLineas(paginas, !!paginas.imagen);
     const todo = textos.map(t => t.texto).join("\n");
     const res = resumenDe(textos);
     const conAnio = filas.filter(x => x.f.y).map(x => iso(x.f)).sort();
@@ -243,7 +276,7 @@
     filas.forEach(x => { if (!x.f.y) x.f = { ...x.f, y: x.f.m > rm + 1 ? ry - 1 : ry }; x.fecha = iso(x.f); });
     if (!filas.length) throw new Error("No encontré movimientos en el archivo. Si es de su banco, mándemelo para ajustar el lector.");
     const fuera = textos.filter(t => !t.mov).map(t => t.texto).join("\n");
-    return { banco: bancoDe(fuera), numeros: numerosDe(fuera), filas, resumen: res, pdf: !!(op && op.pdf), dual: filas.some(f => f.amts.some(a => a.col === "usd")) };
+    return { banco: bancoDe(fuera), numeros: numerosDe(fuera), filas, resumen: res, pdf: !!(op && op.pdf), imagen: !!paginas.imagen, dual: filas.some(f => f.amts.some(a => a.col === "usd")) };
   }
 
   function interpretar(lec, tarjeta) {

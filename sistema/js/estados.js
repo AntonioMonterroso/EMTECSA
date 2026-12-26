@@ -38,7 +38,7 @@ window.EMT_ESTADOS = (() => {
       return `<div class="fila con-lapiz est-cta" style="cursor:default"><span class="icono ${c.tipo === "tarjeta" ? "ambar" : "mezcla"} chico">${ico(c.tipo === "tarjeta" ? "sheet" : "building", 15)}</span><span><b>${esc(c.nombre)}</b><small>${u ? `${esc(mayus(mesTxt(u.mes)))}${u.hasta ? " · hasta el " + esc(fCorta(u.hasta)) : ""} · ${u.pendientes ? `<span class="falta">${u.pendientes} por clasificar</span>` : "todo clasificado"}` : "Sin estados de cuenta todavía"}</small>${l.length > 1 ? `<span class="est-meses">${l.slice(1, 13).map(e => `<button class="chip-b ${e.pendientes ? "est azul" : ""}" type="button" data-est-abrir="${e.id}">${esc(mesTxt(e.mes).split(" ")[0].slice(0, 3))}${e.pendientes ? " · " + e.pendientes : ""}</button>`).join("")}</span>` : ""}</span><span class="der">${u ? `<button class="s-btn suave-b chico" type="button" data-est-abrir="${u.id}">Abrir</button>` : ""}</span><label class="s-ib" aria-label="Subir estado de cuenta de ${esc(c.nombre)}" title="Subir estado de cuenta">${ico("download", 15)}<input type="file" accept="${ESTADO_ACEPTA}" hidden data-est-subir="${c.id}"></label></div>`;
     };
     return `<details class="caja plegable fin-pl" ${pend || !ult ? "open" : ""}><summary><span class="pl-t"><h2>Estados de cuenta</h2><span class="suave ${pend ? "falta" : ""}">${esc(res)}</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
-      <p class="suave" style="margin:0;font-size:13.5px">Suba el PDF o el Excel de BAC, Banco Industrial, Banrural o G&amp;T. Se guarda uno por mes: si sube uno más nuevo del mismo mes, reemplaza al anterior y lo que ya clasificó se queda.</p>
+      <p class="suave" style="margin:0;font-size:13.5px">Suba el PDF o el Excel de BAC, BAM, Banco Industrial, Banrural o G&amp;T. Se guarda uno por mes: si sube uno más nuevo del mismo mes, reemplaza al anterior y lo que ya clasificó se queda.</p>
       <label class="s-btn suave-b chico est-subir">${ico("download", 14)}Subir estado de cuenta<input type="file" accept="${ESTADO_ACEPTA}" hidden data-est-subir=""></label>
       <div class="lista">${cs.map(fila).join("")}</div>
     </div></details>`;
@@ -140,7 +140,7 @@ window.EMT_ESTADOS = (() => {
     const { ambito, f, x } = ctx;
     if (!cuentasConEstado(f).length) { aviso("Primero agregue la cuenta del banco o la tarjeta.", "mal"); return; }
     let lec;
-    try { aviso("Leyendo el estado de cuenta…"); lec = await L().leer(file, { pedirClave, hoy: hoy() }); }
+    try { aviso("Leyendo el estado de cuenta…"); lec = await L().leer(file, { pedirClave, hoy: hoy(), alMirar: () => aviso("Este PDF no trae letras: lo leo como imagen. Tarda unos segundos…") }); }
     catch (err) { aviso(err.message || "No se pudo leer el archivo.", "mal"); return; }
     let cuenta = elegirCuenta(f, lec, fija), it = L().interpretar(lec, cuenta.tipo === "tarjeta");
     const res = lec.resumen;
@@ -150,13 +150,14 @@ window.EMT_ESTADOS = (() => {
       titulo: "Estado de cuenta nuevo", guardarTxt: "Guardar y clasificar",
       cuerpo: `<div class="ficha-fila"><span>${ico("file", 15)}<b>${esc(file.name)}</b><small>${lec.banco ? "Banco: " + esc(lec.banco) : "No reconocí el banco"}</small></span></div>
         <div class="f-fila"><label class="f-campo">Cuenta<select name="cuenta">${cs.map(c => `<option value="${c.id}" ${c.id === cuenta.id ? "selected" : ""}>${esc(c.nombre)}${c.banco ? " · " + esc(c.banco) : ""}</option>`).join("")}</select></label><label class="f-campo">Mes del estado<input type="month" name="mes" max="${hoy().slice(0, 7)}"><small>Uno por mes: reemplaza al que ya esté.</small></label></div>
+        ${lec.imagen ? `<p class="aviso-cot">${ico("bell", 15)}<span>Este PDF no trae letras y lo leí como imagen. Compare las líneas de abajo con su estado antes de guardar.</span></p>` : ""}
         <div data-est-res></div>
         <div class="f-fila">${campoMonto("sa", "Saldo anterior", res.saldoAnterior, "Del estado.")}${campoMonto("sf", "Saldo final", res.saldoFinal, "Del estado.")}</div>
         <div data-solo-tj hidden><h3 class="fin-sub">Datos de la tarjeta</h3>
           <div class="f-fila"><label class="f-campo">Fecha de corte<input type="date" name="corte" value="${esc(res.corte || "")}"></label><label class="f-campo">Fecha límite de pago<input type="date" name="pago" value="${esc(res.pago || "")}"></label></div>
           <div class="f-fila">${campoMonto("contado", "Pago de contado", res.contado)}${campoMonto("minimo", "Pago mínimo", res.minimo)}</div>
           ${campoMonto("limite", "Límite de crédito", res.limite)}</div>
-        <details class="plegable-l"><summary data-est-n>Ver las líneas leídas</summary><div data-est-l></div></details>`,
+        <details class="plegable-l" ${lec.imagen ? "open" : ""}><summary data-est-n>Ver las líneas leídas</summary><div data-est-l></div></details>`,
       alAbrir: (fm, m2) => {
         formatoAlSalir(fm);
         fm.mes.value = mesDe();
