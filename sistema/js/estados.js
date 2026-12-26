@@ -2,6 +2,7 @@
 window.EMT_ESTADOS = (() => {
   const D = window.EMT_DATOS;
   const A = () => window.EMT_APP;
+  const P = () => window.EMT_PERSONAL;
   const L = () => window.EMT_LECTOR;
   const hoy = () => (d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10))(new Date());
   const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -36,7 +37,7 @@ window.EMT_ESTADOS = (() => {
       const l = x.estados.filter(e => e.cuenta_id === c.id).sort((a, b) => b.mes.localeCompare(a.mes)), u = l[0];
       return `<div class="fila con-lapiz est-cta" style="cursor:default"><span class="icono ${c.tipo === "tarjeta" ? "ambar" : "mezcla"} chico">${ico(c.tipo === "tarjeta" ? "sheet" : "building", 15)}</span><span><b>${esc(c.nombre)}</b><small>${u ? `${esc(mayus(mesTxt(u.mes)))}${u.hasta ? " · hasta el " + esc(fCorta(u.hasta)) : ""} · ${u.pendientes ? `<span class="falta">${u.pendientes} por clasificar</span>` : "todo clasificado"}` : "Sin estados de cuenta todavía"}</small>${l.length > 1 ? `<span class="est-meses">${l.slice(1, 13).map(e => `<button class="chip-b ${e.pendientes ? "est azul" : ""}" type="button" data-est-abrir="${e.id}">${esc(mesTxt(e.mes).split(" ")[0].slice(0, 3))}${e.pendientes ? " · " + e.pendientes : ""}</button>`).join("")}</span>` : ""}</span><span class="der">${u ? `<button class="s-btn suave-b chico" type="button" data-est-abrir="${u.id}">Abrir</button>` : ""}</span><label class="s-ib" aria-label="Subir estado de cuenta de ${esc(c.nombre)}" title="Subir estado de cuenta">${ico("download", 15)}<input type="file" accept="${ESTADO_ACEPTA}" hidden data-est-subir="${c.id}"></label></div>`;
     };
-    return `<details class="caja plegable fin-pl" ${pend ? "open" : ""}><summary><span class="pl-t"><h2>Estados de cuenta</h2><span class="suave ${pend ? "falta" : ""}">${esc(res)}</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
+    return `<details class="caja plegable fin-pl" ${pend || !ult ? "open" : ""}><summary><span class="pl-t"><h2>Estados de cuenta</h2><span class="suave ${pend ? "falta" : ""}">${esc(res)}</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
       <p class="suave" style="margin:0;font-size:13.5px">Suba el PDF o el Excel de BAC, Banco Industrial, Banrural o G&amp;T. Se guarda uno por mes: si sube uno más nuevo del mismo mes, reemplaza al anterior y lo que ya clasificó se queda.</p>
       <label class="s-btn suave-b chico est-subir">${ico("download", 14)}Subir estado de cuenta<input type="file" accept="${ESTADO_ACEPTA}" hidden data-est-subir=""></label>
       <div class="lista">${cs.map(fila).join("")}</div>
@@ -286,6 +287,8 @@ window.EMT_ESTADOS = (() => {
       const signo = Number(partes[1]) < 0 ? -1 : 1;
       let cl = null;
       if (m.tipo === "transferencia") { const otra = m.cuenta_id === cuenta.id ? m.cuenta_destino_id : m.cuenta_destino_id === cuenta.id ? m.cuenta_id : null; if (otra) cl = { t: "trans", o: otra }; }
+      else if (m.empresa) cl = { t: "emp", e: m.empresa };
+      else if (m.prestamo_id) cl = { t: "prest", pr: m.prestamo_id };
       else cl = { t: m.tipo, c: m.categoria_id, p: m.proyecto_id || null };
       if (cl) hist.set(k + "|" + signo, cl);
     });
@@ -294,12 +297,22 @@ window.EMT_ESTADOS = (() => {
     const catN = nombre => (f.categorias.find(c => c.tipo === "gasto" && c.nombre.toLowerCase() === nombre.toLowerCase()) || {}).id || null;
     const ultimoPagador = (() => { const m = f.movimientos.find(z => !z.anulado && z.tipo === "transferencia" && z.cuenta_destino_id === cuenta.id); return m ? m.cuenta_id : null; })();
     const candidatos = l => f.movimientos.filter(m => !m.anulado && toca(m, cuenta.id) && !ligados.has(m.id) && Math.abs(efecto(m, cuenta.id) - l.m * (l.usd ? f.cambio : 1)) < 0.011 && Math.abs(dias(m.fecha, l.f)) <= 4 && !(m.origen === "estado" && String(m.origen_id) === l.k));
+    const vivos = (f.prestamos || []).filter(p => p.activo !== false), claves = vivos.map(p => ({ id: p.id, palabras: p.palabras, tipo: "x" })), catEmp = nombre => (((f.emp || {}).cats || []).find(c => c.tipo === "gasto" && c.nombre === nombre) || {}).id || null;
+    const pagables = signo => vivos.filter(p => signo < 0 ? p.saldo > 0 && p.sentido !== "me_deben" : p.sentido === "me_deben" ? p.saldo > 0 : true);
     return l => {
       const cand = candidatos(l);
       if (cand.length) return { cl: { t: "ligar", mov: cand[0].id }, cand };
       const d = n(l.d), k = com(l.d), signo = l.m < 0 ? -1 : 1;
+      const pc = D.finReglaDe(l.d, claves);
+      if (pc) return { cl: { t: "prest", pr: pc.id }, cand, fija: true };
+      const rg = D.finReglaDe(l.d, (f.reglas || []).filter(r => signo < 0 ? r.tipo !== "ingreso" : r.tipo === "ingreso"));
+      if (rg) return { cl: rg.tipo === "empresa" ? { t: "emp", e: "gasto", jus: rg.nombre, ecat: catEmp(rg.categoria_empresa) } : { t: rg.tipo, c: rg.categoria_id, p: null }, cand, fija: true, regla: rg.nombre };
       const h = hist.get(k + "|" + signo);
-      if (h && (h.t !== "trans" || f.cuentas.some(c => c.id === h.o && c.activo !== false))) return { cl: { ...h }, cand, hist: true };
+      if (h && (h.t !== "prest" || vivos.some(p => p.id === h.pr)) && (h.t !== "trans" || f.cuentas.some(c => c.id === h.o && c.activo !== false))) return { cl: { ...h }, cand, hist: true };
+      if (/prestamo|\bptmo\b|\bpmo\b|desembolso/.test(d)) {
+        const ps = pagables(signo), monto = Math.abs(l.m), px = ps.length === 1 ? ps[0] : ps.find(p => p.cuota && Math.abs(p.cuota - monto) <= p.cuota * 0.02);
+        return { cl: px ? { t: "prest", pr: px.id } : null, cand, prest: true };
+      }
       if (cuenta.tipo !== "tarjeta" && l.m < 0 && /retiro|cajero|\batm\b|efectivo/.test(d) && efectivo) return { cl: { t: "trans", o: efectivo.id }, cand };
       if (cuenta.tipo !== "tarjeta" && l.m < 0 && /tarjeta|\btc\b|credomatic|visa|mastercard/.test(d) && tarjetas.length) { const t2 = tarjetas.find(c => c.banco && d.includes(n(c.banco).split(" ")[0])) || (tarjetas.length === 1 ? tarjetas[0] : null); if (t2) return { cl: { t: "trans", o: t2.id }, cand }; }
       const pagador = ultimoPagador && f.cuentas.find(c => c.id === ultimoPagador);
@@ -315,6 +328,8 @@ window.EMT_ESTADOS = (() => {
     const por = Object.fromEntries(f.cuentas.map(c => [c.id, c])), cat = Object.fromEntries(f.categorias.map(c => [c.id, c.nombre])), pry = Object.fromEntries((f.proyectos || []).map(p => [p.id, p.nombre]));
     if (cl.t === "nada") return "No se anota";
     if (cl.t === "ligar") { const m = f.movimientos.find(z => z.id === cl.mov); return m ? `Ya anotado: ${m.descripcion || cat[m.categoria_id] || "movimiento"} del ${fCorta(m.fecha)}` : "Ya anotado"; }
+    if (cl.t === "emp") return `De la empresa · ${cl.e === "gasto" || cl.e === "ingreso" ? cl.jus || "falta decir qué fue" : (D.FIN_EMPRESA[cl.e] || {}).n || ""}`;
+    if (cl.t === "prest") { const p = (f.prestamos || []).find(z => z.id === cl.pr); return `Préstamo · ${p ? p.nombre : "ya no está"}`; }
     if (cl.t === "trans") return `Entre mis cuentas · ${(por[cl.o] || {}).nombre || "otra cuenta"}`;
     return [cl.t === "ingreso" ? "Ingreso" : "Gasto", cat[cl.c] || cl.cn || "Sin categoría", pry[cl.p]].filter(Boolean).join(" · ");
   }
@@ -326,6 +341,8 @@ window.EMT_ESTADOS = (() => {
     if (!e) { aviso("No se encontró el estado de cuenta.", "mal"); return; }
     let f = await D.finanzas(ambito), x = await D.finExtra(ambito);
     f.proyectos = x.proyectos;
+    const emp = ctx.f && ctx.f.emp || await P().datosEmpresa();
+    f.emp = emp;
     let cuenta = f.cuentas.find(c => c.id === e.cuenta_id);
     const vivos = new Set(f.movimientos.filter(m => !m.anulado).map(m => m.id));
     let cambio = false;
@@ -339,6 +356,9 @@ window.EMT_ESTADOS = (() => {
     const sugs = new Map(), catCache = new Map();
     const sugDe = i => { if (!sugs.has(i)) sugs.set(i, sug(e.lineas[i])); return sugs.get(i); };
     const esT = cuenta.tipo === "tarjeta";
+    const lista = s => !!(s && s.cl) && (s.cl.t === "gasto" || s.cl.t === "ingreso" ? !!(s.cl.c || s.cl.cn || s.fija) : s.cl.t === "emp" ? !!s.cl.jus : true);
+    const marcarFijas = () => e.lineas.forEach((l, i) => { if (l.st === "pend" && sugDe(i).fija && lista(sugDe(i))) marcadas.add(i); });
+    marcarFijas();
     let cuadraAhora = false;
     const mm = modal({
       titulo: `${cuenta.nombre} · ${mayus(mesTxt(e.mes))}`, guardarTxt: "Listo", soloUno: true,
@@ -370,17 +390,22 @@ window.EMT_ESTADOS = (() => {
           const cats = tp => f.categorias.filter(c => c.tipo === tp && c.activo !== false);
           const pr = (f.proyectos || []).filter(p => p.activo !== false);
           const cand = s.cand || [];
-          const opc = [[sentido, sentido === "gasto" ? "Gasto" : "Ingreso"], ["trans", "Entre mis cuentas"], ...(cand.length || tipo0 === "ligar" ? [["ligar", "Ya anotado"]] : []), ["nada", "No anotar"]];
+          const opc = [[sentido, sentido === "gasto" ? "Gasto mío" : "Ingreso mío"], ...(emp ? [["emp", "De la empresa"]] : []), ["prest", "Préstamo"], ["trans", "Entre mis cuentas"], ...(cand.length || tipo0 === "ligar" ? [["ligar", "Ya anotado"]] : []), ["nada", "No anotar"]];
+          const palabra = L().comercio(l.d), conRegla = D.finReglaDe(l.d, f.reglas || []), antes = l.mov && f.movimientos.find(z => z.id === l.mov);
+          const vEmp = cl && cl.t === "emp" ? { ...cl, jus: cl.jus || (antes && antes.motivo) || "" } : null;
           return `<div class="est-ed" data-ed="${i}">
-            <div class="seg ancho" role="group" aria-label="Qué es">${opc.map(([k, n]) => `<button type="button" data-ed-t="${k}" aria-pressed="${(tipo0 === k || (k === sentido && (tipo0 === "gasto" || tipo0 === "ingreso")))}">${n}</button>`).join("")}</div>
+            <div class="fin-que" role="group" aria-label="Qué es">${opc.map(([k, n]) => `<button type="button" data-ed-t="${k}" aria-pressed="${(tipo0 === k || (k === sentido && (tipo0 === "gasto" || tipo0 === "ingreso")))}">${n}</button>`).join("")}</div>
             <div data-p="mov" class="est-campos"><div class="f-fila"><label class="f-campo">Categoría<select data-ed-cat><option value="">Sin categoría</option>${cats(sentido).map(c => `<option value="${c.id}" ${cl && (cl.c === c.id || (!cl.c && cl.cn && cl.cn === c.nombre)) ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}${cl && cl.cn && !cl.c ? `<option value="n:${esc(cl.cn)}" selected>${esc(cl.cn)} (nueva)</option>` : ""}<option value="+">+ Categoría nueva…</option></select></label>
               <label class="f-campo"><span>Proyecto <small class="suave">opcional</small></span><select data-ed-pry><option value="">Sin proyecto</option>${pr.map(p => `<option value="${p.id}" ${cl && cl.p === p.id ? "selected" : ""}>${esc(p.nombre)}</option>`).join("")}<option value="+">+ Proyecto nuevo…</option></select></label></div>
               <div class="f-fila"><label class="f-campo" data-ed-catn hidden>Nombre de la categoría nueva<input data-ed-catn-i autocomplete="off"></label><label class="f-campo" data-ed-pryn hidden>Nombre del proyecto nuevo<input data-ed-pryn-i autocomplete="off"></label></div>
               <label class="f-campo">Descripción<input data-ed-desc value="${esc(L().bonito(l.d))}" autocomplete="off"></label></div>
+            ${emp ? `<div data-p="emp">${P().campoEmp(sentido, f, vEmp, true)}</div>` : ""}
+            <div data-p="prest">${P().campoPrest(sentido, f, cl && cl.t === "prest" ? cl.pr : null)}</div>
             <div data-p="trans" class="est-campos"><label class="f-campo">${l.m < 0 ? "Pasa a la cuenta" : "Viene de la cuenta"}<select data-ed-otra><option value="">Escoja…</option>${otras.map(c => `<option value="${c.id}" ${cl && cl.t === "trans" && cl.o === c.id ? "selected" : ""}>${esc(c.nombre)}${c.moneda !== cuenta.moneda ? " (" + (c.moneda === "USD" ? "US$" : "Q") + ")" : ""}</option>`).join("")}</select>${/retiro|cajero|atm/.test(L().normal(l.d)) ? "<small>Si lo sacó en efectivo, escoja su cuenta de Efectivo.</small>" : ""}</label>
               <div data-ed-cambio hidden><label class="f-campo">${l.m < 0 ? "Lo que llegó a esa cuenta" : "Lo que salió de esa cuenta"}<span class="f-monto"><span>#</span><input data-ed-mo inputmode="decimal" autocomplete="off" placeholder="0.00"></span><small>Las dos cuentas tienen distinta moneda.</small></label></div></div>
             <div data-p="ligar" class="est-campos">${cand.length ? `<div class="lista">${cand.map((m, j) => `<label class="fila fin-pr est-cand" style="cursor:pointer"><span><b>${esc(m.descripcion || "Movimiento")}</b><small>${esc(fCorta(m.fecha))}${m.referencia ? " · " + esc(m.referencia) : ""}</small></span><span class="der"><input type="radio" name="cand-${i}" value="${m.id}" ${(cl && cl.mov === m.id) || (!cl && j === 0) || (cl && cl.t !== "ligar" && j === 0) ? "checked" : ""}></span></label>`).join("")}</div><small class="suave">Se liga con lo que ya anotó y no se duplica.</small>` : `<p class="suave" style="margin:0">${tipo0 === "ligar" ? esc(textoCl(cl, f)) : "No hay nada anotado con ese monto en esas fechas."}</p>`}</div>
             <div data-p="nada" class="est-campos"><p class="suave" style="margin:0;font-size:13.5px">No se anota en ningún lado. Sirve para reversiones del banco o líneas que se anulan entre sí.</p></div>
+            ${conRegla ? `<p class="suave fin-ex" data-siempre>Se reconoce por la palabra clave «${esc(conRegla.nombre)}».</p>` : palabra.length >= 3 ? `<div data-siempre class="est-campos"><label class="f-check"><input type="checkbox" data-ed-sp><span>Reconocerlo solo la próxima vez</span></label><label class="f-campo" data-ed-pal-c hidden>Palabra clave<input data-ed-pal value="${esc(palabra)}" autocomplete="off" autocapitalize="off"><small>Toda línea que la traiga saldrá ya marcada.</small></label></div>` : ""}
             <div class="fila-b"><button class="s-btn lleno chico" type="button" data-ed-ok>${ico("check", 14)}Guardar esta línea</button><button class="s-btn suave-b chico" type="button" data-ed-x>Cancelar</button></div>
           </div>`;
         };
@@ -389,8 +414,8 @@ window.EMT_ESTADOS = (() => {
           if (!idx.length) { box.innerHTML = `<div class="vacio chico"><p>${filtro === "pend" ? "Todo está clasificado. Si sube uno más nuevo de este mes, solo le pregunto lo nuevo." : "Nada aquí todavía."}</p></div>`; return; }
           const porDia = [...new Set(idx.map(i => e.lineas[i].f))];
           box.innerHTML = porDia.map(dd => `<div class="grupo-t">${esc(fCorta(dd))}</div><div class="lista">${idx.filter(i => e.lineas[i].f === dd).map(i => {
-            const l = e.lineas[i], s = l.st === "pend" ? sugDe(i) : null, puede = s && s.cl && (s.cl.t !== "gasto" && s.cl.t !== "ingreso" || s.cl.c || s.cl.cn);
-            const sub = l.st === "pend" ? (s && s.cl ? `<span class="est-sug">Sugerido: ${esc(textoCl(s.cl, f))}</span>` : "Escoja qué es") : l.st === "antes" ? "Antes del inicio de la cuenta" : esc(textoCl(l.cl || { t: l.st === "nada" ? "nada" : "" }, f));
+            const l = e.lineas[i], s = l.st === "pend" ? sugDe(i) : null, puede = lista(s);
+            const sub = l.st === "pend" ? (s && s.cl ? `<span class="est-sug">${s.regla ? `${esc(s.regla)}: ` : "Sugerido: "}${esc(textoCl(s.cl, f))}</span>` : s && s.prest ? "Parece de un préstamo: escoja cuál" : "Escoja qué es") : l.st === "antes" ? "Antes del inicio de la cuenta" : esc(textoCl(l.cl || { t: l.st === "nada" ? "nada" : "" }, f));
             return `<div class="fila est-l ${l.st === "pend" ? "" : "hecha"} ${l.st === "antes" ? "anulado" : ""}" style="cursor:default">${l.st === "pend" ? `<button class="chk" type="button" aria-pressed="${marcadas.has(i)}" aria-label="Marcar ${esc(l.d)}" data-est-mk="${i}" ${puede ? "" : "disabled"}>${marcadas.has(i) ? ico("check", 15) : ""}</button>` : `<span class="icono ${l.st === "ok" ? "verde" : "gris"} chico">${ico(l.st === "ok" ? "check" : "x", 14)}</span>`}<span><b>${esc(L().bonito(l.d))}</b><small>${l.r ? esc(l.r) + " · " : ""}${sub}${l.usd ? " · en dólares" : ""}</small></span><span class="der"><b class="e-cifra ${l.m > 0 ? "fin-mas" : ""}">${l.m > 0 ? "+" : "−"}${esc(l.usd ? "US$ " + montoTxt(Math.abs(l.m)) : Q(Math.abs(l.m)))}</b></span>${l.st === "antes" ? "<span></span>" : `<button class="s-ib" type="button" aria-label="Clasificar ${esc(l.d)}" data-est-ed="${i}">${ico("pen", 15)}</button>`}</div>${abierta === i ? editor(l, i) : ""}`;
           }).join("")}</div>`).join("");
           const ed = box.querySelector("[data-ed]"); if (ed) ponerTipo(ed, (ed.querySelector("[data-ed-t][aria-pressed=\"true\"]") || {}).dataset?.edT || "gasto");
@@ -399,12 +424,14 @@ window.EMT_ESTADOS = (() => {
           ed.querySelectorAll("[data-ed-t]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.edT === t)));
           ed.querySelectorAll("[data-p]").forEach(p => { p.hidden = !(p.dataset.p === t || (p.dataset.p === "mov" && (t === "gasto" || t === "ingreso"))); });
           ed.dataset.t = t;
+          const sp = ed.querySelector("[data-siempre]"); if (sp) sp.hidden = !(t === "gasto" || t === "ingreso" || (t === "emp" && ed.querySelector("[data-emp-e]").value === "gasto"));
+          const em = ed.querySelector("[data-emp]"); if (em) P().pintarEmp(em);
           cambioMon(ed);
         };
         const cambioMon = ed => { const o = f.cuentas.find(c => c.id === Number(ed.querySelector("[data-ed-otra]").value)); ed.querySelector("[data-ed-cambio]").hidden = !(ed.dataset.t === "trans" && o && o.moneda !== cuenta.moneda); };
         const pintar = () => { pintarCab(); pintarLista(); };
         pintar();
-        const recargarDatos = async () => { f = await D.finanzas(ambito); x = await D.finExtra(ambito); f.proyectos = x.proyectos; cuenta = f.cuentas.find(c => c.id === e.cuenta_id); sugs.clear(); rehacer(); };
+        const recargarDatos = async () => { f = await D.finanzas(ambito); x = await D.finExtra(ambito); f.proyectos = x.proyectos; f.emp = emp; cuenta = f.cuentas.find(c => c.id === e.cuenta_id); sugs.clear(); rehacer(); };
         const guardarCl = async (i, cl) => {
           const l = e.lineas[i];
           const prev = l.cl, movPrev = l.mov ? f.movimientos.find(m => m.id === l.mov) : null;
@@ -414,17 +441,24 @@ window.EMT_ESTADOS = (() => {
           const monto = r2(Math.abs(l.m) * (l.usd ? f.cambio : 1));
           const desc = (cl.desc || L().bonito(l.d)) + (l.usd ? ` (US$ ${montoTxt(Math.abs(l.m))})` : "");
           let movId = null;
-          if (cl.t === "gasto" || cl.t === "ingreso" || cl.t === "trans") {
+          if (["gasto", "ingreso", "trans", "emp", "prest"].includes(cl.t)) {
             let datos;
+            const limpio = { prestamo_id: null, empresa: null, motivo: null }, tp = l.m < 0 ? "gasto" : "ingreso";
             if (cl.t === "trans") {
               if (!cl.o) throw new Error("Escoja la otra cuenta.");
               const otra = f.cuentas.find(c => c.id === cl.o), dist = otra && otra.moneda !== cuenta.moneda;
               if (dist && !(cl.mo > 0)) throw new Error("Escriba el monto en la otra moneda.");
               datos = l.m < 0 ? { tipo: "transferencia", cuenta_id: cuenta.id, cuenta_destino_id: cl.o, monto, monto_destino: dist ? cl.mo : null } : { tipo: "transferencia", cuenta_id: cl.o, cuenta_destino_id: cuenta.id, monto: dist ? cl.mo : monto, monto_destino: dist ? monto : null };
-            } else datos = { tipo: cl.t, cuenta_id: cuenta.id, monto, categoria_id: catId, proyecto_id: cl.p || null };
+            } else if (cl.t === "emp") { catId = null; datos = { ...limpio, tipo: tp, cuenta_id: cuenta.id, monto, categoria_id: null, proyecto_id: null, empresa: cl.e, motivo: cl.jus || null, emp: { cuenta_id: cl.ec || null, categoria_id: cl.ecat || null, sinEspejo: !!cl.ya } }; }
+            else if (cl.t === "prest") {
+              const p = f.prestamos.find(z => z.id === cl.pr); if (!p) throw new Error("Escoja de cuál préstamo es.");
+              catId = tp === "gasto" && p.sentido !== "me_deben" ? await D.finCategoriaCuotas(ambito) : null;
+              datos = { ...limpio, tipo: tp, cuenta_id: cuenta.id, monto, categoria_id: catId, proyecto_id: null, prestamo_id: p.id };
+            } else datos = { ...limpio, tipo: cl.t, cuenta_id: cuenta.id, monto, categoria_id: catId, proyecto_id: cl.p || null };
+            if (cl.t === "trans") datos = { ...limpio, ...datos };
             datos = { ...datos, fecha: l.f, descripcion: desc, referencia: l.r, origen: "estado", origen_id: l.k };
-            if (propio && !movPrev.anulado) { movId = await D.guardarMovimientoFin(ambito, { ...movPrev, ...datos, id: movPrev.id }, null); }
-            else { if (movPrev && prev && prev.t === "ligar") await D.marcarConciliado([movPrev.id], false); movId = await D.guardarMovimientoFin(ambito, datos, null); }
+            if (propio && !movPrev.anulado) { movId = await D.guardarMovimientoFin(ambito, { ...movPrev, ...datos, id: movPrev.id }, cl.archivo || null); }
+            else { if (movPrev && prev && prev.t === "ligar") await D.marcarConciliado([movPrev.id], false); movId = await D.guardarMovimientoFin(ambito, datos, cl.archivo || null); }
             await D.marcarConciliado([movId], true);
           } else {
             if (propio && !movPrev.anulado) await D.anularMovimientoFin(movPrev.id, "Reclasificado en el estado de cuenta");
@@ -432,6 +466,8 @@ window.EMT_ESTADOS = (() => {
             if (cl.t === "ligar") { if (!cl.mov) throw new Error("Escoja cuál es."); movId = cl.mov; await D.marcarConciliado([movId], true); }
           }
           l.mov = movId; l.st = cl.t === "nada" ? "nada" : "ok"; l.cl = { t: cl.t, c: catId, p: cl.p || null, o: cl.o || null, mov: cl.t === "ligar" ? movId : undefined };
+          if (cl.t === "emp") Object.assign(l.cl, { e: cl.e, jus: cl.jus || null, ec: cl.ec || null, ecat: cl.ecat || null, ya: !!cl.ya });
+          if (cl.t === "prest") l.cl.pr = cl.pr;
           if (l.cl.mov === undefined) delete l.cl.mov;
         };
         const leerEditor = ed => {
@@ -443,11 +479,22 @@ window.EMT_ESTADOS = (() => {
             if (p === "+") { const nn = ed.querySelector("[data-ed-pryn-i]").value.trim(); if (!nn) throw new Error("Escriba el nombre del proyecto nuevo."); cl.pn = nn; } else cl.p = Number(p) || null;
             cl.desc = ed.querySelector("[data-ed-desc]").value.trim();
           } else if (t === "trans") { cl.o = Number(ed.querySelector("[data-ed-otra]").value) || null; const mo = ed.querySelector("[data-ed-mo]").value; try { cl.mo = mo ? numero(mo) : null; } catch (er) { throw new Error("Revise el monto de la otra cuenta."); } }
+          else if (t === "emp") { Object.assign(cl, P().leerEmp(ed.querySelector("[data-emp]"))); const a = ed.querySelector("[data-emp-foto]"); cl.archivo = a && a.files[0] || null; }
+          else if (t === "prest") { const s = ed.querySelector("[data-prs-id]"); cl.pr = s ? Number(s.value) || null : null; if (!cl.pr) throw new Error(s ? "Escoja de cuál préstamo es." : "Primero agregue el préstamo en la pestaña Préstamos."); }
           else if (t === "ligar") { const r = ed.querySelector("input[type=radio]:checked"); cl.mov = r ? Number(r.value) : null; }
+          const sp = ed.querySelector("[data-ed-sp]");
+          if (sp && sp.checked && !sp.closest("[data-siempre]").hidden) cl.palabra = ed.querySelector("[data-ed-pal]").value.trim();
           return cl;
+        };
+        const crearRegla = async (l, i) => {
+          const cl = e.lineas[i].cl, palabra = l.palabra;
+          const ec = cl.t === "emp" ? (((emp || {}).cats || []).find(c => c.id === cl.ecat) || {}).nombre : null;
+          await D.guardarRegla(ambito, { nombre: cl.t === "emp" ? cl.jus.slice(0, 60) : L().bonito(palabra), palabras: [palabra], tipo: cl.t === "emp" ? "empresa" : cl.t, categoria_id: cl.c, categoria_empresa: ec });
         };
         m2.addEventListener("change", async ev => {
           const t = ev.target;
+          if (t.matches("[data-ed-sp]")) { t.closest("[data-siempre]").querySelector("[data-ed-pal-c]").hidden = !t.checked; return; }
+          if (P().cambioEmp(ev)) { if (t.matches("[data-emp-e]")) ponerTipo(t.closest("[data-ed]"), "emp"); return; }
           if (t.matches("[data-ed-cat]")) { t.closest("[data-ed]").querySelector("[data-ed-catn]").hidden = t.value !== "+"; return; }
           if (t.matches("[data-ed-pry]")) { t.closest("[data-ed]").querySelector("[data-ed-pryn]").hidden = t.value !== "+"; return; }
           if (t.matches("[data-ed-otra]")) { cambioMon(t.closest("[data-ed]")); return; }
@@ -457,7 +504,7 @@ window.EMT_ESTADOS = (() => {
           const t = ev.target;
           const fb = t.closest("[data-est-f]"); if (fb) { filtro = fb.dataset.estF; abierta = -1; pintar(); return; }
           const mk = t.closest("[data-est-mk]"); if (mk) { const i = Number(mk.dataset.estMk); marcadas.has(i) ? marcadas.delete(i) : marcadas.add(i); pintar(); return; }
-          if (t.closest("[data-est-marcar]")) { e.lineas.forEach((l, i) => { if (l.st !== "pend") return; const s = sugDe(i); if (s.cl && (s.cl.t !== "gasto" && s.cl.t !== "ingreso" || s.cl.c || s.cl.cn)) marcadas.add(i); }); if (!marcadas.size) aviso("No hay líneas con sugerencia: clasifíquelas con el lápiz.", "mal"); pintar(); return; }
+          if (t.closest("[data-est-marcar]")) { e.lineas.forEach((l, i) => { if (l.st !== "pend") return; const s = sugDe(i); if (lista(s)) marcadas.add(i); }); if (!marcadas.size) aviso("No hay líneas con sugerencia: clasifíquelas con el lápiz.", "mal"); pintar(); return; }
           const eb = t.closest("[data-est-ed]"); if (eb) { const i = Number(eb.dataset.estEd); abierta = abierta === i ? -1 : i; pintarLista(); const ed = box.querySelector("[data-ed]"); if (ed) ed.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
           const tb = t.closest("[data-ed-t]"); if (tb) { ponerTipo(tb.closest("[data-ed]"), tb.dataset.edT); return; }
           if (t.closest("[data-ed-x]")) { abierta = -1; pintarLista(); return; }
@@ -471,10 +518,13 @@ window.EMT_ESTADOS = (() => {
               await guardarCl(i, cl);
               await D.guardarLineasEstado(e.id, e.lineas);
               marcadas.delete(i);
+              let nota = "Línea clasificada.";
+              if (cl.palabra) { try { await crearRegla(cl, i); nota = "Clasificada. La próxima vez se reconoce sola."; } catch (er) { nota = "Clasificada, pero no se guardó la palabra clave: " + er.message; } }
               await recargarDatos();
+              if (cl.palabra) marcarFijas();
               const sig = e.lineas.findIndex((l, j) => j > i && l.st === "pend");
               abierta = filtro === "pend" && sig >= 0 ? sig : -1;
-              aviso("Línea clasificada.");
+              aviso(nota);
               pintar();
             } catch (err) { aviso(err.message, "mal"); okb.disabled = false; }
             return;
@@ -538,15 +588,15 @@ window.EMT_ESTADOS = (() => {
       titulo: c.nombre,
       cuerpo: `${campoMonto("limite", "Límite de crédito", c.limite)}
         <div class="f-fila"><label class="f-campo">Día de corte<select name="corte">${dias31(c.dia_corte)}</select></label><label class="f-campo">Día límite de pago<select name="pago">${dias31(c.dia_pago)}</select></label></div>
-        <label class="f-campo">Avisar antes del pago<select name="aviso">${[1, 2, 3, 5, 7].map(n => `<option value="${n}" ${(comp ? Number(comp.aviso_dias) : 3) === n ? "selected" : ""}>${n === 1 ? "1 día antes" : n + " días antes"}</option>`).join("")}</select><small>Sale en Hoy y en Por pagar.</small></label>`,
-      alAbrir: fm => formatoAlSalir(fm),
+        ${P().campoAvisos(comp ? D.finAvisosDe(comp) : [3, 0], "Recordarme el pago")}`,
+      alAbrir: fm => { formatoAlSalir(fm); P().montarAvisos(fm); },
       alGuardar: async fm => {
         const lim = numero(fm.limite.value), dc = Number(fm.corte.value) || null, dp = Number(fm.pago.value) || null;
         await D.guardarCuentaFin(ambito, { ...c, limite: lim, dia_corte: dc, dia_pago: dp });
         if (dp) {
           const u = ultimoEstado(x, c.id), dt = (u && u.datos) || {};
           const proximo = comp && Number(String(comp.proximo).slice(8, 10)) === dp ? comp.proximo : proximoDia(dp);
-          await D.asegurarPagoTarjeta(ambito, c, { proximo, monto: dt.contado, aviso_dias: Number(fm.aviso.value), activo: true });
+          await D.asegurarPagoTarjeta(ambito, c, { proximo, monto: dt.contado, aviso_dias: 3, avisos: P().leerAvisos(fm), activo: true });
         }
         cerrarCapas(); aviso(dp ? "Guardado. El pago ya está en Por pagar con su aviso." : "Guardado."); await recargar();
       }

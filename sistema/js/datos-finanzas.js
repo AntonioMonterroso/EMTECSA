@@ -23,13 +23,15 @@
   const yo = () => { const s = window.EMT_APP && window.EMT_APP.sesion(); return s ? s.perfil : null; };
   const yoId = () => { const p = yo(); return p ? String(p.id) : "local"; };
 
-  const vacio = () => ({ v: 1, sig: 1, cuentas: [], categorias: [], movimientos: [], compromisos: [], presupuestos: [], metas: [], prestamos: [], proyectos: [], estados: [], cuotas: [], cambio: 7.75 });
-  function leer() { try { const d = JSON.parse(localStorage.getItem(CLAVE)); if (d && d.v === 1) { d.compromisos = d.compromisos || []; d.presupuestos = d.presupuestos || []; d.metas = d.metas || []; d.prestamos = d.prestamos || []; d.proyectos = d.proyectos || []; d.estados = d.estados || []; d.cuotas = d.cuotas || []; return d; } } catch (e) {} return vacio(); }
+  const vacio = () => ({ v: 1, sig: 1, cuentas: [], categorias: [], movimientos: [], compromisos: [], presupuestos: [], metas: [], prestamos: [], proyectos: [], estados: [], cuotas: [], reglas: [], cambio: 7.75 });
+  function leer() { try { const d = JSON.parse(localStorage.getItem(CLAVE)); if (d && d.v === 1) { d.compromisos = d.compromisos || []; d.presupuestos = d.presupuestos || []; d.metas = d.metas || []; d.prestamos = d.prestamos || []; d.proyectos = d.proyectos || []; d.estados = d.estados || []; d.cuotas = d.cuotas || []; d.reglas = d.reglas || []; return d; } } catch (e) {} return vacio(); }
   const FRECUENCIAS = { semanal: "Cada semana", quincenal: "Cada 15 días", mensual: "Cada mes", bimestral: "Cada 2 meses", trimestral: "Cada 3 meses", semestral: "Cada 6 meses", anual: "Cada año" };
-  function siguiente(f, frec) {
+  const avisosDe = c => { const l = Array.isArray(c.avisos) ? c.avisos : c.avisos ? String(c.avisos).split(",") : [c.aviso_dias == null ? 3 : c.aviso_dias]; return [...new Set(l.map(Number).filter(n => n >= 0 && n <= 60))].sort((a, b) => b - a); };
+  const conAvisos = (datos, avisos) => { if (!Array.isArray(avisos)) return datos; const l = avisosDe({ avisos }); return { ...datos, avisos: l, aviso_dias: l.length ? l[0] : 0 }; };
+  function siguiente(f, frec, veces) {
     const [y, m, d] = f.split("-").map(Number);
     if (frec === "semanal" || frec === "quincenal") { const x = new Date(Date.UTC(y, m - 1, d + (frec === "semanal" ? 7 : 15))); return x.toISOString().slice(0, 10); }
-    const meses = { mensual: 1, bimestral: 2, trimestral: 3, semestral: 6, anual: 12 }[frec] || 1;
+    const meses = ({ mensual: 1, bimestral: 2, trimestral: 3, semestral: 6, anual: 12 }[frec] || 1) * (veces || 1);
     const ult = new Date(Date.UTC(y, m - 1 + meses + 1, 0)).getUTCDate();
     return new Date(Date.UTC(y, m - 1 + meses, Math.min(d, ult))).toISOString().slice(0, 10);
   }
@@ -74,26 +76,87 @@
     return cuentas.map(c => ({ ...c, saldo: r2(s[c.id]) }));
   }
 
+  const plano = s => t(s).toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+  const textoBanco = m => m.origen === "estado" && m.origen_id ? String(m.origen_id).split("|").slice(2).join("|").split("#")[0] : "";
+  function reglaDe(textos, reglas, tipo) {
+    const ts = [].concat(textos).map(plano).filter(Boolean);
+    let mejor = null, largo = 0;
+    reglas.forEach(r => {
+      if (r.activo === false || (tipo && r.tipo !== tipo)) return;
+      (r.palabras || []).forEach(p => { const k = plano(p); if (k.length >= 3 && k.length > largo && ts.some(x => x.includes(k))) { mejor = r; largo = k.length; } });
+    });
+    return mejor;
+  }
+  function cuentaComo(m, prestPor, catNom) {
+    if (m.anulado || m.tipo === "transferencia") return null;
+    if (m.tipo === "gasto") {
+      if (m.empresa) return m.empresa === "pago" ? "gasto" : null;
+      const p = m.prestamo_id && prestPor[m.prestamo_id];
+      return p && p.sentido === "me_deben" ? null : "gasto";
+    }
+    return m.empresa || m.prestamo_id || m.origen === "prestamo" || catNom[m.categoria_id] === "Préstamos recibidos" ? null : "ingreso";
+  }
+  const fechaLocal = iso => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const entreDias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  const mesAntes = f => { const [y, m, d] = f.split("-").map(Number), ult = new Date(Date.UTC(y, m - 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m - 2, Math.min(d, ult))).toISOString().slice(0, 10); };
+  const esDelPrestamo = (m, p) => m.prestamo_id === p.id || (m.origen === "compromiso" && p.compromiso_id && String(m.origen_id).startsWith(p.compromiso_id + ":"));
+  const esCuotaDe = (m, cuota) => m.origen === "compromiso" || (m.origen !== "abono" && cuota > 0 && m.monto >= cuota * 0.9 && m.monto <= cuota * 1.5);
+  function calcPrestamo(p, movs, monDe, cambio) {
+    const debo = p.sentido !== "me_deben", monto = Number(p.monto), cuota = p.cuota == null ? null : Number(p.cuota), tasa = p.tasa_anual == null ? null : Number(p.tasa_anual);
+    const base = p.saldo_en ? Number(p.saldo_inicial) : monto, desde = p.saldo_en ? fechaLocal(p.saldo_en) : null, seg = p.saldo_en ? Date.parse(p.saldo_en) : 0;
+    const l = movs.filter(m => !m.anulado && m.tipo !== "transferencia" && esDelPrestamo(m, p)).map(m => ({ ...m, q: enQ(Number(m.monto), monDe[m.cuenta_id], cambio), abona: m.tipo === (debo ? "gasto" : "ingreso") })).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id);
+    l.forEach(m => { m.baja = m.origen !== "prestamo" && (!desde || m.fecha > desde || (m.fecha === desde && (m.abona || m.origen === "mas") && Date.parse(m.creado) >= seg)); });
+    const prox0 = fechaO(p.primer_pago);
+    let ult = prox0 ? mesAntes(prox0) : desde;
+    if (desde && (!ult || desde < ult)) ult = desde;
+    let saldo = base, interes = 0, n = 0;
+    l.filter(m => m.baja).forEach(m => {
+      if (!m.abona) { saldo += m.q; return; }
+      let i = 0;
+      if (tasa > 0 && ult) { const d = Math.max(0, entreDias(ult, m.fecha)); i = r2(saldo * tasa / 1200 * (d >= 26 && d <= 35 ? 1 : d / 30.4167)); }
+      i = Math.min(i, m.q); interes += i; saldo -= m.q - i; ult = m.fecha;
+      if (esCuotaDe({ ...m, monto: m.q }, cuota)) n++;
+    });
+    saldo = r2(Math.max(0, saldo)); if (saldo < 0.02) saldo = 0;
+    let proxima = prox0; for (let k = 0; k < n && proxima; k++) proxima = siguiente(prox0, "mensual", k + 1);
+    const r = (tasa || 0) / 1200;
+    let faltan = null;
+    if (cuota > 0 && saldo > 0) { if (!r) faltan = Math.ceil(saldo / cuota - 0.001); else if (cuota > saldo * r) faltan = Math.ceil(-Math.log(1 - saldo * r / cuota) / Math.log(1 + r) - 0.001); }
+    const abonos = l.filter(m => m.abona && m.origen !== "prestamo");
+    const tope = Math.max(monto, base);
+    return { ...p, clase: p.clase || "banco", sentido: p.sentido || "debo", palabras: p.palabras || [], monto, cuota, tasa_anual: tasa, saldo, interes: r2(interes), pagado: r2(abonos.reduce((s, m) => s + m.q, 0)), cuotas_pagadas: n, faltan, proxima: saldo > 0 ? proxima : null, movs: l.filter(m => m.origen !== "prestamo").reverse(), avance: tope > 0 ? Math.max(0, Math.min(1, 1 - saldo / tope)) : 0, al_dia: !!p.saldo_en };
+  }
+  function cuentaConEmpresa(movs, monDe, cambio, desde) {
+    const l = movs.filter(m => !m.anulado && m.empresa).map(m => ({ ...m, q: enQ(Number(m.monto), monDe[m.cuenta_id], cambio) }));
+    const s = k => l.filter(m => k.includes(m.empresa)).reduce((a, m) => a + m.q, 0);
+    const conDeuda = k => l.filter(m => m.empresa === k && desde && m.fecha >= desde).reduce((a, m) => a + m.q, 0), mes = hoy().slice(0, 7), delMes = k => r2(l.filter(m => m.empresa === k && String(m.fecha).slice(0, 7) === mes).reduce((a, m) => a + m.q, 0));
+    let meDebe = r2(conDeuda("gasto") + s(["presto"]) - s(["cobro"])), leDebo = r2(conDeuda("ingreso") + s(["recibo"]) - s(["pago"]));
+    const neto = r2(meDebe - leDebo); meDebe = Math.max(0, neto); leDebo = Math.max(0, -neto);
+    return { meDebe, leDebo, movs: l, desde: desde || null, entroMes: delMes("ingreso"), salioMes: delMes("gasto"), entro: r2(s(["ingreso"])), salio: r2(s(["gasto"])) };
+  }
+
   async function finanzas(ambito) {
-    let cuentas, categorias, movimientos, cambio, compromisos, presupuestos, metas, prestamos;
+    let cuentas, categorias, movimientos, cambio, compromisos, presupuestos, metas, prestamos, reglas = [];
     if (!nube) {
       let d = leer();
       if (!delAmbito(d.categorias, ambito).length) { await sembrar(ambito); d = leer(); }
-      cuentas = delAmbito(d.cuentas, ambito); categorias = delAmbito(d.categorias, ambito); movimientos = delAmbito(d.movimientos, ambito); cambio = Number(d.cambio) || 7.75; compromisos = delAmbito(d.compromisos, ambito); presupuestos = delAmbito(d.presupuestos, ambito); metas = delAmbito(d.metas, ambito); prestamos = delAmbito(d.prestamos, ambito);
+      cuentas = delAmbito(d.cuentas, ambito); categorias = delAmbito(d.categorias, ambito); movimientos = delAmbito(d.movimientos, ambito); cambio = Number(d.cambio) || 7.75; compromisos = delAmbito(d.compromisos, ambito); presupuestos = delAmbito(d.presupuestos, ambito); metas = delAmbito(d.metas, ambito); prestamos = delAmbito(d.prestamos, ambito); reglas = delAmbito(d.reglas, ambito);
     } else {
       const uid = (await sb.auth.getUser()).data.user?.id;
       const filtro = q => ambito === "personal" ? q.eq("ambito", "personal").eq("dueno", uid) : q.eq("ambito", "empresa");
       let cat = await ok(await filtro(sb.from("fin_categorias").select("*")).order("orden"), "No se pudieron leer las categorías.");
       if (!cat.length) { await sembrar(ambito); cat = await ok(await filtro(sb.from("fin_categorias").select("*")).order("orden"), "No se pudieron leer las categorías."); }
-      const [cu, mv, aj, cm, pr, mt, pt] = await Promise.all([
+      const [cu, mv, aj, cm, pr, mt, pt, rg] = await Promise.all([
         ok(await filtro(sb.from("fin_cuentas").select("*")).order("orden").order("id"), "No se pudieron leer las cuentas."),
         ok(await filtro(sb.from("fin_movimientos").select("*")).order("fecha", { ascending: false }).order("id", { ascending: false }).limit(5000), "No se pudieron leer los movimientos."),
         sb.from("ajustes").select("valor").eq("clave", "tipo_cambio").maybeSingle(),
         filtro(sb.from("fin_compromisos").select("*")).order("proximo"),
         filtro(sb.from("fin_presupuestos").select("*")),
         filtro(sb.from("fin_metas").select("*")).order("id"),
-        filtro(sb.from("fin_prestamos").select("*")).order("id")
+        filtro(sb.from("fin_prestamos").select("*")).order("id"),
+        ambito === "personal" ? filtro(sb.from("fin_reglas").select("*")).order("id") : { data: [] }
       ]);
+      reglas = rg.error ? [] : rg.data;
       presupuestos = pr.error ? [] : pr.data; metas = mt.error ? [] : mt.data; prestamos = pt.error ? [] : pt.data;
       cuentas = cu; categorias = cat; movimientos = mv; cambio = Number(aj.data && aj.data.valor && aj.data.valor.usd) || 7.75; compromisos = cm.error ? [] : cm.data;
     }
@@ -103,14 +166,17 @@
     compromisos = compromisos.map(c => ({ ...c, monto: c.monto == null ? null : Number(c.monto) })).sort((a, b) => String(a.proximo).localeCompare(String(b.proximo)));
     presupuestos = presupuestos.map(p => ({ ...p, monto: Number(p.monto) }));
     metas = metas.map(m => { const ap = (m.aportes || []).map(a => ({ ...a, monto: Number(a.monto) })); return { ...m, objetivo: Number(m.objetivo), aportes: ap, ahorrado: r2(ap.reduce((s, a) => s + a.monto, 0)) }; });
-    prestamos = prestamos.map(p => {
-      const pagos = movimientos.filter(m => !m.anulado && m.origen === "compromiso" && p.compromiso_id && String(m.origen_id).startsWith(p.compromiso_id + ":"));
-      const pagado = r2(pagos.reduce((s, m) => s + m.monto, 0)), n = pagos.length, monto = Number(p.monto), cuota = Number(p.cuota), tasa = p.tasa_anual == null ? null : Number(p.tasa_anual);
-      const r = tasa ? tasa / 1200 : 0;
-      const saldo = r ? r2(Math.max(0, monto * Math.pow(1 + r, n) - cuota * (Math.pow(1 + r, n) - 1) / r)) : r2(Math.max(0, monto - pagado));
-      return { ...p, monto, cuota, tasa_anual: tasa, pagado, cuotas_pagadas: n, saldo };
+    const monDe = Object.fromEntries(cuentas.map(c => [c.id, c.moneda])), catNom = Object.fromEntries(categorias.map(c => [c.id, c.nombre]));
+    prestamos = prestamos.map(p => calcPrestamo(p, movimientos, monDe, cambio));
+    reglas = reglas.map(r => ({ ...r, limite: r.limite == null ? null : Number(r.limite), palabras: r.palabras || [] }));
+    const prestPor = Object.fromEntries(prestamos.map(p => [p.id, p]));
+    movimientos.forEach(m => {
+      m.cuenta = cuentaComo(m, prestPor, catNom);
+      const rg = m.cuenta === "gasto" && reglas.length ? reglaDe([m.descripcion, textoBanco(m)], reglas, "gasto") : null;
+      m.regla_id = rg ? rg.id : null;
     });
-    return { prestamos, presupuestos, metas, compromisos, cuentas, categorias: categorias.sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, "es")), movimientos, cambio };
+    const conEmpresa = ambito === "personal" ? cuentaConEmpresa(movimientos, monDe, cambio, fechaO(((await socioMio()) || {}).deuda_desde)) : null;
+    return { reglas, conEmpresa, prestamos, presupuestos, metas, compromisos, cuentas, categorias: categorias.sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, "es")), movimientos, cambio };
   }
 
   const enQ = (monto, moneda, cambio) => moneda === "USD" ? r2(monto * cambio) : r2(monto);
@@ -173,8 +239,26 @@
     if (!datos.cuenta_id) throw new Error("Escoja la cuenta.");
     if (tipo === "transferencia" && !datos.cuenta_destino_id) throw new Error("Escoja a qué cuenta pasa el dinero.");
     if (tipo === "transferencia" && datos.cuenta_destino_id === datos.cuenta_id) throw new Error("La cuenta de destino tiene que ser otra.");
-    const foto = archivo ? await subirFoto(ambito, archivo) : (m.foto || null);
+    const antes = m.id ? await movPorId(m.id) : null;
+    const extras = { prestamo_id: tipo === "transferencia" ? null : Number(m.prestamo_id) || null, empresa: tipo !== "transferencia" && ambito === "personal" && EMPRESA[m.empresa] ? m.empresa : null, motivo: o(m.motivo) };
+    if (extras.empresa && EMPRESA[extras.empresa].tipo !== tipo) throw new Error("Revise si el dinero entró o salió.");
+    if (extras.empresa && EMPRESA[extras.empresa].sinCuenta && !extras.motivo) throw new Error(extras.empresa === "gasto" ? "Escriba para qué fue el gasto de la empresa." : "Escriba de quién o de qué es el ingreso de la empresa.");
+    Object.keys(extras).forEach(k => { if (extras[k] != null || (antes && antes[k] != null)) datos[k] = extras[k]; });
+    const vincula = ambito === "personal" && datos.origen !== "retiro" && (extras.empresa || (antes && antes.empresa));
+    if (vincula && extras.empresa && !EMPRESA[extras.empresa].sinCuenta && !(m.emp && m.emp.cuenta_id) && !(antes && antes.empresa === extras.empresa)) throw new Error("Escoja la cuenta de la empresa.");
+    const foto = archivo ? await subirFoto(extras.empresa && EMPRESA[extras.empresa].sinCuenta ? "empresa" : ambito, archivo) : (m.foto || null);
     datos.foto = foto;
+    const id = await escribirMov(ambito, m, datos);
+    if (vincula) {
+      try { await espejo({ ...datos, id, empresa: extras.empresa }, { ...(m.emp || {}), nuevo: !antes || antes.empresa !== extras.empresa }); }
+      catch (err) { if (!m.id) await anularMovimientoFin(id, "No se pudo anotar en la empresa").catch(() => {}); throw err; }
+    }
+    const toca = [...new Set([datos.prestamo_id, antes && antes.prestamo_id].filter(Boolean))];
+    for (const pid of toca) await sincPrestamo(ambito, pid, !m.id ? { ...datos, id } : null);
+    return id;
+  }
+
+  async function escribirMov(ambito, m, datos) {
     if (!nube) {
       const d = leer();
       if (m.id) Object.assign(d.movimientos.find(x => x.id === m.id), datos);
@@ -187,9 +271,148 @@
   }
 
   async function anularMovimientoFin(id, motivo) {
-    const cambios = { anulado: true, motivo_anulado: o(motivo) || "Sin motivo" };
-    if (!nube) { const d = leer(); Object.assign(d.movimientos.find(x => x.id === id), cambios); escribir(d); return; }
-    await ok(await sb.from("fin_movimientos").update(cambios).eq("id", id), "No se pudo anular el movimiento.");
+    const cambios = { anulado: true, motivo_anulado: o(motivo) || "Sin motivo" }, m = await movPorId(id);
+    if (!nube) { const d = leer(); Object.assign(d.movimientos.find(x => x.id === id), cambios); escribir(d); }
+    else await ok(await sb.from("fin_movimientos").update(cambios).eq("id", id), "No se pudo anular el movimiento.");
+    if (m && m.empresa && m.origen !== "retiro") await anularPorOrigen("socio", "P-" + id, cambios.motivo_anulado);
+    if (m && m.prestamo_id) await sincPrestamo(m.ambito, m.prestamo_id, null);
+  }
+
+  const EMPRESA = {
+    gasto: { tipo: "gasto", n: "Gasto o compra de la empresa", sinCuenta: true },
+    ingreso: { tipo: "ingreso", n: "Cobro o ingreso de la empresa", sinCuenta: true },
+    presto: { tipo: "gasto", n: "Le presté a la empresa" },
+    pago: { tipo: "gasto", n: "Le pagué a la empresa lo que me prestó" },
+    cobro: { tipo: "ingreso", n: "La empresa me devolvió" },
+    recibo: { tipo: "ingreso", n: "La empresa me prestó" }
+  };
+  async function movPorId(id) {
+    if (!nube) { const m = leer().movimientos.find(x => x.id === Number(id)); return m ? { ...m } : null; }
+    const r = await sb.from("fin_movimientos").select("*").eq("id", id).maybeSingle();
+    return r.error ? null : r.data;
+  }
+  async function cuentasTodas(ambito) {
+    if (!nube) return delAmbito(leer().cuentas, ambito);
+    const r = await filtroA(sb.from("fin_cuentas").select("*"), ambito, await uidActual());
+    return r.error ? [] : r.data;
+  }
+  async function tipoCambio() {
+    if (!nube) return Number(leer().cambio) || 7.75;
+    const r = await sb.from("ajustes").select("valor").eq("clave", "tipo_cambio").maybeSingle();
+    return Number(r.data && r.data.valor && r.data.valor.usd) || 7.75;
+  }
+  async function socioMio() {
+    const uid = await uidActual();
+    if (!nube) return leer().cuentas.find(c => c.ambito === "empresa" && c.tipo === "socio" && String(c.dueno) === String(uid)) || null;
+    const r = await sb.from("fin_cuentas").select("*").eq("ambito", "empresa").eq("tipo", "socio").eq("dueno", uid).limit(1);
+    return r.error ? null : r.data[0] || null;
+  }
+  async function guardarDeudaDesde(fecha) {
+    const c = await cuentaSocio(), deuda_desde = fechaO(fecha);
+    if (!nube) { const d = leer(); d.cuentas.find(x => x.id === c.id).deuda_desde = deuda_desde; escribir(d); return; }
+    await ok(await sb.from("fin_cuentas").update({ deuda_desde }).eq("id", c.id), "No se pudo guardar la fecha.");
+  }
+  async function cuentaSocio() {
+    const p = yo();
+    if (!D.puede(p, "verFinanzas")) throw new Error("Para anotarlo en la empresa necesita permiso de Finanzas de la empresa.");
+    const ya = await socioMio();
+    if (ya) return ya;
+    const datos = { nombre: "Cuenta personal de " + (t(p && p.nombre) || "el dueño").slice(0, 55), tipo: "socio", banco: null, numero: null, moneda: "GTQ", saldo_inicial: 0, fecha_inicial: hoy(), activo: true };
+    if (!nube) { const d = leer(), c = { id: d.sig++, ambito: "empresa", dueno: yoId(), orden: 99, creado: new Date().toISOString(), ...datos }; d.cuentas.push(c); escribir(d); return c; }
+    return ok(await sb.from("fin_cuentas").insert({ ...datos, ambito: "empresa", orden: 99 }).select("*").single(), "No se pudo abrir la cuenta entre la empresa y usted.");
+  }
+  const convertir = (n, de, a, cambio) => de === a ? r2(n) : de === "USD" ? r2(n * cambio) : r2(n / cambio);
+  async function espejo(m, emp) {
+    const oid = "P-" + m.id, ya = (await porOrigen("socio", oid))[0] || null;
+    if (m.empresa === "ingreso" && (emp.sinEspejo || (emp.sinEspejo === undefined && !emp.nuevo && !ya))) { if (ya) await anularMovimientoFin(ya.id, "Ya estaba anotado en Cobros"); return; }
+    if (!m.empresa) { if (ya) await anularMovimientoFin(ya.id, "Ya no es de la empresa"); return; }
+    const [socio, propias, deEmp, cambio] = [await cuentaSocio(), await cuentasTodas("personal"), await cuentasTodas("empresa"), await tipoCambio()];
+    const mon = (propias.find(c => c.id === m.cuenta_id) || {}).moneda || "GTQ", q = convertir(m.monto, mon, "GTQ", cambio), def = EMPRESA[m.empresa];
+    const nombre = t((yo() || {}).nombre);
+    let datos;
+    if (def.sinCuenta) datos = { tipo: def.tipo, cuenta_id: socio.id, monto: q, categoria_id: emp.categoria_id !== undefined ? emp.categoria_id : ya && ya.categoria_id, descripcion: `${m.motivo}${nombre ? (def.tipo === "gasto" ? " · lo pagó " : " · entró a la cuenta de ") + nombre : ""}`.slice(0, 300), foto: m.foto && String(m.foto).startsWith("personal/") ? (ya && ya.foto) || await copiarFoto(m.foto) : m.foto };
+    else {
+      const sale = def.tipo === "ingreso", otraId = Number(emp.cuenta_id) || (ya && (ya.cuenta_id === socio.id ? ya.cuenta_destino_id : ya.cuenta_id)), otra = deEmp.find(c => c.id === otraId);
+      if (!otra) throw new Error("Escoja la cuenta de la empresa.");
+      const enOtra = convertir(q, "GTQ", otra.moneda, cambio), dist = otra.moneda !== "GTQ";
+      const d2 = { presto: "Préstamo del dueño a la empresa", pago: "El dueño pagó lo que debía", cobro: "Se le devolvió al dueño", recibo: "Préstamo de la empresa al dueño" }[m.empresa] + (m.motivo ? " · " + m.motivo : "");
+      datos = sale ? { tipo: "transferencia", cuenta_id: otra.id, cuenta_destino_id: socio.id, monto: enOtra, monto_destino: dist ? q : null, descripcion: d2.slice(0, 300) } : { tipo: "transferencia", cuenta_id: socio.id, cuenta_destino_id: otra.id, monto: q, monto_destino: dist ? enOtra : null, descripcion: d2.slice(0, 300) };
+    }
+    await guardarMovimientoFin("empresa", { ...datos, id: ya ? ya.id : undefined, fecha: m.fecha, referencia: m.referencia, origen: "socio", origen_id: oid }, null);
+  }
+  async function copiarFoto(ref) {
+    let b = null;
+    if (!nube) b = await idb.leer(ref).catch(() => null);
+    else { const r = await sb.storage.from("finanzas").download(ref); b = r.error ? null : r.data; }
+    return b ? subirFoto("empresa", b).catch(() => null) : null;
+  }
+  async function pasarRetiroAPrestamo(m) {
+    const socio = await cuentaSocio(), otro = (await porOrigen("retiro", m.origen_id)).find(x => x.ambito === "empresa");
+    if (otro && otro.tipo === "gasto") {
+      const [deEmp, cambio] = [await cuentasTodas("empresa"), await tipoCambio()], c = deEmp.find(z => z.id === otro.cuenta_id) || {};
+      await escribirMov("empresa", { id: otro.id }, { tipo: "transferencia", categoria_id: null, cuenta_destino_id: socio.id, monto_destino: c.moneda === "USD" ? convertir(Number(otro.monto), "USD", "GTQ", cambio) : null });
+    }
+    await escribirMov("personal", { id: m.id }, { empresa: "recibo", categoria_id: null });
+  }
+  async function prestarDeEmpresa(p) {
+    const socio = await cuentaSocio(), cambio = await tipoCambio(), oid = "R-" + Date.now().toString(36), nota = t(p.nota) ? " · " + t(p.nota) : "";
+    await guardarMovimientoFin("empresa", { tipo: "transferencia", cuenta_id: p.de.id, cuenta_destino_id: socio.id, monto: p.monto, monto_destino: p.de.moneda === "USD" ? convertir(p.monto, "USD", "GTQ", cambio) : null, fecha: p.fecha, descripcion: "Préstamo de la empresa al dueño" + nota, origen: "retiro", origen_id: oid }, null);
+    try { await guardarMovimientoFin("personal", { tipo: "ingreso", cuenta_id: p.a.id, monto: p.monto_a, fecha: p.fecha, empresa: "recibo", descripcion: "Préstamo de la empresa" + nota, origen: "retiro", origen_id: oid }, null); }
+    catch (err) { await anularPorOrigen("retiro", oid, "No se pudo anotar en lo personal").catch(() => {}); throw err; }
+  }
+
+  async function sincPrestamo(ambito, pid, nuevo) {
+    let p, comp, movs, cuentas;
+    if (!nube) {
+      const d = leer(); p = d.prestamos.find(x => x.id === Number(pid)); if (!p || !p.compromiso_id) return;
+      comp = d.compromisos.find(x => x.id === p.compromiso_id); movs = d.movimientos.filter(m => esDelPrestamo(m, p)); cuentas = d.cuentas;
+    } else {
+      const r = await sb.from("fin_prestamos").select("*").eq("id", pid).maybeSingle(); p = r.data; if (!p || !p.compromiso_id) return;
+      const [c, a, b, cu] = await Promise.all([sb.from("fin_compromisos").select("*").eq("id", p.compromiso_id).maybeSingle(), sb.from("fin_movimientos").select("*").eq("prestamo_id", p.id).eq("anulado", false), sb.from("fin_movimientos").select("*").eq("origen", "compromiso").like("origen_id", p.compromiso_id + ":%").eq("anulado", false), sb.from("fin_cuentas").select("id, moneda").eq("ambito", ambito)]);
+      if (c.error || a.error || b.error) return;
+      comp = c.data; movs = Object.values(Object.fromEntries([...(a.data || []), ...(b.data || [])].map(m => [m.id, m]))); cuentas = cu.data || [];
+    }
+    if (!comp) return;
+    const x = calcPrestamo(p, movs, Object.fromEntries(cuentas.map(c => [c.id, c.moneda])), await tipoCambio());
+    const cambios = { activo: p.activo !== false && x.saldo > 0 };
+    if (p.saldo_en) { if (x.proxima) cambios.proximo = x.proxima; }
+    else if (nuevo && esCuotaDe(nuevo, x.cuota)) cambios.proximo = siguiente(comp.proximo, "mensual");
+    if (!nube) { const d = leer(); Object.assign(d.compromisos.find(z => z.id === comp.id), cambios); escribir(d); return; }
+    await ok(await sb.from("fin_compromisos").update(cambios).eq("id", comp.id), "Se anotó, pero no se pudo mover la fecha de la próxima cuota.");
+  }
+  async function prestamoDeCompromiso(cid) {
+    if (!nube) return leer().prestamos.find(x => x.compromiso_id === cid) || null;
+    const r = await sb.from("fin_prestamos").select("*").eq("compromiso_id", cid).maybeSingle();
+    return r.error ? null : r.data;
+  }
+  async function ligarPagoPrestamo(ambito, m, prestamo) {
+    const cat = prestamo.sentido === "me_deben" ? null : await categoriaCuotas(ambito);
+    await guardarMovimientoFin(ambito, { ...m, tipo: m.tipo === "transferencia" ? "gasto" : m.tipo, categoria_id: m.tipo === "ingreso" ? null : cat, prestamo_id: prestamo.id }, null);
+  }
+
+  async function guardarRegla(ambito, r) {
+    const palabras = [...new Set([].concat(r.palabras || []).map(t).filter(Boolean))].slice(0, 20);
+    const datos = { nombre: t(r.nombre), tipo: ["gasto", "ingreso", "empresa"].includes(r.tipo) ? r.tipo : "gasto", palabras, categoria_id: r.tipo === "empresa" ? null : Number(r.categoria_id) || null, categoria_empresa: r.tipo === "empresa" ? o(r.categoria_empresa) : null, limite: r.tipo === "gasto" && r.limite > 0 ? r2(r.limite) : null, activo: r.activo !== false };
+    if (!datos.nombre) throw new Error("Escriba el nombre. Por ejemplo: PedidosYa.");
+    if (!palabras.length) throw new Error("Escriba al menos una palabra clave.");
+    if (palabras.some(p => plano(p).length < 3)) throw new Error("Cada palabra clave necesita por lo menos 3 letras o números.");
+    if (!nube) { const d = leer(); if (r.id) { Object.assign(d.reglas.find(x => x.id === r.id), datos); escribir(d); return r.id; } const id = d.sig++; d.reglas.push({ id, ambito, dueno: yoId(), creado: new Date().toISOString(), ...datos }); escribir(d); return id; }
+    if (r.id) { await ok(await sb.from("fin_reglas").update(datos).eq("id", r.id), "No se pudieron guardar las palabras clave."); return r.id; }
+    return (await ok(await sb.from("fin_reglas").insert({ ...datos, ambito }).select("id").single(), "No se pudieron guardar las palabras clave.")).id;
+  }
+  async function quitarRegla(id) {
+    if (!nube) { const d = leer(); d.reglas = d.reglas.filter(x => x.id !== id); escribir(d); return; }
+    await ok(await sb.from("fin_reglas").delete().eq("id", id), "No se pudieron quitar las palabras clave.");
+  }
+  async function guardarCategoriaDe(ids, categoria_id) {
+    if (!ids.length) return;
+    if (!nube) { const d = leer(); d.movimientos.forEach(m => { if (ids.includes(m.id)) m.categoria_id = categoria_id; }); escribir(d); return; }
+    await ok(await sb.from("fin_movimientos").update({ categoria_id }).in("id", ids), "No se pudo poner la categoría.");
+  }
+  async function categoriasFin(ambito) {
+    if (!nube) { if (!delAmbito(leer().categorias, ambito).length) await sembrar(ambito); return delAmbito(leer().categorias, ambito).filter(c => c.activo !== false); }
+    const r = await filtroA(sb.from("fin_categorias").select("*"), ambito, await uidActual()).order("orden");
+    return r.error ? [] : r.data.filter(c => c.activo !== false);
   }
 
   async function guardarTipoCambio(n) {
@@ -229,24 +452,34 @@
   }
 
   const cuotaDe = (monto, tasa, plazo) => { if (!(monto > 0) || !(plazo > 0)) return null; const r = (Number(tasa) || 0) / 1200; return r2(r ? monto * r / (1 - Math.pow(1 + r, -plazo)) : monto / plazo); };
+  const categoriaCuotas = async ambito => await categoriaPorNombre(ambito, "Cuotas de préstamos", "gasto") || await guardarCategoriaFin(ambito, { nombre: "Cuotas de préstamos", tipo: "gasto" });
   async function guardarPrestamo(ambito, p, recibir) {
-    const datos = { nombre: t(p.nombre), acreedor: o(p.acreedor), monto: r2(p.monto), tasa_anual: p.tasa_anual === "" || p.tasa_anual == null ? null : Number(p.tasa_anual), plazo_meses: Number(p.plazo_meses) || null, cuota: r2(p.cuota) || cuotaDe(r2(p.monto), p.tasa_anual, Number(p.plazo_meses)), primer_pago: fechaO(p.primer_pago), activo: p.activo !== false };
-    if (!datos.nombre) throw new Error("Escriba el nombre del préstamo.");
+    const sentido = p.sentido === "me_deben" ? "me_deben" : "debo", clase = p.clase === "persona" || sentido === "me_deben" ? "persona" : "banco";
+    const datos = { nombre: t(p.nombre), clase, sentido, acreedor: o(p.acreedor), monto: r2(p.monto), tasa_anual: p.tasa_anual === "" || p.tasa_anual == null ? null : Number(p.tasa_anual), plazo_meses: Number(p.plazo_meses) || null, cuota: r2(p.cuota) || cuotaDe(r2(p.monto), p.tasa_anual, Number(p.plazo_meses)), primer_pago: fechaO(p.primer_pago), palabras: [...new Set([].concat(p.palabras || []).map(t).filter(Boolean))], saldo_inicial: p.saldo_inicial == null ? null : r2(p.saldo_inicial), saldo_en: p.saldo_en || null, activo: p.activo !== false };
+    if (!datos.nombre) throw new Error(clase === "persona" ? "Escriba el nombre de la persona." : "Escriba el nombre del préstamo.");
     if (!(datos.monto > 0)) throw new Error("Escriba el monto del préstamo.");
-    if (!(datos.cuota > 0)) throw new Error("Escriba la cuota, o el plazo para calcularla.");
-    if (!datos.primer_pago) throw new Error("Escriba la fecha de la primera cuota.");
-    const cat = await categoriaPorNombre(ambito, "Cuotas de préstamos", "gasto") || await guardarCategoriaFin(ambito, { nombre: "Cuotas de préstamos", tipo: "gasto" });
-    const comp = { nombre: "Cuota: " + datos.nombre, tipo: "fijo", a_quien: datos.acreedor, categoria_id: cat, cuenta_id: Number(p.cuenta_id) || null, monto: datos.cuota, variable: false, frecuencia: "mensual", proximo: datos.primer_pago, aviso_dias: 3, activo: datos.activo };
-    if (p.id) {
-      if (!nube) { const d = leer(); Object.assign(d.prestamos.find(x => x.id === p.id), datos); const c = d.compromisos.find(x => x.id === p.compromiso_id); if (c) Object.assign(c, { nombre: comp.nombre, a_quien: comp.a_quien, monto: comp.monto, cuenta_id: comp.cuenta_id, activo: comp.activo }); escribir(d); return; }
-      await ok(await sb.from("fin_prestamos").update(datos).eq("id", p.id), "No se pudo guardar el préstamo.");
-      if (p.compromiso_id) await ok(await sb.from("fin_compromisos").update({ nombre: comp.nombre, a_quien: comp.a_quien, monto: comp.monto, cuenta_id: comp.cuenta_id, activo: comp.activo }).eq("id", p.compromiso_id), "No se pudo actualizar la cuota.");
-      return;
-    }
-    let compId;
-    if (!nube) { const d = leer(); compId = d.sig++; d.compromisos.push({ id: compId, ambito, dueno: yoId(), creado: new Date().toISOString(), pagado_en: null, notas: null, ...comp }); d.prestamos.push({ id: d.sig++, ambito, dueno: yoId(), creado: new Date().toISOString(), compromiso_id: compId, ...datos }); escribir(d); }
-    else { const c = await ok(await sb.from("fin_compromisos").insert({ ...comp, ambito }).select("id").single(), "No se pudo crear la cuota."); compId = c.id; await ok(await sb.from("fin_prestamos").insert({ ...datos, ambito, compromiso_id: compId }), "No se pudo guardar el préstamo."); }
-    if (recibir) await ligarMovimiento({ ambito, tipo: "ingreso", cuenta_id: Number(recibir), monto: datos.monto, fecha: hoy(), categoria: ambito === "empresa" ? "Préstamos recibidos" : "Otros ingresos", descripcion: `Préstamo recibido · ${datos.nombre}`, origen: "prestamo", origen_id: String(compId) });
+    if (datos.saldo_inicial != null && datos.saldo_inicial < 0) throw new Error("Lo que se debe no puede ser negativo.");
+    if (clase === "banco" && !(datos.cuota > 0)) throw new Error("Escriba la cuota de cada mes.");
+    if (clase === "banco" && !datos.primer_pago) throw new Error("Escriba la fecha de la próxima cuota.");
+    if (!(datos.cuota > 0)) datos.cuota = null;
+    if (sentido === "debo" && datos.cuota && !datos.primer_pago) throw new Error("Escriba la fecha de la próxima cuota, o deje vacía la cuota.");
+    const conCuota = sentido === "debo" && datos.cuota > 0;
+    let compId = p.compromiso_id || null;
+    if (conCuota) {
+      const comp = conAvisos({ nombre: "Cuota: " + datos.nombre, a_quien: datos.acreedor, monto: datos.cuota, cuenta_id: Number(p.cuenta_id) || null, activo: datos.activo }, p.avisos);
+      const nuevo = { tipo: "fijo", categoria_id: await categoriaCuotas(ambito), variable: false, frecuencia: "mensual", proximo: datos.primer_pago, aviso_dias: 3 };
+      if (compId) { if (!nube) { const d = leer(), c = d.compromisos.find(x => x.id === compId); if (c) Object.assign(c, comp); escribir(d); } else await ok(await sb.from("fin_compromisos").update(comp).eq("id", compId), "No se pudo actualizar la cuota."); }
+      else if (!nube) { const d = leer(); compId = d.sig++; d.compromisos.push({ id: compId, ambito, dueno: yoId(), creado: new Date().toISOString(), pagado_en: null, notas: null, ...nuevo, ...comp }); escribir(d); }
+      else compId = (await ok(await sb.from("fin_compromisos").insert({ ...nuevo, ...comp, ambito }).select("id").single(), "No se pudo crear la cuota.")).id;
+    } else if (compId) { if (!nube) { const d = leer(), c = d.compromisos.find(x => x.id === compId); if (c) c.activo = false; escribir(d); } else await ok(await sb.from("fin_compromisos").update({ activo: false }).eq("id", compId), "No se pudo quitar la cuota."); }
+    datos.compromiso_id = compId;
+    let id = p.id;
+    if (!nube) { const d = leer(); if (id) Object.assign(d.prestamos.find(x => x.id === id), datos); else { id = d.sig++; d.prestamos.push({ id, ambito, dueno: yoId(), creado: new Date().toISOString(), ...datos }); } escribir(d); }
+    else if (id) await ok(await sb.from("fin_prestamos").update(datos).eq("id", id), "No se pudo guardar el préstamo.");
+    else id = (await ok(await sb.from("fin_prestamos").insert({ ...datos, ambito }).select("id").single(), "No se pudo guardar el préstamo.")).id;
+    if (recibir) await ligarMovimiento({ ambito, tipo: sentido === "debo" ? "ingreso" : "gasto", cuenta_id: Number(recibir), monto: datos.monto, fecha: fechaO(p.fecha) || hoy(), categoria: ambito === "empresa" && sentido === "debo" ? "Préstamos recibidos" : null, descripcion: `${sentido === "debo" ? "Préstamo recibido" : "Le presté"} · ${datos.nombre}`, prestamo_id: id, origen: "prestamo", origen_id: String(id) });
+    if (conCuota) await sincPrestamo(ambito, id, null);
+    return id;
   }
 
   async function marcarConciliado(ids, valor) {
@@ -260,7 +493,7 @@
   }
 
   async function guardarCompromiso(ambito, c) {
-    const datos = { nombre: t(c.nombre), tipo: c.tipo === "unico" ? "unico" : "fijo", a_quien: o(c.a_quien), categoria_id: Number(c.categoria_id) || null, cuenta_id: Number(c.cuenta_id) || null, monto: c.monto == null || c.monto === "" ? null : r2(c.monto), variable: !!c.variable, frecuencia: FRECUENCIAS[c.frecuencia] ? c.frecuencia : "mensual", proximo: fechaO(c.proximo), aviso_dias: Math.max(0, Math.min(60, Number(c.aviso_dias) || 0)), activo: c.activo !== false, pagado_en: c.pagado_en || null, notas: o(c.notas) };
+    const datos = conAvisos({ nombre: t(c.nombre), tipo: c.tipo === "unico" ? "unico" : "fijo", a_quien: o(c.a_quien), categoria_id: Number(c.categoria_id) || null, cuenta_id: Number(c.cuenta_id) || null, monto: c.monto == null || c.monto === "" ? null : r2(c.monto), variable: !!c.variable, frecuencia: FRECUENCIAS[c.frecuencia] ? c.frecuencia : "mensual", proximo: fechaO(c.proximo), aviso_dias: Math.max(0, Math.min(60, Number(c.aviso_dias) || 0)), activo: c.activo !== false, pagado_en: c.pagado_en || null, notas: o(c.notas) }, c.avisos);
     if (!datos.nombre) throw new Error("Escriba qué se paga.");
     if (!datos.proximo) throw new Error(datos.tipo === "unico" ? "Escriba la fecha en que vence." : "Escriba la fecha del próximo pago.");
     if (!datos.variable && !(datos.monto > 0)) throw new Error("Escriba el monto, o marque que cambia cada vez.");
@@ -275,6 +508,8 @@
   }
 
   async function pagarCompromiso(ambito, c, p, archivo) {
+    const pre = c.tarjeta_id ? null : await prestamoDeCompromiso(c.id);
+    if (pre) { await guardarMovimientoFin(ambito, { tipo: "gasto", monto: p.monto, fecha: p.fecha, cuenta_id: p.cuenta_id, categoria_id: c.categoria_id, prestamo_id: pre.id, descripcion: (p.extra ? "Abono extra: " + pre.nombre : c.nombre) + (c.a_quien ? " · " + c.a_quien : ""), referencia: p.referencia, origen: p.extra ? "abono" : "compromiso", origen_id: p.extra ? String(pre.id) : `${c.id}:${c.proximo}` }, archivo); return; }
     if (c.tarjeta_id) {
       if (Number(p.cuenta_id) === Number(c.tarjeta_id)) throw new Error("Escoja de qué cuenta sale el pago.");
       await guardarMovimientoFin(ambito, { tipo: "transferencia", monto: p.monto, fecha: p.fecha, cuenta_id: p.cuenta_id, cuenta_destino_id: c.tarjeta_id, descripcion: c.nombre, referencia: p.referencia, origen: "compromiso", origen_id: `${c.id}:${c.proximo}` }, archivo);
@@ -291,6 +526,7 @@
     if (!nube) c = leer().compromisos.find(x => x.id === cid);
     else { const r = await sb.from("fin_compromisos").select("*").eq("id", cid).maybeSingle(); c = r.data; }
     if (!c) return;
+    const pre = await prestamoDeCompromiso(cid); if (pre && pre.saldo_en) return;
     const cambios = c.tipo === "unico" ? { activo: true, pagado_en: null } : (String(c.proximo) > vence ? { proximo: vence } : null);
     if (!cambios) return;
     if (!nube) { const d = leer(); Object.assign(d.compromisos.find(x => x.id === cid), cambios); escribir(d); return; }
@@ -302,17 +538,20 @@
     const ambs = [D.puede(p, "verFinanzas") ? "empresa" : null, D.puede(p, "finanzasPersonales") ? "personal" : null].filter(Boolean);
     const mes = hoy().slice(0, 7), out = [];
     for (const a of ambs) {
-      let pres, movs, cuentas, cats, cambio;
-      if (!nube) { const d = leer(); pres = delAmbito(d.presupuestos, a); if (!pres.length) continue; movs = delAmbito(d.movimientos, a).filter(m => m.tipo === "gasto" && !m.anulado && String(m.fecha).slice(0, 7) === mes); cuentas = delAmbito(d.cuentas, a); cats = delAmbito(d.categorias, a); cambio = Number(d.cambio) || 7.75; }
+      let pres, movs, cuentas, cats, cambio, regl, prest;
+      if (!nube) { const d = leer(); pres = delAmbito(d.presupuestos, a); regl = delAmbito(d.reglas, a); if (!pres.length && !regl.some(r => r.limite > 0)) continue; movs = delAmbito(d.movimientos, a).filter(m => m.tipo === "gasto" && !m.anulado && String(m.fecha).slice(0, 7) === mes); cuentas = delAmbito(d.cuentas, a); cats = delAmbito(d.categorias, a); prest = delAmbito(d.prestamos, a); cambio = Number(d.cambio) || 7.75; }
       else {
-        const uid = (await sb.auth.getUser()).data.user?.id; const fl = q => a === "personal" ? q.eq("ambito", a).eq("dueno", uid) : q.eq("ambito", a);
-        const pr = await fl(sb.from("fin_presupuestos").select("categoria_id, monto")); pres = pr.error ? [] : pr.data; if (!pres.length) continue;
-        const [mv, cu, ct, aj] = await Promise.all([fl(sb.from("fin_movimientos").select("monto, cuenta_id, categoria_id").eq("tipo", "gasto").eq("anulado", false).gte("fecha", mes + "-01")), fl(sb.from("fin_cuentas").select("id, moneda")), fl(sb.from("fin_categorias").select("id, nombre")), sb.from("ajustes").select("valor").eq("clave", "tipo_cambio").maybeSingle()]);
-        movs = mv.data || []; cuentas = cu.data || []; cats = ct.data || []; cambio = Number(aj.data && aj.data.valor && aj.data.valor.usd) || 7.75;
+        const uid = await uidActual(), fl = q => filtroA(q, a, uid);
+        const [pr, rg] = await Promise.all([fl(sb.from("fin_presupuestos").select("categoria_id, monto")), a === "personal" ? fl(sb.from("fin_reglas").select("*")) : { data: [] }]);
+        pres = pr.error ? [] : pr.data; regl = rg.error ? [] : rg.data; if (!pres.length && !regl.some(r => r.limite > 0)) continue;
+        const [mv, cu, ct, pt, cb] = await Promise.all([fl(sb.from("fin_movimientos").select("*").eq("tipo", "gasto").eq("anulado", false).gte("fecha", mes + "-01")), fl(sb.from("fin_cuentas").select("id, moneda")), fl(sb.from("fin_categorias").select("id, nombre")), fl(sb.from("fin_prestamos").select("*")), tipoCambio()]);
+        movs = (mv.data || []).filter(m => String(m.fecha).slice(0, 7) === mes); cuentas = cu.data || []; cats = ct.data || []; prest = pt.data || []; cambio = cb;
       }
-      const mon = Object.fromEntries(cuentas.map(c => [c.id, c.moneda])), nom = Object.fromEntries(cats.map(c => [c.id, c.nombre])), g = {};
-      movs.forEach(m => { if (m.categoria_id) g[m.categoria_id] = (g[m.categoria_id] || 0) + enQ(Number(m.monto), mon[m.cuenta_id], cambio); });
-      pres.forEach(x => { const gas = r2(g[x.categoria_id] || 0), mo = Number(x.monto); if (mo > 0 && gas >= mo * 0.9 && nom[x.categoria_id]) out.push({ ambito: a, nombre: nom[x.categoria_id], gastado: gas, monto: mo, pasa: gas > mo }); });
+      const mon = Object.fromEntries(cuentas.map(c => [c.id, c.moneda])), nom = Object.fromEntries(cats.map(c => [c.id, c.nombre])), pp = Object.fromEntries(prest.map(x => [x.id, x])), g = {}, gr = {};
+      movs.filter(m => cuentaComo(m, pp, nom) === "gasto").forEach(m => { const q = enQ(Number(m.monto), mon[m.cuenta_id], cambio); if (m.categoria_id) g[m.categoria_id] = (g[m.categoria_id] || 0) + q; const r = reglaDe([m.descripcion, textoBanco(m)], regl, "gasto"); if (r) gr[r.id] = (gr[r.id] || 0) + q; });
+      const poner = (nombre, gas, mo) => { if (mo > 0 && gas >= mo * 0.9 && nombre) out.push({ ambito: a, nombre, gastado: r2(gas), monto: mo, pasa: gas > mo }); };
+      regl.filter(r => r.activo !== false).forEach(r => poner(r.nombre, gr[r.id] || 0, Number(r.limite)));
+      pres.forEach(x => poner(nom[x.categoria_id], g[x.categoria_id] || 0, Number(x.monto)));
     }
     return out;
   }
@@ -331,9 +570,9 @@
   async function cuentasFin(ambito) {
     const p = yo();
     if (!p || (ambito === "personal" ? !D.puede(p, "finanzasPersonales") : !D.puede(p, "verFinanzas"))) return [];
-    if (!nube) return delAmbito(leer().cuentas, ambito).filter(c => c.activo !== false);
+    if (!nube) return delAmbito(leer().cuentas, ambito).filter(c => c.activo !== false && c.tipo !== "socio");
     const uid = (await sb.auth.getUser()).data.user?.id;
-    let q = sb.from("fin_cuentas").select("id, nombre, tipo, moneda, activo, ambito, dueno").eq("ambito", ambito).eq("activo", true);
+    let q = sb.from("fin_cuentas").select("id, nombre, tipo, moneda, activo, ambito, dueno").eq("ambito", ambito).eq("activo", true).neq("tipo", "socio");
     if (ambito === "personal") q = q.eq("dueno", uid);
     const r = await q.order("orden").order("id");
     return r.error ? [] : r.data;
@@ -355,7 +594,7 @@
 
   async function porOrigen(origen, origen_id) {
     if (!nube) return leer().movimientos.filter(x => x.origen === origen && String(x.origen_id) === String(origen_id) && !x.anulado);
-    const r = await sb.from("fin_movimientos").select("id, ambito, monto, fecha, descripcion, cuenta_id").eq("origen", origen).eq("origen_id", String(origen_id)).eq("anulado", false);
+    const r = await sb.from("fin_movimientos").select("*").eq("origen", origen).eq("origen_id", String(origen_id)).eq("anulado", false);
     return r.error ? [] : r.data;
   }
   async function anularPorOrigen(origen, origen_id, motivo) {
@@ -481,7 +720,7 @@
   }
 
   async function asegurarPagoTarjeta(ambito, cuenta, p) {
-    const datos = { nombre: "Pago de " + t(cuenta.nombre), tipo: "fijo", a_quien: o(cuenta.banco), categoria_id: null, monto: p.monto > 0 ? r2(p.monto) : null, variable: true, frecuencia: "mensual", proximo: fechaO(p.proximo), aviso_dias: p.aviso_dias == null ? 3 : Math.max(0, Math.min(60, Number(p.aviso_dias) || 0)), activo: p.activo !== false, tarjeta_id: Number(cuenta.id) };
+    const datos = conAvisos({ nombre: "Pago de " + t(cuenta.nombre), tipo: "fijo", a_quien: o(cuenta.banco), categoria_id: null, monto: p.monto > 0 ? r2(p.monto) : null, variable: true, frecuencia: "mensual", proximo: fechaO(p.proximo), aviso_dias: p.aviso_dias == null ? 3 : Math.max(0, Math.min(60, Number(p.aviso_dias) || 0)), activo: p.activo !== false, tarjeta_id: Number(cuenta.id) }, p.avisos);
     if (!datos.proximo) return;
     if (!nube) {
       const d = leer(); const c = d.compromisos.find(x => x.tarjeta_id === datos.tarjeta_id);
@@ -494,6 +733,7 @@
     else await ok(await sb.from("fin_compromisos").insert({ ...datos, ambito }), "No se pudo poner el aviso del pago de la tarjeta.");
   }
 
+  Object.assign(D, { finAvisosDe: avisosDe, FIN_EMPRESA: EMPRESA, finReglaDe: reglaDe, finTextoBanco: textoBanco, finPlano: plano, guardarRegla, quitarRegla, guardarCategoriaDe, categoriasFin, ligarPagoPrestamo, guardarDeudaDesde, pasarRetiroAPrestamo, prestarDeEmpresa, finCategoriaCuotas: categoriaCuotas, espejoFin: async id => (await porOrigen("socio", "P-" + id))[0] || null });
   Object.assign(D, { finExtra, estadoFin, quitarEstadoFin, guardarEstadoFin, guardarLineasEstado, lineasDeCuenta, archivoEstadoFin, guardarProyecto, guardarCuota, asegurarPagoTarjeta });
   Object.assign(D, { finCuotaDe: cuotaDe, guardarPrestamo, marcarConciliado, guardarCuadre, presupuestosAlLimite, finSiguiente: siguiente, guardarPresupuestos, guardarMeta, aportarMeta, FIN_FRECUENCIAS: FRECUENCIAS, guardarCompromiso, pagarCompromiso, revertirCompromiso, porPagarPronto, cuentasFin, ligarMovimiento, anularPorOrigen, actualizarPorOrigen, FIN_TIPOS_CUENTA: TIPOS_CUENTA, FIN_MONEDAS: MONEDAS, finanzas, enQ, guardarCuentaFin, guardarCategoriaFin, guardarMovimientoFin, anularMovimientoFin, guardarTipoCambio, fotoFin });
 })();

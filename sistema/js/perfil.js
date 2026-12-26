@@ -253,5 +253,5 @@ window.EMT_PERFIL = (() => {
     };
   }
 
-  return { vista };
+  return { vista, estadoAvisos, activarAvisos };
 })();
