@@ -399,7 +399,7 @@
       else if (s === "empresa") await window.EMT_EMPRESA.vista(v);
       else if (s === "obras") await window.EMT_OBRAS.vista(v, sub, sub2);
       else if (s === "cobros") await window.EMT_COBROS.vista(v, sub, sub2);
-      else if (s === "finanzas" || s === "personal") await window.EMT_FINANZAS.vista(v, s === "personal" ? "personal" : "empresa");
+      else if (s === "finanzas" || s === "personal") await window.EMT_FINANZAS.vista(v, s === "personal" ? "personal" : "empresa", sub);
       else if (s === "plano") await window.EMT_PLANOS.vista(v, sub, sub2);
       else if (s === "programacion") await window.EMT_PROGRAMACION.vista(v);
       else if (s === "oportunidades") await window.EMT_OPORTUNIDADES.vista(v);

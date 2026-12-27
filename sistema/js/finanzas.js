@@ -16,7 +16,7 @@ window.EMT_FINANZAS = (() => {
   const venceTxt = f => { const n = diasA(f); return n < 0 ? (n === -1 ? "Venció ayer" : `Venció hace ${-n} días`) : n === 0 ? "Vence hoy" : n === 1 ? "Vence mañana" : `En ${n} días`; };
   const dinero = (n, moneda) => moneda === "USD" ? "US$ " + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : A().Q(n);
 
-  async function vista(v, ambito) {
+  async function vista(v, ambito, sub) {
     const { esc, ico, Q } = A();
     const p = A().sesion().perfil, per = ambito === "personal";
     if (ambito === "personal" ? !D.puede(p, "finanzasPersonales") : !D.puede(p, "verFinanzas")) { v.innerHTML = `<div class="vacio"><h2>Sin acceso</h2><p>${ambito === "personal" ? "Las finanzas personales son solo de gerencia." : "Las finanzas de la empresa las ven gerencia y administración."}</p><a class="s-btn suave-b" href="#/hoy">Regresar a Hoy</a></div>`; return; }
@@ -77,15 +77,17 @@ window.EMT_FINANZAS = (() => {
       limites: () => P().limites(f, e.mes),
       prestamos: () => P().prestamos(f, ambito)
     } : null;
-    v.innerHTML = `
+    const uno = /^\d+$/.test(sub || ""); if (uno) { e.pest = "prestamos"; e.verPrest = true; }
+    const abrePl = !uno && e.verPrest; if (!uno) e.verPrest = false;
+    v.innerHTML = uno ? P().detalle(f.prestamos.find(z => z.id === Number(sub)), f, ambito) : `
       <div class="cuerpo">
-        <div class="cab-v"><div><h1 class="t">${titulo}</h1><p class="desc">${ambito === "personal" ? "Sus cuentas, ingresos y gastos personales. Solo usted los ve: ni el resto del equipo ni la empresa." : "Las cuentas de ENVOLT con su saldo, y cada ingreso y gasto con su categoría. Lo ven gerencia y administración."}</p></div><div class="fila-b">${D.puede(p, "finanzasPersonales") ? `<button class="s-btn suave-b" type="button" data-retiro>${ico("billete", 15)}Sacar para mí</button>` : ""}${activas.length ? `<button class="s-btn lleno" type="button" data-nuevo-mov>${ico("plus", 16)}Registrar movimiento</button>` : ""}</div></div>
+        <div class="cab-v"><div><h1 class="t">${titulo}</h1><p class="desc">${ambito === "personal" ? "Sus cuentas, ingresos y gastos personales. Solo usted los ve: ni el resto del equipo ni la empresa." : "Las cuentas de ENVOLT con su saldo, y cada ingreso y gasto con su categoría. Lo ven gerencia y administración."}</p></div><div class="fila-b">${D.puede(p, "finanzasPersonales") ? `<button class="s-btn suave-b" type="button" data-retiro>${ico("billete", 15)}Sacar para mí</button>` : ""}${per && e.pest === "prestamos" ? `<button class="s-btn lleno" type="button" data-nuevo-prest>${ico("plus", 16)}Agregar préstamo</button>` : activas.length ? `<button class="s-btn lleno" type="button" data-nuevo-mov>${ico("plus", 16)}Registrar movimiento</button>` : ""}</div></div>
         ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: lo que anote se queda en esta computadora.</span></div>`}
         ${per ? P().pestanas(e.pest, f, x) + tabs[e.pest]() : `${secWid}
         ${pintarPorPagar(f, ambito)}
         ${pintarPresupuesto(f, e.mes, porId)}
         ${await pintarFlujo(f, porId)}
-        ${pintarPrestamos(f, ambito)}
+        ${pintarPrestamos(f, ambito, abrePl)}
         ${pintarCuadreYReportes(f, ambito)}
         ${secCuentas}
         ${secMovs}
@@ -108,7 +110,7 @@ window.EMT_FINANZAS = (() => {
       }).join("")}</div>`).join("");
     };
     pintarMovs();
-    const recargar = () => A().quieto(() => vista(v, ambito));
+    const recargar = () => A().quieto(() => vista(v, ambito, sub));
     v.oninput = ev => { if (P().escribir(ev, v)) return; if (ev.target.matches("[data-f-busca]")) { e.busca = ev.target.value; pintarMovs(); } };
     v.onchange = ev => {
       if (x && E.cambio(ev, { ambito, f, x, recargar })) return;
@@ -365,9 +367,9 @@ window.EMT_FINANZAS = (() => {
     </div></details>`;
   }
 
-  function pintarPrestamos(f, ambito) {
+  function pintarPrestamos(f, ambito, abre) {
     const { esc, ico } = A();
-    return `<details class="caja plegable fin-pl"><summary><span class="pl-t"><h2>Préstamos</h2><span class="suave">${esc(P().resumenPrestamos(f))}</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">${P().prestamos(f, ambito)}</div></details>`;
+    return `<details class="caja plegable fin-pl" ${abre ? "open" : ""}><summary><span class="pl-t"><h2>Préstamos</h2><span class="suave">${esc(P().resumenPrestamos(f))}</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">${P().prestamos(f, ambito)}</div></details>`;
   }
 
   function pintarCuadreYReportes(f, ambito) {

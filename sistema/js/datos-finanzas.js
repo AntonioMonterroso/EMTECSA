@@ -101,6 +101,37 @@
   const mesAntes = f => { const [y, m, d] = f.split("-").map(Number), ult = new Date(Date.UTC(y, m - 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m - 2, Math.min(d, ult))).toISOString().slice(0, 10); };
   const esDelPrestamo = (m, p) => m.prestamo_id === p.id || (m.origen === "compromiso" && p.compromiso_id && String(m.origen_id).startsWith(p.compromiso_id + ":"));
   const esCuotaDe = (m, cuota) => m.origen === "compromiso" || (m.origen !== "abono" && cuota > 0 && m.monto >= cuota * 0.9 && m.monto <= cuota * 1.5);
+  const entreMeses = (a, b) => { const [y, m] = String(a).split("-").map(Number), [z, n] = String(b).split("-").map(Number); return (z - y) * 12 + n - m; };
+  const saldoTras = (monto, tasa, cuota, n) => { const r = tasa / 1200; return r ? monto * Math.pow(1 + r, n) - cuota * (Math.pow(1 + r, n) - 1) / r : monto - cuota * n; };
+  function tasaDe(monto, saldo, cuota, n) {
+    if (saldoTras(monto, 0, cuota, n) > saldo + cuota * 0.5) return null;
+    let a = 0, b = 100;
+    if (saldoTras(monto, 0, cuota, n) >= saldo) return 0;
+    if (saldoTras(monto, b, cuota, n) < saldo) return null;
+    for (let k = 0; k < 60; k++) { const c = (a + b) / 2; if (saldoTras(monto, c, cuota, n) < saldo) a = c; else b = c; }
+    return r2(b);
+  }
+  function planPrestamo(saldo, tasa, cuota) {
+    const r = (tasa || 0) / 1200; if (!(saldo > 0) || !(cuota > saldo * r)) return null;
+    let s = saldo, n = 0, i = 0;
+    while (s > cuota * 0.001 && n < 900) { const x = s * r; i += x; s += x - cuota; n++; }
+    return { n, i: r2(i) };
+  }
+  function historiaPrestamo({ monto, saldo, cuota, tasa, inicio, proxima }) {
+    const ini = fechaO(inicio), prox = fechaO(proxima), c = Number(cuota) || 0, t0 = tasa == null || tasa === "" ? null : Number(tasa);
+    const antes = ini && prox && c > 0 ? Math.max(0, entreMeses(ini, prox) - 1) : 0, sabe = monto > saldo + 0.005;
+    const x = { antes, sabe, primera: antes ? siguiente(prox, "mensual", -antes) : null, tasa: t0, calculada: false, noCuadra: false, monto: sabe ? Number(monto) : null, estimado: false };
+    if (antes && sabe && t0 == null) { x.tasa = tasaDe(Number(monto), saldo, c, antes); x.calculada = x.tasa != null; x.noCuadra = x.tasa == null; }
+    if (antes && !sabe && t0 != null) { const r = t0 / 1200, z = Math.pow(1 + r, antes); x.monto = r2(r ? (saldo + c * (z - 1) / r) / z : saldo + c * antes); x.estimado = true; }
+    x.pagado = r2(c * antes);
+    x.interes = antes && x.monto != null && !x.noCuadra ? r2(Math.max(0, x.pagado - (x.monto - saldo))) : null;
+    return x;
+  }
+  function interesA(saldo, tasa, desde, fecha) {
+    if (!(tasa > 0) || !desde || !fecha) return 0;
+    const d = Math.max(0, entreDias(desde, fecha));
+    return r2(saldo * tasa / 1200 * (d >= 26 && d <= 35 ? 1 : d / 30.4167));
+  }
   function calcPrestamo(p, movs, monDe, cambio) {
     const debo = p.sentido !== "me_deben", monto = Number(p.monto), cuota = p.cuota == null ? null : Number(p.cuota), tasa = p.tasa_anual == null ? null : Number(p.tasa_anual);
     const base = p.saldo_en ? Number(p.saldo_inicial) : monto, desde = p.saldo_en ? fechaLocal(p.saldo_en) : null, seg = p.saldo_en ? Date.parse(p.saldo_en) : 0;
@@ -112,9 +143,7 @@
     let saldo = base, interes = 0, n = 0;
     l.filter(m => m.baja).forEach(m => {
       if (!m.abona) { saldo += m.q; return; }
-      let i = 0;
-      if (tasa > 0 && ult) { const d = Math.max(0, entreDias(ult, m.fecha)); i = r2(saldo * tasa / 1200 * (d >= 26 && d <= 35 ? 1 : d / 30.4167)); }
-      i = Math.min(i, m.q); interes += i; saldo -= m.q - i; ult = m.fecha;
+      const i = Math.min(interesA(saldo, tasa, ult, m.fecha), m.q); m.int = r2(i); interes += i; saldo -= m.q - i; ult = m.fecha;
       if (esCuotaDe({ ...m, monto: m.q }, cuota)) n++;
     });
     saldo = r2(Math.max(0, saldo)); if (saldo < 0.02) saldo = 0;
@@ -123,8 +152,12 @@
     let faltan = null;
     if (cuota > 0 && saldo > 0) { if (!r) faltan = Math.ceil(saldo / cuota - 0.001); else if (cuota > saldo * r) faltan = Math.ceil(-Math.log(1 - saldo * r / cuota) / Math.log(1 + r) - 0.001); }
     const abonos = l.filter(m => m.abona && m.origen !== "prestamo");
-    const tope = Math.max(monto, base);
-    return { ...p, clase: p.clase || "banco", sentido: p.sentido || "debo", palabras: p.palabras || [], monto, cuota, tasa_anual: tasa, saldo, interes: r2(interes), pagado: r2(abonos.reduce((s, m) => s + m.q, 0)), cuotas_pagadas: n, faltan, proxima: saldo > 0 ? proxima : null, movs: l.filter(m => m.origen !== "prestamo").reverse(), avance: tope > 0 ? Math.max(0, Math.min(1, 1 - saldo / tope)) : 0, al_dia: !!p.saldo_en };
+    const tope = Math.max(monto, base), h = historiaPrestamo({ monto, saldo: base, cuota, tasa, inicio: p.inicio, proxima: p.primer_pago });
+    const lleva = p.inicio && cuota > 0 && p.primer_pago ? h.antes + n : null, original = h.monto != null ? h.monto : h.antes ? null : tope;
+    const bajados = r2(l.filter(m => m.baja && m.abona).reduce((s, m) => s + m.q, 0));
+    const hist = { inicio: fechaO(p.inicio), lleva, primera: h.primera, original, original_estimado: h.estimado, tasa_calculada: h.calculada ? h.tasa : null, no_cuadra: h.noCuadra, pagado_total: h.antes ? r2(h.pagado + bajados) : original != null ? r2(Math.max(0, original - saldo) + interes) : null, interes_total: h.antes ? h.interes == null ? null : r2(h.interes + interes) : r2(interes) };
+    const avance = original > 0 ? 1 - saldo / original : lleva && faltan ? lleva / (lleva + faltan) : 0;
+    return { ...p, ...hist, clase: p.clase || "banco", sentido: p.sentido || "debo", palabras: p.palabras || [], monto, cuota, tasa_anual: tasa, saldo, interes: r2(interes), pagado: r2(abonos.reduce((s, m) => s + m.q, 0)), cuotas_pagadas: n, faltan, proxima: saldo > 0 ? proxima : null, movs: l.filter(m => m.origen !== "prestamo").reverse(), avance: Math.max(0, Math.min(1, avance)), al_dia: !!p.saldo_en, interes_desde: ult };
   }
   function cuentaConEmpresa(movs, monDe, cambio, desde) {
     const l = movs.filter(m => !m.anulado && m.empresa).map(m => ({ ...m, q: enQ(Number(m.monto), monDe[m.cuenta_id], cambio) }));
@@ -460,6 +493,8 @@
   async function guardarPrestamo(ambito, p, recibir) {
     const sentido = p.sentido === "me_deben" ? "me_deben" : "debo", clase = p.clase === "persona" || sentido === "me_deben" ? "persona" : "banco";
     const datos = { nombre: t(p.nombre), clase, sentido, acreedor: o(p.acreedor), monto: r2(p.monto), tasa_anual: p.tasa_anual === "" || p.tasa_anual == null ? null : Number(p.tasa_anual), plazo_meses: Number(p.plazo_meses) || null, cuota: r2(p.cuota) || cuotaDe(r2(p.monto), p.tasa_anual, Number(p.plazo_meses)), primer_pago: fechaO(p.primer_pago), palabras: [...new Set([].concat(p.palabras || []).map(t).filter(Boolean))], saldo_inicial: p.saldo_inicial == null ? null : r2(p.saldo_inicial), saldo_en: p.saldo_en || null, activo: p.activo !== false };
+    if (p.inicio !== undefined) datos.inicio = fechaO(p.inicio);
+    if (datos.inicio && datos.inicio > hoy()) throw new Error("La fecha en que empezó no puede ser después de hoy.");
     if (!datos.nombre) throw new Error(clase === "persona" ? "Escriba el nombre de la persona." : "Escriba el nombre del préstamo.");
     if (!(datos.monto > 0)) throw new Error("Escriba el monto del préstamo.");
     if (datos.saldo_inicial != null && datos.saldo_inicial < 0) throw new Error("Lo que se debe no puede ser negativo.");
@@ -739,5 +774,5 @@
 
   Object.assign(D, { finAvisosDe: avisosDe, FIN_EMPRESA: EMPRESA, finReglaDe: reglaDe, finTextoBanco: textoBanco, finPlano: plano, guardarRegla, quitarRegla, guardarCategoriaDe, categoriasFin, ligarPagoPrestamo, guardarDeudaDesde, pasarRetiroAPrestamo, prestarDeEmpresa, finCategoriaCuotas: categoriaCuotas, espejoFin: async id => (await porOrigen("socio", "P-" + id))[0] || null });
   Object.assign(D, { finExtra, estadoFin, quitarEstadoFin, guardarEstadoFin, guardarLineasEstado, lineasDeCuenta, archivoEstadoFin, guardarProyecto, guardarCuota, asegurarPagoTarjeta });
-  Object.assign(D, { finCuotaDe: cuotaDe, guardarPrestamo, marcarConciliado, guardarCuadre, presupuestosAlLimite, finSiguiente: siguiente, guardarPresupuestos, guardarMeta, aportarMeta, FIN_FRECUENCIAS: FRECUENCIAS, guardarCompromiso, pagarCompromiso, revertirCompromiso, porPagarPronto, cuentasFin, ligarMovimiento, anularPorOrigen, actualizarPorOrigen, FIN_TIPOS_CUENTA: TIPOS_CUENTA, FIN_MONEDAS: MONEDAS, finanzas, enQ, guardarCuentaFin, guardarCategoriaFin, guardarMovimientoFin, anularMovimientoFin, guardarTipoCambio, fotoFin });
+  Object.assign(D, { finCuotaDe: cuotaDe, finPlan: planPrestamo, finHistoria: historiaPrestamo, finInteres: interesA, guardarPrestamo, marcarConciliado, guardarCuadre, presupuestosAlLimite, finSiguiente: siguiente, guardarPresupuestos, guardarMeta, aportarMeta, FIN_FRECUENCIAS: FRECUENCIAS, guardarCompromiso, pagarCompromiso, revertirCompromiso, porPagarPronto, cuentasFin, ligarMovimiento, anularPorOrigen, actualizarPorOrigen, FIN_TIPOS_CUENTA: TIPOS_CUENTA, FIN_MONEDAS: MONEDAS, finanzas, enQ, guardarCuentaFin, guardarCategoriaFin, guardarMovimientoFin, anularMovimientoFin, guardarTipoCambio, fotoFin });
 })();

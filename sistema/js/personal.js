@@ -215,94 +215,280 @@ window.EMT_PERSONAL = (() => {
   }
 
   const verbo = p => p.sentido === "me_deben" ? "Le debe" : "Debe";
-  function tarjetaPrestamo(p, f) {
-    const { esc, ico, Q } = A();
-    const comp = f.compromisos.find(c => c.id === p.compromiso_id && c.activo !== false), prox = comp ? comp.proximo : p.proxima, n = prox ? faltanDias(prox) : null, legado = sinPoner(f).includes(p);
-    const fin = p.faltan && prox ? mesMas(prox.slice(0, 7), p.faltan - 1) : null;
-    return `<div class="tj fin-prest"><div class="tj-cab"><span class="icono ${p.sentido === "me_deben" ? "verde" : p.clase === "persona" ? "mezcla" : "azul"} chico">${ico(p.clase === "persona" ? "persona" : "banco", 15)}</span><span><b>${esc(p.nombre)}</b><small>${esc([p.acreedor, p.cuota ? `${Q(p.cuota)} al mes` : "Sin cuota fija", p.tasa_anual ? `${p.tasa_anual} % al año` : ""].filter(Boolean).join(" · "))}</small></span><button class="s-ib" type="button" aria-label="Editar ${esc(p.nombre)}" data-ed-prest="${p.id}">${ico("pen", 15)}</button></div>
-      <div class="fin-debe"><span><small>${verbo(p)} hoy</small><b class="e-cifra">${esc(Q(p.saldo))}</b></span><span class="der"><small>${p.sentido === "me_deben" ? "Ya le devolvió" : "Ya pagó"}</small><b class="e-cifra">${esc(Q(p.pagado))}</b></span></div>
-      ${barra(p.avance, "lista")}
-      ${legado ? `<p class="aviso-cot">${ico("alerta", 15)}<span>Le faltan datos: ponga cuánto debe hoy y la fecha de la próxima cuota.</span></p>` : prox || p.faltan ? `<p class="suave tj-nota">${prox ? `<span class="${n < 0 ? "falta" : ""}">${n < 0 ? "Venció el" : p.sentido === "me_deben" ? "Le paga el" : "Próxima cuota el"} ${esc(fCorta(prox))}</span>` : ""}${p.faltan ? ` · ${p.faltan === 1 ? "falta 1 cuota" : `faltan ${p.faltan} cuotas`}${fin ? `, termina en ${esc(mesTxt(fin))}` : ""}` : ""}</p>` : ""}
-      <div class="fila-b">${legado ? `<button class="s-btn lleno chico" type="button" data-ed-prest="${p.id}">Poner cuánto debe hoy</button>` : `<button class="s-btn suave-b chico" type="button" data-abonar="${p.id}">${ico("dinero", 14)}${p.sentido === "me_deben" ? "Me pagó" : p.cuota ? "Pagar" : "Anotar abono"}</button>`}<button class="s-btn suave-b chico" type="button" data-ver-prest="${p.id}">${ico("lista", 14)}Pagos · ${p.movs.length}</button></div></div>`;
+  const cuotas = n => lista(n, "cuota", "cuotas");
+  const mesAnio = m => fecha(String(m).slice(0, 7) + "-01").toLocaleDateString("es-GT", { month: "short", year: "numeric" }).replace(/\./g, "").replace(/ de /g, " ");
+  const tiempo = n => [Math.floor(n / 12) ? lista(Math.floor(n / 12), "año", "años") : "", n % 12 ? lista(n % 12, "mes", "meses") : ""].filter(Boolean).join(" y ");
+  const mesesA = (a, b) => { const [y, m] = a.split("-").map(Number), [z, n] = b.split("-").map(Number); return (z - y) * 12 + n - m; };
+  const compDe = (p, f) => f.compromisos.find(c => c.id === p.compromiso_id && c.activo !== false);
+  const proxDe = (p, f) => { const c = compDe(p, f); return c ? c.proximo : p.proxima; };
+  const cuandoPaga = d => { const n = faltanDias(d); return n < 0 ? `venció el ${fCorta(d)}` : n === 0 ? "vence hoy" : n === 1 ? "vence mañana" : n < 32 ? `en ${n} días` : `el ${fCorta(d)}`; };
+  function termina(p, f) {
+    const prox = proxDe(p, f), z = p.cuota ? D.finPlan(p.saldo, p.tasa_anual, p.cuota) : null;
+    return z ? { ...z, prox, mes: mesMas(String(prox || hoy()).slice(0, 7), z.n - 1) } : null;
+  }
+
+  function montoGrande(nombre, etiqueta, valor) {
+    const { esc, montoTxt } = A();
+    return `<label class="mg"><span class="mg-t">${etiqueta}</span><span class="mg-c"><span aria-hidden="true">Q</span><input name="${nombre}" inputmode="decimal" autocomplete="off" value="${esc(montoTxt(valor))}" placeholder="0.00" data-mg></span></label>`;
+  }
+  function agrupar(i) {
+    const der = i.value.slice(i.selectionStart).replace(/[^0-9.]/g, "").length;
+    const v = i.value.replace(/[^0-9.]/g, ""), k = v.indexOf("."), en = (k < 0 ? v : v.slice(0, k)).replace(/^0+(?=\d)/, "") || (k === 0 ? "0" : "");
+    i.value = en.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (k < 0 ? "" : "." + v.slice(k + 1).replace(/\./g, "").slice(0, 2));
+    let pos = i.value.length, n = der; while (n > 0 && pos > 0) { pos--; if (i.value[pos] !== ",") n--; }
+    i.setSelectionRange(pos, pos);
+  }
+  function montarMontos(fm) {
+    const { numero, montoTxt } = A();
+    fm.addEventListener("input", ev => { if (ev.target.matches("[data-mg], .f-monto input")) agrupar(ev.target); }, true);
+    fm.addEventListener("focusout", ev => { if (ev.target.matches("[data-mg]")) try { ev.target.value = montoTxt(numero(ev.target.value)); } catch (e) {} });
+  }
+
+  const MESES = Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString("es-GT", { month: "short" }).replace(".", ""));
+  function campoMes(valor) {
+    const { ico } = A(), v = valor ? String(valor).slice(0, 7) : "", y = v ? v.slice(0, 4) : hoy().slice(0, 4);
+    return `<div class="cm" data-cm><input type="hidden" name="inicio" value="${v ? v + "-01" : ""}"><div class="cm-a"><button class="s-ib" type="button" data-cm-a="-1" aria-label="Un año antes" title="Un año antes">${ico("atras", 17)}</button><input data-cm-y inputmode="numeric" maxlength="4" value="${y}" aria-label="Año" autocomplete="off"><button class="s-ib" type="button" data-cm-a="1" aria-label="Un año después" title="Un año después">${ico("sigue", 17)}</button></div><div class="cm-m" role="group" aria-label="Mes">${MESES.map((n, i) => `<button type="button" data-cm-m="${String(i + 1).padStart(2, "0")}">${n}</button>`).join("")}</div></div>`;
+  }
+  function montarMes(fm, alCambiar) {
+    const c = fm.querySelector("[data-cm]"); if (!c) return;
+    const h = c.querySelector('[name="inicio"]'), y = c.querySelector("[data-cm-y]"), act = hoy().slice(0, 7);
+    const pintar = () => {
+      c.querySelectorAll("[data-cm-m]").forEach(b => { const k = `${y.value}-${b.dataset.cmM}`; b.setAttribute("aria-pressed", String(h.value.slice(0, 7) === k)); b.disabled = !/^(19|20)\d\d$/.test(y.value) || k > act; });
+      c.querySelector('[data-cm-a="1"]').disabled = Number(y.value) >= Number(act.slice(0, 4));
+    };
+    const mover = () => { if (h.value && /^(19|20)\d\d$/.test(y.value)) { const k = `${y.value}-${h.value.slice(5, 7)}`; h.value = k <= act ? k + "-01" : ""; alCambiar(); } pintar(); };
+    c.addEventListener("click", ev => {
+      const a = ev.target.closest("[data-cm-a]"); if (a) { y.value = String((Number(y.value) || Number(act.slice(0, 4))) + Number(a.dataset.cmA)); mover(); return; }
+      const m = ev.target.closest("[data-cm-m]"); if (m) { h.value = `${y.value}-${m.dataset.cmM}-01`; pintar(); alCambiar(); }
+    });
+    y.addEventListener("input", ev => { ev.stopPropagation(); y.value = y.value.replace(/\D/g, ""); mover(); });
+    y.addEventListener("focus", () => y.select());
+    pintar();
+  }
+
+  function cuentasDe(x) {
+    const saldo = x.saldo || 0, h = D.finHistoria({ monto: x.monto || saldo, saldo, cuota: x.cuota, tasa: x.tasa, inicio: x.inicio, proxima: x.prox });
+    return { ...h, plan: x.cuota ? D.finPlan(saldo, h.tasa, x.cuota) : null };
+  }
+  function resultado(x) {
+    const { esc, Q, ico } = A(); if (!(x.saldo > 0)) return "";
+    const h = cuentasDe(x), t = [], n = [], mal = [];
+    if (h.antes) t.push([x.me ? "Le ha pagado" : "Ya pagó", cuotas(h.antes)]);
+    if (h.plan) t.push(["Faltan", cuotas(h.plan.n)]);
+    if (h.plan && x.prox) t.push(["Termina", mesAnio(mesMas(x.prox.slice(0, 7), h.plan.n - 1))]);
+    if (h.antes) n.push(`La primera cuota fue en ${mesAnio(h.primera)}. Van unos ${Q(h.pagado)} en cuotas${h.interes ? `; de eso, unos ${Q(h.interes)} fueron de interés` : ""}.`);
+    if (h.calculada) n.push(h.tasa > 0 ? `El interés sale en ${h.tasa} % al año. Lo calculamos con lo que puso.` : "Con lo que puso, no paga interés.");
+    if (!x.cuota && x.inicio) { const k = mesesA(x.inicio, hoy()); n.push(`${k > 0 ? `Van ${tiempo(k)}` : "Empezó este mes"}${h.sabe ? `: ya ${x.me ? "le pagó" : "pagó"} ${Q(r2(x.monto - x.saldo))} de ${Q(x.monto)}` : ""}.`); }
+    if (h.antes && !h.sabe && !x.tasa && !x.me) n.push("Si pone cuánto le prestaron, le decimos cuánto interés paga.");
+    if (h.noCuadra) mal.push("Los números no cuadran entre sí. Revise el mes en que empezó, la cuota o cuánto le prestaron. Se puede guardar así.");
+    if (x.cuota && !h.plan) mal.push("Con esa cuota la deuda no baja: el interés de cada mes es más grande.");
+    return `${t.length ? `<div class="pr-tres">${t.map(([a, b]) => `<div><small>${a}</small><b>${esc(b)}</b></div>`).join("")}</div>` : ""}${n.map(z => `<p>${esc(z)}</p>`).join("")}${mal.map(z => `<p class="aviso-cot">${ico("alerta", 15)}<span>${z}</span></p>`).join("")}`;
   }
 
   function prestamos(f, ambito) {
-    const { esc, ico, Q } = A();
-    const vivos = f.prestamos.filter(p => p.activo !== false && p.saldo > 0), fin = f.prestamos.filter(p => p.activo === false || !(p.saldo > 0)), e = f.conEmpresa, per = ambito === "personal";
-    const debo = r2(vivos.filter(p => p.sentido === "debo").reduce((a, p) => a + p.saldo, 0) + (e ? e.leDebo : 0)), meDeben = r2(vivos.filter(p => p.sentido === "me_deben").reduce((a, p) => a + p.saldo, 0) + (e ? e.meDebe : 0)), alMes = r2(vivos.filter(p => p.sentido === "debo").reduce((a, p) => a + (p.cuota || 0), 0));
-    const s = sueltos(f), v = per ? viejos(f) : [];
-    const grupo = (tit, l) => l.length ? `<h3 class="fin-sub">${tit}</h3><div class="tj-l dos">${l.map(p => tarjetaPrestamo(p, f)).join("")}</div>` : "";
-    const debeEmp = e && (e.desde || e.meDebe > 0 || e.leDebo > 0);
-    const sinFac = e ? e.movs.filter(m => m.empresa === "gasto" && !m.foto).length : 0;
-    return `<div class="fin-flujo tres"><div><small>${per ? "Usted debe" : "La empresa debe"}</small><b class="e-cifra">${esc(Q(debo))}</b></div><div><small>${per ? "Le deben" : "Le deben a la empresa"}</small><b class="e-cifra">${esc(Q(meDeben))}</b></div><div><small>Cuotas de cada mes</small><b class="e-cifra">${esc(Q(alMes))}</b></div></div>
+    const { esc, ico, Q } = A(), per = ambito === "personal", ruta = `#/${per ? "personal" : "finanzas"}/`;
+    const vivos = prestVivos(f), fin = f.prestamos.filter(p => p.activo === false || !(p.saldo > 0)), e = f.conEmpresa, faltos = sinPoner(f);
+    const debo = vivos.filter(p => p.sentido === "debo").map(p => ({ p, z: termina(p, f), prox: proxDe(p, f) })).sort((a, b) => (a.z ? a.z.mes : "9") < (b.z ? b.z.mes : "9") ? -1 : 1), meD = vivos.filter(p => p.sentido === "me_deben");
+    const act = hoy().slice(0, 7), con = debo.filter(d => d.z), ult = con[con.length - 1], tope = Math.max(12, ...con.map(d => mesesA(act, d.z.mes))), total = r2(debo.reduce((a, d) => a + d.p.saldo, 0) + (e ? e.leDebo : 0)), alMes = r2(debo.reduce((a, d) => a + (d.p.cuota || 0), 0));
+    const viene = debo.filter(d => d.p.cuota && d.prox && !faltos.includes(d.p)).sort((a, b) => a.prox.localeCompare(b.prox));
+    const s = sueltos(f), v = per ? viejos(f) : [], debeEmp = e && (e.desde || e.meDebe > 0 || e.leDebo > 0), sinFac = e ? e.movs.filter(m => m.empresa === "gasto" && !m.foto).length : 0;
+    const sub = ({ p, z }) => faltos.includes(p) ? `<span class="falta">Falta poner cuánto debe hoy</span>` : z ? `${p.lleva ? `Lleva ${p.lleva} de ${cuotas(p.lleva + z.n)}` : `Faltan ${cuotas(z.n)}`} · termina en ${esc(mesAnio(z.mes))}` : p.cuota ? `<span class="falta">Con esa cuota la deuda no baja</span>` : "Sin cuota fija: abone cuando pueda";
+    return `${faltos.length ? `<div class="aviso-cot fin-av">${ico("alerta", 15)}<span>${esc(faltos[0].nombre)}: ponga cuánto debe hoy y la fecha de la próxima cuota. <button class="chip-b" type="button" data-ed-prest="${faltos[0].id}">Poner</button></span></div>` : ""}
       ${s.length ? `<div class="aviso-cot fin-av">${ico("alerta", 15)}<span>${s.length === 1 ? "Hay 1 pago de préstamo que no le baja" : `Hay ${s.length} pagos de préstamos que no le bajan`} a ninguna deuda. <button class="chip-b" type="button" data-sueltos>Ligar</button></span></div>` : ""}
       ${v.length ? `<div class="aviso-cot fin-av">${ico("alerta", 15)}<span>${v.length === 1 ? "1 préstamo de la empresa está anotado" : `${v.length} préstamos de la empresa están anotados`} como ingreso. <button class="chip-b" type="button" data-viejos>Revisar</button></span></div>` : ""}
-      <div class="fila-b"><button class="s-btn ${per ? "lleno" : "suave-b"} chico" type="button" data-nuevo-prest>${ico("plus", 14)}Agregar préstamo</button></div>
-      ${grupo("Del banco", vivos.filter(p => p.clase === "banco"))}
-      ${e ? `<h3 class="fin-sub">${e.desde ? "Entre la empresa y yo" : "Lo de la empresa en su cuenta"}</h3><div class="tj fin-prest">${e.desde ? "" : `<div class="fin-debe"><span><small>Gastó la empresa este mes</small><b class="e-cifra">${esc(Q(e.salioMes))}</b></span><span class="der"><small>Entró de la empresa</small><b class="e-cifra">${esc(Q(e.entroMes))}</b></span></div>`}
+      ${per ? "" : `<div class="fila-b"><button class="s-btn suave-b chico" type="button" data-nuevo-prest>${ico("plus", 14)}Agregar préstamo</button></div>`}
+      ${debo.length || meD.length ? `<div class="pr-dos">
+      ${debo.length ? `<section class="caja pr-caminos"><div class="pr-gran"><span><small>${ult ? (con.every(d => d.p.clase === "banco") ? "Sin deudas del banco en" : "Termina sus cuotas en") : per ? "Usted debe" : "La empresa debe"}</small><b class="pr-n">${esc(ult ? mesAnio(ult.z.mes) : Q(total))}</b></span>${ult ? `<span class="der"><small>${per ? "Debe hoy" : "La empresa debe"}</small><b class="e-cifra">${esc(Q(total))}</b></span>` : ""}</div>
+        <div class="pr-l">${debo.map(d => `<a class="pr-cam" href="${ruta}${d.p.id}" title="Ver ${esc(d.p.nombre)}"><span class="pr-cam-t"><b>${esc(d.p.nombre)}</b><b class="e-cifra">${esc(Q(d.p.saldo))}</b></span><i class="pr-via ${d.z ? "" : "sin"}"><i style="transform:scaleX(${d.z ? Math.max(0.02, Math.min(1, mesesA(act, d.z.mes) / tope)).toFixed(4) : 0.02})"></i></i><small>${sub(d)}</small></a>`).join("")}</div>
+        ${ult ? `<div class="pr-eje" aria-hidden="true">${[0, .5, 1].map(k => `<span>${k ? mesMas(act, Math.round(tope * k)).slice(0, 4) : "Hoy"}</span>`).join("")}</div>` : ""}</section>` : ""}
+      ${viene.length || meD.length ? `<div class="pr-col">${viene.length ? `<section class="caja"><div class="caja-cab"><h2>Cuotas que vienen</h2><span class="suave">${esc(Q(alMes))} al mes</span></div><div class="lista">${viene.map(d => `<div class="fila pr-viene" style="cursor:default"><span class="pr-dia ${faltanDias(d.prox) < 0 ? "tarde" : ""}"><b>${Number(d.prox.slice(8, 10))}</b><small>${MESES[Number(d.prox.slice(5, 7)) - 1]}</small></span><span><b>${esc(d.p.nombre)}</b><small>${esc(Q(d.p.cuota))} · <span class="${faltanDias(d.prox) < 0 ? "falta" : ""}">${esc(cuandoPaga(d.prox))}</span></small></span><span class="der"><button class="s-btn suave-b chico" type="button" aria-label="Pagar ${esc(d.p.nombre)}" data-abonar="${d.p.id}">${ico("dinero", 14)}Pagar</button></span></div>`).join("")}</div></section>` : ""}
+      ${meD.length ? `<section class="caja"><div class="caja-cab"><h2>${per ? "Me deben" : "Le deben a la empresa"}</h2><span class="suave">${esc(Q(r2(meD.reduce((a, p) => a + p.saldo, 0))))}</span></div><div class="lista">${meD.map(p => `<a class="fila pr-me" href="${ruta}${p.id}"><span class="icono verde chico">${ico("persona", 15)}</span><span><b>${esc(p.nombre)}</b><small>${p.pagado_total ? `Ya le pagó ${esc(Q(p.pagado_total))}` : "Todavía no le ha pagado"}</small></span><span class="der"><b class="e-cifra">${esc(Q(p.saldo))}</b></span></a>`).join("")}</div></section>` : ""}</div>` : ""}</div>` : `<div class="vacio chico"><p>${per ? "No tiene préstamos anotados. Toque «Agregar préstamo»: son cuatro preguntas." : "La empresa no tiene préstamos anotados."}</p></div>`}
+      ${e ? `<section class="caja"><div class="caja-cab"><h2>${e.desde ? "Entre la empresa y yo" : "Lo de la empresa en su cuenta"}</h2></div>${e.desde ? "" : `<div class="fin-debe"><span><small>Gastó la empresa este mes</small><b class="e-cifra">${esc(Q(e.salioMes))}</b></span><span class="der"><small>Entró de la empresa</small><b class="e-cifra">${esc(Q(e.entroMes))}</b></span></div>`}
         ${debeEmp ? `<div class="fin-debe"><span><small>La empresa le debe</small><b class="e-cifra ${e.meDebe ? "fin-mas" : ""}">${esc(Q(e.meDebe))}</b></span><span class="der"><small>Usted le debe a la empresa</small><b class="e-cifra">${esc(Q(e.leDebo))}</b></span></div>` : ""}
         <p class="suave tj-nota">${e.desde ? `Se lleva desde el ${esc(fCorta(e.desde))}: lo que usted paga por ella, los préstamos y las devoluciones.` : "La empresa usa su misma cuenta: esto se anota en Finanzas de la empresa, no cuenta en lo suyo y nadie le debe a nadie."}${sinFac ? ` ${sinFac === 1 ? "A 1 gasto le falta" : `A ${sinFac} gastos les falta`} la factura.` : ""}</p>
-        <div class="fila-b"><button class="s-btn suave-b chico" type="button" data-emp-anotar>${ico("plus", 14)}Anotar</button>${e.movs.length ? `<button class="s-btn suave-b chico" type="button" data-emp-ver>${ico("lista", 14)}Detalle · ${e.movs.length}</button>` : ""}<button class="s-btn suave-b chico" type="button" data-emp-desde>${ico("building", 14)}${e.desde ? "Cambiar la fecha" : "Cuando exista la S.A."}</button></div></div>` : ""}
-      ${grupo(per ? "Yo le debo a una persona" : "A personas", vivos.filter(p => p.clase === "persona" && p.sentido === "debo"))}
-      ${grupo(per ? "Me deben a mí" : "Le deben a la empresa", vivos.filter(p => p.sentido === "me_deben"))}
-      ${!vivos.length && !e ? `<p class="suave" style="margin:0;font-size:14px">Ninguno todavía.</p>` : ""}
-      ${fin.length ? `<details class="plegable-l"><summary>Terminados · ${fin.length}</summary><div class="lista">${fin.map(p => `<div class="fila con-lapiz" style="cursor:default"><span class="icono verde chico">${ico("check", 15)}</span><span><b>${esc(p.nombre)}</b><small>${esc(p.acreedor || "")}</small></span><span class="der"><b class="e-cifra">${esc(Q(p.monto))}</b></span><button class="s-ib" type="button" aria-label="Editar ${esc(p.nombre)}" data-ed-prest="${p.id}">${ico("pen", 15)}</button></div>`).join("")}</div></details>` : ""}`;
+        <div class="fila-b"><button class="s-btn suave-b chico" type="button" data-emp-anotar>${ico("plus", 14)}Anotar</button>${e.movs.length ? `<button class="s-btn suave-b chico" type="button" data-emp-ver>${ico("lista", 14)}Detalle · ${e.movs.length}</button>` : ""}<button class="s-btn suave-b chico" type="button" data-emp-desde>${ico("building", 14)}${e.desde ? "Cambiar la fecha" : "Cuando exista la S.A."}</button></div></section>` : ""}
+      ${fin.length ? `<details class="plegable-l"><summary>Terminados · ${fin.length}</summary><div class="lista">${fin.map(p => `<a class="fila pr-me" href="${ruta}${p.id}"><span class="icono verde chico">${ico("check", 15)}</span><span><b>${esc(p.nombre)}</b><small>${esc(p.acreedor || "")}</small></span><span class="der"><b class="e-cifra">${esc(Q(p.original || p.monto))}</b></span></a>`).join("")}</div></details>` : ""}`;
   }
   function resumenPrestamos(f) { const { Q } = A(), v = f.prestamos.filter(p => p.activo !== false && p.saldo > 0), d = v.filter(p => p.sentido === "debo"); return v.length ? `Debe ${Q(d.reduce((a, p) => a + p.saldo, 0))} · ${lista(v.length, "préstamo", "préstamos")}` : "Ninguno"; }
 
-  function editarPrestamo(ambito, p0, f, recargar) {
-    const { modal, esc, campoMonto, formatoAlSalir, numero, montoTxt, cerrarCapas, aviso, ico } = A();
-    const cuentas = f.cuentas.filter(c => c.activo !== false && c.tipo !== "tarjeta" && c.tipo !== "socio" && c.moneda !== "USD"), comp = p0 && f.compromisos.find(c => c.id === p0.compromiso_id), per = ambito === "personal";
-    let clase = p0 ? (p0.sentido === "me_deben" ? "me_deben" : p0.clase) : "banco";
-    const prox = comp ? comp.proximo : p0 ? p0.proxima || p0.primer_pago : "";
-    const CL = [["banco", "Del banco"], ["persona", per ? "Le debo a alguien" : "A una persona"], ["me_deben", per ? "Me deben a mí" : "Nos deben"]];
+  function textoMas(p, ex) {
+    const { Q, esc } = A(), a = D.finPlan(p.saldo, p.tasa, p.cuota), b = a && D.finPlan(p.saldo, p.tasa, p.cuota + ex); if (!a) return "";
+    const en = n => mesAnio(mesMas(p.prox.slice(0, 7), n - 1));
+    if (!ex) return `Con solo la cuota termina en <b>${esc(en(a.n))}</b>${a.i ? ` y paga ${esc(Q(a.i))} más de interés` : ""}.`;
+    return `Termina <b>${esc(a.n > b.n ? tiempo(a.n - b.n) + " antes" : "casi igual")}</b>, en ${esc(en(b.n))}${a.i - b.i > 0.5 ? `, y se ahorra <b class="fin-mas">${esc(Q(a.i - b.i))}</b> de interés` : ""}.`;
+  }
+
+  function detalle(p, f, ambito) {
+    const { esc, ico, Q } = A(), per = ambito === "personal", volver = `<a class="volver" href="#/${per ? "personal" : "finanzas"}">${ico("chev", 16, 2.2)}Préstamos</a>`;
+    if (!p) return `<div class="cuerpo">${volver}<div class="vacio"><h2>No se encontró ese préstamo</h2><p>Puede que lo hayan quitado.</p></div></div>`;
+    const por = Object.fromEntries(f.cuentas.map(c => [c.id, c.nombre])), me = p.sentido === "me_deben", vivo = p.activo !== false && p.saldo > 0, z = vivo ? termina(p, f) : null, prox = vivo ? proxDe(p, f) : null, legado = sinPoner(f).includes(p), aprox = p.interes_total || p.primera ? "≈ " : "";
+    const pago = m => `<div class="fila fin-pr pr-pago ${m.baja ? "" : "fin-antes"}" style="cursor:default"><span><b>${esc(fCorta(m.fecha))}${por[m.cuenta_id] ? `<span class="suave"> · ${esc(por[m.cuenta_id])}</span>` : ""}</b><small>${!m.abona ? (me ? "Le prestó más" : "Le prestaron más") : !m.baja ? "De antes del saldo que puso: no se resta otra vez" : m.int > 0 ? `Bajó ${esc(Q(r2(m.q - m.int)))} · interés ${esc(Q(m.int))}` : "Todo bajó la deuda"}</small></span><span class="der"><b class="e-cifra">${m.abona ? "" : "+"}${esc(Q(m.q))}</b></span></div>`;
+    const dato = (a, b) => `<div><dt>${a}</dt><dd>${b}</dd></div>`;
+    const datos = [
+      p.inicio ? dato("Empezó", esc(mesAnio(p.inicio))) : "",
+      p.original != null && (p.inicio || p.original > p.saldo + 0.005) ? dato(me ? "Le prestó" : "Le prestaron", `${p.original_estimado ? "≈ " : ""}${esc(Q(p.original))}`) : "",
+      p.pagado_total ? dato(me ? "Le ha pagado" : "Ya pagó", aprox + esc(Q(p.pagado_total))) : "",
+      p.interes_total ? dato("De eso, interés", "≈ " + esc(Q(p.interes_total))) : "",
+      p.tasa_anual != null ? dato("Interés al año", `${p.tasa_anual} %`) : "",
+      p.acreedor ? dato("Banco", esc(p.acreedor)) : ""
+    ].join("");
+    return `<div class="cuerpo pr-uno">${volver}
+      <div class="cab-v"><div><h1 class="t">${esc(p.nombre)}</h1></div><button class="s-ib" type="button" aria-label="Editar ${esc(p.nombre)}" title="Editar" data-ed-prest="${p.id}">${ico("pen", 16)}</button></div>
+      <div class="pr-dos">
+        <div class="pr-col">
+          <section class="caja">
+            <div class="pr-gran"><span><small>${vivo ? verbo(p) + " hoy" : "Terminado"}</small><b class="pr-n">${esc(Q(p.saldo))}</b></span>${p.avance > 0 ? `<span class="der"><small>${me ? "Pagado" : "Ya pagado"}</small><b>${Math.floor(p.avance * 100)} %</b></span>` : ""}</div>
+            ${barra(p.avance, "lista")}
+            ${legado ? `<p class="aviso-cot">${ico("alerta", 15)}<span>Le faltan datos: ponga cuánto debe hoy y la fecha de la próxima cuota.</span></p>` : ""}
+            ${z ? `<div class="pr-tres"><div><small>Cuota</small><b>${esc(Q(p.cuota))}</b></div><div><small>${prox && faltanDias(prox) < 0 ? "Venció" : "Próxima"}</small><b class="${prox && faltanDias(prox) < 0 ? "falta" : ""}">${prox ? esc(fCorta(prox)) : "—"}</b></div><div><small>Termina</small><b>${esc(mesAnio(z.mes))}</b></div></div><p class="pr-lleva">${p.lleva ? `Lleva <b>${cuotas(p.lleva)}</b> de ${p.lleva + z.n}: ${z.n === 1 ? "falta 1" : `faltan ${z.n}`}.` : `Faltan <b>${cuotas(z.n)}</b>.`}</p>` : vivo && p.cuota ? `<p class="aviso-cot">${ico("alerta", 15)}<span>Con esa cuota la deuda no baja: el interés de cada mes es más grande. Revise la cuota o el interés con el lápiz.</span></p>` : ""}
+            ${!vivo ? "" : legado ? `<button class="s-btn lleno" type="button" data-ed-prest="${p.id}">Poner cuánto debe hoy</button>` : `<button class="s-btn lleno" type="button" data-abonar="${p.id}">${ico("dinero", 16)}${me ? "Me pagó" : p.cuota ? "Pagar la cuota" : "Anotar un abono"}</button>`}
+          </section>
+          ${z && !me && !legado && prox ? `<section class="caja"><div class="caja-cab"><h2>¿Y si abono más cada mes?</h2></div><div class="pr-mas"><label for="pr-ex">Además de la cuota</label><b class="e-cifra" data-ex-v>${esc(Q(0))}</b></div><input id="pr-ex" type="range" min="0" max="${Math.max(500, Math.ceil(p.cuota * 1.5 / 100) * 100)}" step="${p.cuota < 1000 ? 25 : 100}" value="0" data-ex data-saldo="${p.saldo}" data-tasa="${p.tasa_anual || 0}" data-cuota="${p.cuota}" data-prox="${prox}"><p class="pr-ex-t" data-ex-t aria-live="polite">${textoMas({ saldo: p.saldo, tasa: p.tasa_anual || 0, cuota: p.cuota, prox }, 0)}</p></section>` : ""}
+        </div>
+        <div class="pr-col">
+          ${datos || (vivo && !legado) ? `<section class="caja"><div class="caja-cab"><h2>Desde que empezó</h2></div>${datos ? `<dl class="pr-datos">${datos}</dl>` : ""}${!p.inicio && vivo && !legado ? `<p class="suave tj-nota">Ponga el mes en que empezó y le decimos cuántas cuotas lleva y cuánto ha pagado.</p><div class="fila-b"><button class="s-btn suave-b chico" type="button" data-inicio-prest="${p.id}">${ico("calendario", 14)}Poner cuándo empezó</button></div>` : ""}${p.no_cuadra ? `<p class="aviso-cot">${ico("alerta", 15)}<span>El mes, la cuota y lo que le prestaron no cuadran entre sí. Revíselos con el lápiz.</span></p>` : ""}</section>` : ""}
+          <section class="caja"><div class="caja-cab"><h2>Pagos</h2><span class="suave">${p.movs.length ? lista(p.movs.length, "anotado aquí", "anotados aquí") : ""}</span></div>
+            ${p.movs.length ? `<div class="lista">${p.movs.slice(0, 6).map(pago).join("")}</div>${p.movs.length > 6 ? `<details class="plegable-l"><summary>Ver ${p.movs.length - 6} más</summary><div class="lista">${p.movs.slice(6).map(pago).join("")}</div></details>` : ""}` : `<p class="suave tj-nota">Todavía no hay. Se anotan con el botón de pagar o solos, al subir el estado de cuenta.</p>`}</section>
+        </div>
+      </div></div>`;
+  }
+
+  function pedirInicio(ambito, p, f, recargar) {
+    const { modal, campoMonto, formatoAlSalir, numero, cerrarCapas, aviso } = A(), me = p.sentido === "me_deben", comp = compDe(p, f), prox = proxDe(p, f) || p.primer_pago, sabido = p.original != null && p.original > p.saldo + 0.005 ? p.original : null;
+    const leer = fm => ({ me, saldo: p.saldo, monto: numero(fm.monto.value), cuota: p.cuota, tasa: p.tasa_anual, inicio: fm.inicio.value, prox });
     modal({
-      titulo: p0 ? `Editar ${p0.nombre}` : "Préstamo nuevo",
-      extra: p0 ? `<button class="s-btn suave-b" type="button" data-prest-fin>${ico("check", 15)}${p0.activo === false ? "Volver a activar" : "Ya se terminó"}</button>` : "",
-      cuerpo: `${p0 ? "" : `<div class="seg ancho" role="group" aria-label="Qué préstamo es">${CL.map(([k, n]) => `<button type="button" data-cl="${k}" aria-pressed="${clase === k}">${n}</button>`).join("")}</div>`}
-        <div class="f-fila"><label class="f-campo"><span data-t-nom></span><input name="nombre" value="${esc(p0 ? p0.nombre : "")}" autocomplete="off"></label><label class="f-campo" data-s-banco>Banco<input name="acreedor" value="${esc(p0 && p0.acreedor || "")}" autocomplete="off"></label></div>
-        ${campoMonto("saldo", "<span data-t-saldo></span>", p0 ? p0.saldo : null, "Lo que falta hoy, no lo que se prestó al principio.")}
-        <div class="f-fila">${campoMonto("cuota", "<span>Cuota al mes <small class=\"suave\" data-opc></small></span>", p0 ? p0.cuota : null)}<label class="f-campo"><span data-t-prox></span><input type="date" name="primer" value="${esc(prox || "")}"></label></div>
-        <label class="f-campo" data-s-debo>Se paga de<select name="cuenta"><option value="">Escoger al pagar</option>${cuentas.map(c => `<option value="${c.id}" ${comp && comp.cuenta_id === c.id ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label>
-        <div data-s-avisos>${campoAvisos(comp ? D.finAvisosDe(comp) : [3, 0], "Recordarme la cuota")}</div>
-        ${p0 ? "" : `<label class="f-campo"><span data-t-rec></span><select name="recibir"><option value="">No: ya venía de antes</option>${cuentas.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join("")}</select></label><label class="f-campo" data-s-fecha hidden>Qué día fue<input type="date" name="fecha" value="${hoy()}" max="${hoy()}"></label>`}
-        <details class="mas-datos" ${p0 && (p0.palabras.length || p0.tasa_anual) ? "open" : ""}><summary>Más datos</summary><div class="fin-mas-d">
-          ${per ? `<label class="f-campo">Cómo sale en el estado de cuenta <small class="suave">opcional</small><input name="palabras" value="${esc(p0 ? p0.palabras.join(", ") : "")}" placeholder="Ej. prestamo 4455" autocomplete="off" autocapitalize="off"><small>Con esas palabras el pago se reconoce solo y baja la deuda.</small></label>` : ""}
-          <div class="f-fila"><label class="f-campo">Interés al año <small class="suave">opcional</small><span class="f-pct"><input name="tasa" inputmode="decimal" value="${esc(p0 && p0.tasa_anual != null ? p0.tasa_anual : "")}" placeholder="0" autocomplete="off"><span>%</span></span></label>${campoMonto("monto", "Prestado al principio", p0 ? p0.monto : null)}</div>
-          ${p0 ? "" : `<label class="f-campo">Plazo en meses <small class="suave">opcional</small><input name="plazo" inputmode="numeric" autocomplete="off"><small>Si no sabe la cuota, con el plazo se calcula sola.</small></label>`}
-        </div></details>`,
-      alAbrir: (fm, mm) => {
-        formatoAlSalir(fm); montarAvisos(fm);
-        let tocada = !!p0;
-        const pintar = () => {
-          mm.querySelectorAll("[data-cl]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cl === clase)));
-          const banco = clase === "banco", me = clase === "me_deben", T = (k, v) => { const e = fm.querySelector(`[data-${k}]`); if (e) e.textContent = v; };
-          T("t-nom", banco ? "Nombre del préstamo" : "Quién"); fm.nombre.placeholder = banco ? "Ej. Préstamo del pickup" : "Nombre de la persona";
-          T("t-saldo", me ? "Cuánto le debe hoy" : "Cuánto debe hoy"); T("opc", banco ? "" : "opcional"); T("t-prox", banco ? "Próxima cuota" : me ? "Cuándo le paga" : "Próximo pago"); T("t-rec", me ? "¿Lo prestó ahora? Salió de" : "¿Se lo dieron ahora? Entró a");
-          fm.querySelector("[data-s-banco]").hidden = !banco; fm.querySelector("[data-s-debo]").hidden = me; fm.querySelector("[data-s-avisos]").hidden = me;
+      titulo: "¿Cuándo empezó?",
+      cuerpo: `${campoMes(p.inicio)}${campoMonto("monto", me ? "Cuánto le prestó al principio" : "Cuánto le prestaron al principio", sabido)}<div class="pr-res" data-res aria-live="polite"></div>`,
+      alAbrir: (fm, m) => { m.querySelector("#modal-t").dataset.sinIco = ""; const pintar = () => { try { fm.querySelector("[data-res]").innerHTML = resultado(leer(fm)); } catch (e) {} }; formatoAlSalir(fm); montarMontos(fm); montarMes(fm, pintar); fm.addEventListener("input", pintar); pintar(); },
+      alGuardar: async fm => {
+        const x = leer(fm); if (!x.inicio) throw new Error("Toque el mes en que empezó.");
+        if (x.monto && x.monto < p.saldo) throw new Error(`Al principio no pudo ser menos de lo que ${me ? "le deben" : "debe"} hoy.`);
+        const h = cuentasDe(x), otra = h.tasa !== p.tasa_anual || (p.cuota > 0 && prox !== p.proxima);
+        await D.guardarPrestamo(ambito, { ...p, inicio: x.inicio, monto: x.monto || p.monto, tasa_anual: h.tasa, ...(otra ? { saldo_inicial: p.saldo, saldo_en: new Date().toISOString(), primer_pago: prox } : {}), cuenta_id: comp ? comp.cuenta_id : null, avisos: comp ? D.finAvisosDe(comp) : null });
+        cerrarCapas(); aviso("Guardado."); await recargar();
+      }
+    });
+  }
+
+  function nuevoPrestamo(ambito, f, recargar) {
+    const { modal, esc, campoMonto, formatoAlSalir, numero, montoTxt, cerrarCapas, aviso, ico } = A(), per = ambito === "personal";
+    const cuentas = f.cuentas.filter(c => c.activo !== false && c.tipo !== "tarjeta" && c.tipo !== "socio" && c.moneda !== "USD");
+    const CL = [["banco", "banco", "Con un banco", "Tiene cuota e interés"], ["persona", "persona", per ? "Le debo a una persona" : "La empresa le debe a una persona", "Familia, amigo o proveedor"], ["me_deben", "entra", per ? "Alguien me debe a mí" : "Le deben a la empresa", per ? "Usted prestó el dinero" : "La empresa prestó el dinero"]];
+    const DE = per ? "usted" : "la empresa";
+    let clase = "banco", paso = 1, ahora = false, sinCuota = false, tocada = false;
+    const mm = modal({
+      titulo: "¿Con quién es?", guardarTxt: "Seguir", soloUno: true,
+      cuerpo: `<div class="pr-pasos" data-pasos></div>
+        <div class="pr-paso" data-p="1">${CL.map(([k, i, a, b]) => `<button class="pr-op" type="button" data-cl="${k}"><span class="icono ${k === "me_deben" ? "verde" : k === "persona" ? "mezcla" : "azul"}">${ico(i, 18)}</span><span><b>${a}</b><small>${b}</small></span>${ico("chev", 16, 2.2)}</button>`).join("")}</div>
+        <div class="pr-paso" data-p="2">${montoGrande("saldo", "Lo que falta hoy", null)}<label class="f-campo"><span data-t-nom></span><input name="nombre" autocomplete="off"></label></div>
+        <div class="pr-paso" data-p="3"><div class="seg ancho" role="group" aria-label="Cuándo empezó"><button type="button" data-ah="" aria-pressed="true">Ya venía de antes</button><button type="button" data-ah="1" aria-pressed="false">Es nuevo</button></div>
+          <div class="pr-paso" data-s-antes>${campoMes("")}${campoMonto("monto", `<span><span data-t-monto></span> <small class="suave">si se acuerda</small></span>`, null)}</div>
+          <div class="pr-paso" data-s-ahora hidden><div class="f-fila"><label class="f-campo">Qué día fue<input type="date" name="fecha" value="${hoy()}" max="${hoy()}"></label><label class="f-campo"><span data-t-rec></span><select name="recibir"><option value="">No pasó por mis cuentas</option>${cuentas.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join("")}</select></label></div></div></div>
+        <div class="pr-paso" data-p="4"><div class="pr-paso" data-s-cuota>${montoGrande("cuota", "Cuota de cada mes", null)}<label class="f-campo"><span data-t-prox></span><input type="date" name="primer"></label></div>
+          <div class="pr-res" data-res aria-live="polite"></div>
+          <button class="s-btn suave-b" type="button" data-sin-cuota></button>
+          <details class="mas-datos" data-s-mas><summary>Más datos</summary><div class="fin-mas-d">
+            <label class="f-campo" data-s-banco>Banco<input name="acreedor" autocomplete="off"></label>
+            <label class="f-campo" data-s-debo>Se paga de<select name="cuenta"><option value="">Escoger al pagar</option>${cuentas.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join("")}</select></label>
+            <div data-s-avisos>${campoAvisos([3, 0], "Recordarme la cuota")}</div>
+            <div class="f-fila"><label class="f-campo">Interés al año <small class="suave">opcional</small><span class="f-pct"><input name="tasa" inputmode="decimal" placeholder="0" autocomplete="off"><span>%</span></span></label><label class="f-campo">Plazo en meses <small class="suave">si no sabe la cuota</small><input name="plazo" inputmode="numeric" autocomplete="off"></label></div>
+            ${per ? `<label class="f-campo">Cómo sale en el estado de cuenta <small class="suave">opcional</small><input name="palabras" placeholder="Ej. prestamo 4455" autocomplete="off" autocapitalize="off"><small>Con esas palabras el pago se reconoce solo y baja la deuda.</small></label>` : ""}
+          </div></details></div>`,
+      alAbrir: (fm, m) => {
+        formatoAlSalir(fm); montarAvisos(fm); montarMontos(fm);
+        const at = document.createElement("button"); at.type = "button"; at.className = "s-ib"; at.dataset.atras = ""; at.setAttribute("aria-label", "Regresar a la pregunta anterior"); at.title = "Regresar"; at.innerHTML = ico("atras", 17);
+        m.querySelector(".modal-cab").prepend(at); m.classList.add("modal-pasos"); m.querySelector("#modal-t").dataset.sinIco = "";
+        const q = s => fm.querySelector(s), T = (k, v) => { q(`[data-${k}]`).textContent = v; };
+        m._ver = n => {
+          paso = n;
+          const banco = clase === "banco", me = clase === "me_deben";
+          m.querySelector("#modal-t").textContent = ["¿Con quién es?", me ? `¿Cuánto le deben hoy?` : `¿Cuánto debe hoy?`, "¿Cuándo empezó?", banco ? "¿Cuánto paga al mes?" : "¿Tiene cuota fija?"][n - 1];
+          fm.querySelectorAll("[data-p]").forEach(z => { z.hidden = Number(z.dataset.p) !== n; });
+          q("[data-pasos]").innerHTML = `<span class="sr">Pregunta ${n} de 4</span>${[1, 2, 3, 4].map(k => `<i class="${k <= n ? "on" : ""}"></i>`).join("")}`;
+          at.hidden = n === 1; m.querySelector(".modal-pie").hidden = n === 1;
+          const g = m.querySelector("[data-guardar]"); g.innerHTML = n === 4 ? `${ico("guardar", 16)}Guardar` : `Seguir${ico("sigue", 16)}`;
+          T("t-nom", banco ? "Nombre del préstamo" : "Nombre de la persona"); fm.nombre.placeholder = banco ? "Ej. Préstamo del pickup" : "Ej. Persona Ejemplo 1";
+          T("t-monto", me ? "Cuánto le prestó" : "Cuánto le prestaron"); T("t-rec", me ? "Salió de la cuenta" : "Entró a la cuenta"); T("t-prox", me ? "Cuándo le paga la próxima" : "Próxima cuota que le toca pagar");
+          m.querySelectorAll("[data-ah]").forEach(b => b.setAttribute("aria-pressed", String(!!b.dataset.ah === ahora)));
+          q("[data-s-antes]").hidden = ahora; q("[data-s-ahora]").hidden = !ahora;
+          q("[data-s-banco]").hidden = !banco; q("[data-s-debo]").hidden = me; q("[data-s-avisos]").hidden = me || sinCuota; q("[data-s-cuota]").hidden = sinCuota;
+          const sc = q("[data-sin-cuota]"); sc.hidden = banco; sc.textContent = sinCuota ? "Sí tiene cuota fija" : "No tiene cuota fija";
+          m._res();
         };
-        pintar();
-        fm.addEventListener("change", ev => { if (ev.target.name === "recibir") fm.querySelector("[data-s-fecha]").hidden = !ev.target.value; });
-        fm.addEventListener("input", ev => { if (ev.target.name === "cuota") { tocada = true; return; } if (tocada || !fm.plazo) return; try { const c = D.finCuotaDe(numero(fm.saldo.value), numero(fm.tasa.value), Number(fm.plazo.value) || null); if (c) fm.cuota.value = montoTxt(c); } catch (e) {} });
+        m._leer = () => ({ me: clase === "me_deben", saldo: numero(fm.saldo.value), monto: ahora ? numero(fm.saldo.value) : numero(fm.monto.value), cuota: sinCuota ? null : numero(fm.cuota.value), tasa: fm.tasa.value.trim() === "" ? null : numero(fm.tasa.value), inicio: ahora ? fm.fecha.value : fm.inicio.value, prox: sinCuota ? "" : fm.primer.value });
+        m._res = () => { try { q("[data-res]").innerHTML = resultado(m._leer()); } catch (e) {} };
+        montarMes(fm, () => {});
+        fm.addEventListener("input", ev => {
+          if (ev.target.name === "cuota") tocada = !!ev.target.value;
+          else if (!tocada && (ev.target.name === "plazo" || ev.target.name === "tasa")) try { const c = D.finCuotaDe(numero(fm.monto.value) || numero(fm.saldo.value), numero(fm.tasa.value), Number(fm.plazo.value) || null); if (c) fm.cuota.value = montoTxt(c); } catch (e) {}
+          m._res();
+        });
+        m.addEventListener("click", ev => {
+          const c = ev.target.closest("[data-cl]"); if (c) { clase = c.dataset.cl; if (clase === "banco") sinCuota = false; m._ver(2); fm.saldo.focus({ preventScroll: true }); return; }
+          const a = ev.target.closest("[data-ah]"); if (a) { ahora = !!a.dataset.ah; m._ver(3); return; }
+          if (ev.target.closest("[data-sin-cuota]")) { sinCuota = !sinCuota; m._ver(4); if (!sinCuota) fm.cuota.focus({ preventScroll: true }); return; }
+          if (ev.target.closest("[data-atras]")) m._ver(paso - 1);
+        });
+        m._ver(1);
+      },
+      alGuardar: async (fm, m) => {
+        const me = clase === "me_deben", x = m._leer();
+        if (paso === 1) return;
+        if (paso === 2) {
+          if (!(x.saldo > 0)) { fm.saldo.focus(); throw new Error(me ? "Escriba cuánto le deben hoy." : "Escriba cuánto debe hoy."); }
+          if (!fm.nombre.value.trim()) { fm.nombre.focus(); throw new Error(clase === "banco" ? "Escriba el nombre del préstamo." : "Escriba el nombre de la persona."); }
+          m._ver(3); return;
+        }
+        if (paso === 3) {
+          if (!ahora && x.monto && x.monto < x.saldo) { fm.monto.focus(); throw new Error(`Al principio no pudo ser menos de lo que ${me ? "le deben" : "debe"} hoy.`); }
+          if (ahora && !x.inicio) throw new Error("Escriba qué día fue.");
+          m._ver(4); if (!sinCuota && !fm.cuota.value) fm.cuota.focus({ preventScroll: true }); return;
+        }
+        if (!sinCuota && !(x.cuota > 0)) { fm.cuota.focus(); throw new Error(clase === "banco" ? "Escriba la cuota de cada mes." : "Escriba la cuota o toque «No tiene cuota fija»."); }
+        if (!sinCuota && !x.prox) { fm.primer.focus(); throw new Error("Escoja la fecha de la próxima cuota."); }
+        const h = cuentasDe(x), f0 = ahora ? x.inicio : "";
+        await D.guardarPrestamo(ambito, { clase: clase === "banco" ? "banco" : "persona", sentido: me ? "me_deben" : "debo", nombre: fm.nombre.value, acreedor: clase === "banco" ? fm.acreedor.value : null, monto: x.monto || x.saldo, tasa_anual: h.tasa, plazo_meses: fm.plazo.value, cuota: x.cuota, primer_pago: x.prox, saldo_inicial: x.saldo, saldo_en: f0 && f0 < hoy() ? new Date(f0 + "T23:59:59").toISOString() : new Date().toISOString(), palabras: fm.palabras ? fm.palabras.value.split(",") : [], cuenta_id: fm.cuenta.value, avisos: leerAvisos(fm), fecha: f0, ...(x.inicio ? { inicio: x.inicio } : {}) }, ahora ? fm.recibir.value : "");
+        cerrarCapas(); aviso("Préstamo agregado."); await recargar();
+      }
+    });
+  }
+
+  function editarPrestamo(ambito, p0, f, recargar) {
+    if (!p0) return nuevoPrestamo(ambito, f, recargar);
+    const { modal, esc, campoMonto, formatoAlSalir, numero, cerrarCapas, aviso, ico } = A(), per = ambito === "personal";
+    const cuentas = f.cuentas.filter(c => c.activo !== false && c.tipo !== "tarjeta" && c.tipo !== "socio" && c.moneda !== "USD"), comp = f.compromisos.find(c => c.id === p0.compromiso_id);
+    const me = p0.sentido === "me_deben", banco = !me && p0.clase === "banco", prox = comp ? comp.proximo : p0.proxima || p0.primer_pago || "", inicio0 = p0.inicio || "";
+    const leer = fm => ({ me, saldo: numero(fm.saldo.value), monto: numero(fm.monto.value), cuota: numero(fm.cuota.value), tasa: fm.tasa.value.trim() === "" ? null : numero(fm.tasa.value), inicio: fm.inicio.value, prox: fm.primer.value });
+    modal({
+      titulo: `Editar ${p0.nombre}`,
+      extra: `<button class="s-btn suave-b" type="button" data-prest-fin>${ico("check", 15)}${p0.activo === false ? "Volver a activar" : "Ya se terminó"}</button>`,
+      cuerpo: `${montoGrande("saldo", me ? "Cuánto le debe hoy" : "Cuánto debe hoy", p0.saldo)}
+        <div class="f-fila"><label class="f-campo">${banco ? "Nombre del préstamo" : "Quién"}<input name="nombre" value="${esc(p0.nombre)}" autocomplete="off"></label>${banco ? `<label class="f-campo">Banco<input name="acreedor" value="${esc(p0.acreedor || "")}" autocomplete="off"></label>` : ""}</div>
+        <div class="f-fila">${campoMonto("cuota", `<span>Cuota al mes ${banco ? "" : `<small class="suave">opcional</small>`}</span>`, p0.cuota)}<label class="f-campo">${banco ? "Próxima cuota" : me ? "Cuándo le paga" : "Próximo pago"}<input type="date" name="primer" value="${esc(prox)}"></label></div>
+        <details class="mas-datos" ${inicio0 ? "" : "open"}><summary>Cuándo empezó${inicio0 ? " · " + esc(mesAnio(inicio0)) : ""}</summary><div class="fin-mas-d">${campoMes(inicio0)}<div class="f-fila">${campoMonto("monto", me ? "Cuánto le prestó" : "Cuánto le prestaron", p0.monto)}<label class="f-campo">Interés al año <small class="suave">vacío: se calcula solo</small><span class="f-pct"><input name="tasa" inputmode="decimal" value="${esc(p0.tasa_anual != null ? p0.tasa_anual : "")}" placeholder="0" autocomplete="off"><span>%</span></span></label></div></div></details>
+        <div class="pr-res" data-res aria-live="polite"></div>
+        ${me ? "" : `<details class="mas-datos"><summary>Cuenta y recordatorios</summary><div class="fin-mas-d"><label class="f-campo">Se paga de<select name="cuenta"><option value="">Escoger al pagar</option>${cuentas.map(c => `<option value="${c.id}" ${comp && comp.cuenta_id === c.id ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label>${campoAvisos(comp ? D.finAvisosDe(comp) : [3, 0], "Recordarme la cuota")}</div></details>`}
+        ${per ? `<details class="mas-datos" ${p0.palabras.length ? "open" : ""}><summary>Cómo sale en el estado de cuenta</summary><div class="fin-mas-d"><label class="f-campo"><span class="sr">Palabras del estado de cuenta</span><input name="palabras" value="${esc(p0.palabras.join(", "))}" placeholder="Ej. prestamo 4455" autocomplete="off" autocapitalize="off"><small>Con esas palabras el pago se reconoce solo y baja la deuda.</small></label></div></details>` : ""}`,
+      alAbrir: (fm, mm) => {
+        const pintar = () => { try { fm.querySelector("[data-res]").innerHTML = resultado(leer(fm)); } catch (e) {} };
+        formatoAlSalir(fm); montarAvisos(fm); montarMontos(fm); montarMes(fm, pintar); fm.addEventListener("input", pintar); pintar();
         mm.addEventListener("click", async ev => {
-          const b = ev.target.closest("[data-cl]"); if (b) { clase = b.dataset.cl; pintar(); return; }
           if (!ev.target.closest("[data-prest-fin]")) return;
-          try { await D.guardarPrestamo(ambito, { ...p0, cuenta_id: comp ? comp.cuenta_id : null, activo: p0.activo === false }); cerrarCapas(); aviso(p0.activo === false ? "Préstamo activado." : "Préstamo terminado: ya no pide la cuota."); await recargar(); } catch (err) { aviso(err.message, "mal"); }
+          try { await D.guardarPrestamo(ambito, { ...p0, cuenta_id: comp ? comp.cuenta_id : null, avisos: comp ? D.finAvisosDe(comp) : null, activo: p0.activo === false }); cerrarCapas(); aviso(p0.activo === false ? "Préstamo activado." : "Préstamo terminado: ya no pide la cuota."); await recargar(); } catch (err) { aviso(err.message, "mal"); }
         });
       },
       alGuardar: async fm => {
-        const saldo = numero(fm.saldo.value), rec = fm.recibir ? fm.recibir.value : "", f0 = rec ? fm.fecha.value : "", primer = fm.primer.value, tasa = fm.tasa.value.trim() === "" ? null : numero(fm.tasa.value);
-        if (saldo == null || saldo < 0 || (!p0 && !saldo)) throw new Error(clase === "me_deben" ? "Escriba cuánto le deben hoy." : "Escriba cuánto debe hoy.");
-        const cambia = !p0 || !p0.al_dia || Math.abs(saldo - p0.saldo) > 0.005 || primer !== (prox || "") || tasa !== p0.tasa_anual;
-        const en = f0 && f0 < hoy() ? new Date(f0 + "T23:59:59").toISOString() : new Date().toISOString();
-        await D.guardarPrestamo(ambito, { ...(p0 || {}), clase: clase === "banco" ? "banco" : "persona", sentido: clase === "me_deben" ? "me_deben" : "debo", nombre: fm.nombre.value, acreedor: clase === "banco" ? fm.acreedor.value : null, monto: numero(fm.monto.value) || (p0 ? p0.monto : saldo), tasa_anual: tasa, plazo_meses: fm.plazo ? fm.plazo.value : p0.plazo_meses, cuota: numero(fm.cuota.value), primer_pago: cambia ? primer : p0.primer_pago, saldo_inicial: cambia ? saldo : p0.saldo_inicial, saldo_en: cambia ? en : p0.saldo_en, palabras: fm.palabras ? fm.palabras.value.split(",") : p0 ? p0.palabras : [], cuenta_id: fm.cuenta.value, avisos: leerAvisos(fm), fecha: f0 }, rec);
-        cerrarCapas(); aviso(p0 ? "Préstamo guardado." : "Préstamo agregado."); await recargar();
+        const x = leer(fm), h = cuentasDe(x), tasa = h.tasa;
+        if (x.saldo == null || x.saldo < 0) throw new Error(me ? "Escriba cuánto le deben hoy." : "Escriba cuánto debe hoy.");
+        const cambia = !p0.al_dia || Math.abs(x.saldo - p0.saldo) > 0.005 || x.prox !== prox || tasa !== p0.tasa_anual || (p0.cuota > 0 && comp && prox !== p0.proxima);
+        await D.guardarPrestamo(ambito, { ...p0, nombre: fm.nombre.value, acreedor: banco ? fm.acreedor.value : null, monto: x.monto || p0.monto, tasa_anual: tasa, cuota: x.cuota, primer_pago: cambia ? x.prox : p0.primer_pago, saldo_inicial: cambia ? x.saldo : p0.saldo_inicial, saldo_en: cambia ? new Date().toISOString() : p0.saldo_en, palabras: fm.palabras ? fm.palabras.value.split(",") : p0.palabras, cuenta_id: fm.cuenta ? fm.cuenta.value : null, avisos: leerAvisos(fm), ...(x.inicio || p0.inicio ? { inicio: x.inicio } : {}) });
+        cerrarCapas(); aviso("Préstamo guardado."); await recargar();
       }
     });
   }
 
   function abonar(ambito, p, f, recargar) {
-    const { modal, esc, Q, campoMonto, formatoAlSalir, numero, montoTxt, cerrarCapas, aviso } = A();
+    const { modal, esc, Q, numero, montoTxt, cerrarCapas, aviso } = A();
     const me = p.sentido === "me_deben", comp = f.compromisos.find(c => c.id === p.compromiso_id && c.activo !== false);
     const cuentas = f.cuentas.filter(c => c.activo !== false && c.tipo !== "socio" && (!me || c.tipo !== "tarjeta"));
     if (!cuentas.length) { aviso("Primero agregue una cuenta.", "mal"); return; }
@@ -312,17 +498,17 @@ window.EMT_PERSONAL = (() => {
     modal({
       titulo: me ? p.nombre : `Pagar ${p.nombre}`, guardarTxt: "Anotar",
       cuerpo: `<div class="fin-debe solo"><span><small>${verbo(p)} hoy</small><b class="e-cifra">${esc(Q(p.saldo))}</b></span><span class="der"><small>Después queda</small><b class="e-cifra" data-queda>—</b></span></div>
+        ${montoGrande("monto", "Monto", sugerido())}
         <div class="seg ancho" role="group" aria-label="Qué anota">${op.map(([q, n]) => `<button type="button" data-ab="${q}" aria-pressed="${q === k}">${n}</button>`).join("")}</div>
-        <div class="f-fila">${campoMonto("monto", "Monto", sugerido())}<label class="f-campo">Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}"></label></div>
-        <label class="f-campo"><span data-et-c></span><select name="cuenta">${cuentas.map(c => `<option value="${c.id}" ${comp && comp.cuenta_id === c.id ? "selected" : ""}>${esc(c.nombre)}${c.moneda === "USD" ? " (US$)" : ""}</option>`).join("")}</select></label>
+        <div class="f-fila"><label class="f-campo"><span data-et-c></span><select name="cuenta">${cuentas.map(c => `<option value="${c.id}" ${comp && comp.cuenta_id === c.id ? "selected" : ""}>${esc(c.nombre)}${c.moneda === "USD" ? " (US$)" : ""}</option>`).join("")}</select></label><label class="f-campo">Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}"></label></div>
         <label class="f-campo">Referencia <small class="suave">opcional</small><input name="ref" autocomplete="off" placeholder="No. de boleta o transferencia"></label>`,
       alAbrir: (fm, mm) => {
-        formatoAlSalir(fm);
+        montarMontos(fm);
         const pintar = () => {
           mm.querySelectorAll("[data-ab]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ab === k)));
           fm.querySelector("[data-et-c]").textContent = me === (k === "mas") ? "Sale de la cuenta" : "Entra a la cuenta";
           let n = 0; try { n = numero(fm.monto.value) || 0; } catch (e) {}
-          const i = k === "cuota" && p.tasa_anual ? r2(p.saldo * p.tasa_anual / 1200) : 0;
+          const i = k === "mas" ? 0 : D.finInteres(p.saldo, p.tasa_anual, p.interes_desde, fm.fecha.value);
           fm.querySelector("[data-queda]").textContent = n ? (i ? "≈ " : "") + Q(Math.max(0, k === "mas" ? p.saldo + n : p.saldo - Math.max(0, n - i))) : "—";
         };
         pintar();
@@ -337,19 +523,6 @@ window.EMT_PERSONAL = (() => {
         cerrarCapas(); aviso("Anotado. La deuda ya cambió."); await recargar();
       }
     });
-  }
-
-  function verPrestamo(p, f) {
-    const { modal, esc, Q, cerrarCapas } = A(), por = Object.fromEntries(f.cuentas.map(c => [c.id, c.nombre]));
-    const antes = p.movs.filter(m => !m.baja).length;
-    const mm = modal({
-      titulo: p.nombre, guardarTxt: "Cerrar", soloUno: true,
-      cuerpo: `<div class="fin-flujo"><div><small>${verbo(p)} hoy</small><b class="e-cifra">${esc(Q(p.saldo))}</b></div><div><small>Prestado al principio</small><b class="e-cifra">${esc(Q(p.monto))}</b></div><div><small>Pagado aquí</small><b class="e-cifra">${esc(Q(p.pagado))}</b></div><div><small>${p.interes ? "De eso, intereses (aprox.)" : "Cuota al mes"}</small><b class="e-cifra">${p.interes ? esc(Q(p.interes)) : p.cuota ? esc(Q(p.cuota)) : "—"}</b></div></div>
-        ${p.movs.length ? `<div class="lista">${p.movs.map(m => `<div class="fila fin-pr ${m.baja ? "" : "fin-antes"}" style="cursor:default"><span><b>${esc(m.descripcion || "Pago")}</b><small>${esc(fCorta(m.fecha))} · ${esc(por[m.cuenta_id] || "")}${m.origen === "estado" ? " · del estado de cuenta" : ""}${m.baja ? "" : " · de antes del saldo que puso"}</small></span><span class="der"><span class="e-cifra">${m.abona ? "−" : "+"}${esc(Q(m.q))}</span></span></div>`).join("")}</div>` : `<p class="suave" style="margin:0">Todavía no hay pagos. Se anotan con «Pagar» o al clasificar el estado de cuenta.</p>`}
-        ${antes ? `<p class="suave" style="margin:0;font-size:13px">Los de antes del saldo que puso no se restan otra vez.</p>` : ""}${p.interes ? `<p class="suave" style="margin:0;font-size:13px">El interés se calcula con la tasa que puso. Si el banco dice otro saldo, corríjalo con el lápiz.</p>` : ""}`,
-      alGuardar: async () => cerrarCapas()
-    });
-    mm.classList.add("modal-ancho");
   }
 
   function anotarEmpresa(f, recargar) {
@@ -488,7 +661,7 @@ window.EMT_PERSONAL = (() => {
     if (t.closest("[data-nuevo-prest]")) { editarPrestamo(ambito, null, f, recargar); return true; }
     if ((v = b("[data-ed-prest]", "edPrest"))) { editarPrestamo(ambito, f.prestamos.find(p => p.id === Number(v)), f, recargar); return true; }
     if ((v = b("[data-abonar]", "abonar"))) { abonar(ambito, f.prestamos.find(p => p.id === Number(v)), f, recargar); return true; }
-    if ((v = b("[data-ver-prest]", "verPrest"))) { verPrestamo(f.prestamos.find(p => p.id === Number(v)), f); return true; }
+    if ((v = b("[data-inicio-prest]", "inicioPrest"))) { pedirInicio(ambito, f.prestamos.find(p => p.id === Number(v)), f, recargar); return true; }
     if (t.closest("[data-emp-anotar]")) { if (f.emp) anotarEmpresa(f, recargar); else A().aviso("Para anotar en la empresa necesita permiso de sus finanzas.", "mal"); return true; }
     if (t.closest("[data-emp-ver]")) { const m = verEmpresa(f); m._abrir = id => ctx.abrirMov(id); return true; }
     if (t.closest("[data-sueltos]")) { ligarSueltos(ambito, f, recargar); return true; }
@@ -496,10 +669,11 @@ window.EMT_PERSONAL = (() => {
     return false;
   }
   function escribir(ev, v) {
+    if (ev.target.matches("[data-ex]")) { const i = ev.target, d = i.dataset, ex = Number(i.value); i.style.setProperty("--p", ex / Number(i.max) * 100 + "%"); v.querySelector("[data-ex-v]").textContent = A().Q(ex); v.querySelector("[data-ex-t]").innerHTML = textoMas({ saldo: Number(d.saldo), tasa: Number(d.tasa), cuota: Number(d.cuota), prox: d.prox }, ex); return true; }
     if (!ev.target.matches("[data-busca-regla]")) return false;
     const q = D.finPlano(ev.target.value); v.querySelectorAll("[data-regla-t]").forEach(e => { e.hidden = !!q && !e.dataset.reglaT.includes(q); });
     return true;
   }
 
-  return { PEST, pestanas, loQueToca, limites, prestamos, resumenPrestamos, clic, escribir, abonar, editarPrestamo, datosEmpresa, campoEmp, pintarEmp, leerEmp, cambioEmp, campoPrest, campoAvisos, montarAvisos, leerAvisos };
+  return { PEST, pestanas, loQueToca, limites, prestamos, detalle, resumenPrestamos, clic, escribir, abonar, editarPrestamo, datosEmpresa, campoEmp, pintarEmp, leerEmp, cambioEmp, campoPrest, campoAvisos, montarAvisos, leerAvisos };
 })();
