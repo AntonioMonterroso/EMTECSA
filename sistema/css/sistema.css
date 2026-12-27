@@ -2284,7 +2284,6 @@ html:has(.plano-v.movil) .avisos { bottom: auto; top: calc(66px + env(safe-area-
   .movil .pl-flota { grid-auto-flow: column; }
 }
 
-.pest-per { margin-bottom: 4px; }
 .lista .fila.fin-toca { grid-template-columns: 30px minmax(0, 1fr) auto; }
 .fin-toca .s-btn.chico { margin: 0; }
 .fin-bien { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14.5px; }
@@ -2345,7 +2344,6 @@ html:has(.plano-v.movil) .avisos { bottom: auto; top: calc(66px + env(safe-area-
 .fin-que button:active { transform: scale(0.97); }
 .fin-que button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 @media (max-width: 640px) {
-  .pest-per { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 22px; gap: 4px; width: 100%; }
   .fin-flujo.tres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fin-flujo.tres > :last-child { grid-column: 1 / -1; }
   .lista .fila.fin-suelto { grid-template-columns: minmax(0, 1fr); }
@@ -2370,6 +2368,45 @@ html:has(.plano-v.movil) .avisos { bottom: auto; top: calc(66px + env(safe-area-
   .fila.fin-pr .der { grid-column: 1; grid-row: 2; text-align: left; max-width: none; }
 }
 @media (max-width: 640px) { .fila.con-lapiz.fin-pr2 .der { grid-column: 1; grid-row: 2; text-align: left; max-width: none; } }
-.pest-per button { grid-auto-flow: column; justify-content: center; }
 .fila.fin-socio small { white-space: normal; overflow: visible; }
 @media (max-width: 860px) { .herr.fin-herr.per > .chips-f { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding: 0; } }
+
+.ico-v, .ico-b, .ico-t { flex: none; pointer-events: none; }
+.seg a:has(> .ico-v), .seg button:has(> .ico-v), .chips-f button:has(> .ico-v), .fin-que button:has(> .ico-v) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.ico-v { opacity: .8; }
+[aria-pressed="true"] > .ico-v, [aria-current="page"] > .ico-v { opacity: 1; }
+.s-link:has(> .ico-b), .enlace-b:has(> .ico-b) { display: inline-flex; align-items: center; gap: 6px; }
+.modal-cab h2:has(> .ico-t) { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; }
+.modal-cab .ico-t { margin-top: .22em; color: var(--primary); }
+.partes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.partes button { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 66px; padding: 10px 14px; border-radius: 20px; border: 1px solid var(--capa-borde); background: var(--capa); color: var(--text); font-family: var(--fuente); text-align: left; cursor: pointer; transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out); }
+.partes button:active { transform: scale(0.97); }
+.partes-i { position: relative; width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; flex: none; background: var(--seg); color: var(--text-muted); }
+.partes-n { position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; background: var(--peligro); color: #fff; font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.partes-t { display: grid; gap: 1px; min-width: 0; }
+.partes-t b { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
+.partes-t small { font-size: 12.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.partes [aria-pressed="true"] { background: var(--card); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.partes [aria-pressed="true"] .partes-i { background: var(--primary); color: var(--sobre-primary); }
+@media (hover: hover) and (pointer: fine) { .partes button:not([aria-pressed="true"]):hover { background: var(--card); } }
+@media (max-width: 760px) {
+  .partes { gap: 6px; }
+  .partes button { flex-direction: column; justify-content: center; gap: 6px; padding: 10px 2px 9px; min-height: 80px; border-radius: 18px; }
+  .partes-t { justify-items: center; }
+  .partes-t b { font-size: 12px; }
+  .partes-t small { display: none; }
+}
+.lista .fila.fin-top:has(> .icono) { grid-template-columns: 30px minmax(0, 1fr) auto; }
+.fl-n.con-i { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; }
+.fl-n.con-i > span:last-child { display: grid; gap: 2px; min-width: 0; }
+@media (max-width: 560px) {
+  .seg.ancho button:has(> .ico-v), .sub-seg button:has(> .ico-v) { flex-direction: column; gap: 4px; padding: 8px 4px; min-height: 58px; }
+  .seg.ancho:has(.ico-v), .sub-seg:has(.ico-v) { border-radius: 20px; }
+  .seg.ancho:has(.ico-v) button, .sub-seg:has(.ico-v) button { border-radius: 17px; }
+  .sub-seg:has(.ico-v) { display: flex; width: 100%; }
+  .sub-seg:has(.ico-v) button { flex: 1 1 0; min-width: 0; font-size: 12.5px; }
+  .partes-t b { font-size: 11.5px; letter-spacing: -0.02em; }
+}
+@media (max-width: 350px) { .partes { gap: 4px; } .partes-t b { font-size: 10px; letter-spacing: -0.03em; } }
+@media (min-width: 761px) and (max-width: 1100px) { .partes { gap: 8px; } .partes button { gap: 9px; padding: 10px; } .partes-i { width: 36px; height: 36px; border-radius: 12px; } .partes-t b { font-size: 13.5px; } }
+@media (max-width: 350px) { .pest-o .ico-v { display: none; } }

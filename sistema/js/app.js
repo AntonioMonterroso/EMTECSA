@@ -26,7 +26,7 @@
   };
   const ico = (n, w = 18, g = 1.8) => MAS[n]
     ? `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${g}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MAS[n]}</svg>`
-    : window.EMT.ico(n, w);
+    : window.EMT_ICONOS && EMT_ICONOS.dibujos[n] ? EMT_ICONOS.svg(n, w) : window.EMT.ico(n, w);
   const Q = n => (Number(n) < 0 ? "-" : "") + "Q\u00A0" + Math.abs(Number(n)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const cant = n => Number(n).toLocaleString("en-US", { maximumFractionDigits: 3 });
   const LOGO = '<img class="logo-o" src="../logo/envolt-logo-blanco.svg" alt="ENVOLT" width="137" height="22"><img class="logo-c" src="../logo/envolt-logo.svg" alt="ENVOLT" width="137" height="22">';
@@ -427,8 +427,28 @@
     cerrarCapas();
   }
 
+  let costosListos = null;
+  async function costosHoy() {
+    let listo = false;
+    const p = window.EMT_COSTOS.avisos().then(l => { listo = true; costosListos = l; return l; });
+    const l = await Promise.race([p, new Promise(r => setTimeout(() => r(null), D.nube ? 60 : 4000))]);
+    if (l) return l;
+    const antes = JSON.stringify(costosListos || []);
+    p.then(n => { if (listo && JSON.stringify(n) !== antes) repintar(); }).catch(() => {});
+    return costosListos || [];
+  }
+  function repintar() {
+    if (!sesion || !vistaActual) return;
+    if (document.querySelector(".modal, .pop, .lat-abierta, .velo") || (guardiaAct && !guardiaAct.limpio())) return;
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (/^#\/(plano|cotizaciones\/.+|empresa|perfil)/.test(location.hash)) return;
+    quieto(ruta);
+  }
+  addEventListener("emt-datos-nuevos", () => repintar());
+  const rangoHoy = () => { const isoL = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); return [isoL(new Date()), isoL(new Date(Date.now() + 6 * 864e5))]; };
   async function vHoy(v) {
-    if (D.nube) [D.catalogo(), D.clientes(), D.obras(), D.cotizaciones(), D.empresa(), D.puede(sesion.perfil, "verCobros") && D.resumenCobros(), D.puede(sesion.perfil, "verTienda") && D.pedidosTienda && D.pedidosTienda(), window.EMT_ENLACES && window.EMT_ENLACES.porAtender(), window.EMT_EQUIPO && window.EMT_EQUIPO.pendientes(), window.EMT_COSTOS && window.EMT_COSTOS.avisos(), window.EMT_SEGUIMIENTO && window.EMT_SEGUIMIENTO.avisos()].forEach(p => { if (p && p.catch) p.catch(() => {}); });
+    if (D.nube) [D.catalogo(), D.clientes(), D.obras(), D.cotizaciones(), D.empresa(), D.puede(sesion.perfil, "verCobros") && D.resumenCobros(), D.puede(sesion.perfil, "verTienda") && D.pedidosTienda && D.pedidosTienda(), window.EMT_ENLACES && window.EMT_ENLACES.porAtender(), window.EMT_EQUIPO && window.EMT_EQUIPO.pendientes(), window.EMT_COSTOS && window.EMT_COSTOS.avisos(), window.EMT_SEGUIMIENTO && window.EMT_SEGUIMIENTO.avisos(), D.porPagarPronto && D.porPagarPronto(), D.presupuestosAlLimite && D.presupuestosAlLimite(), window.EMT_OPORTUNIDADES && puedeVer("oportunidades") && window.EMT_OPORTUNIDADES.avisosHoy(sesion.perfil), window.EMT_VISITAS && puedeVer("visitas") && window.EMT_VISITAS.avisosHoy(sesion.perfil), window.EMT_LICITACIONES && puedeVer("licitaciones") && window.EMT_LICITACIONES.avisosHoy(sesion.perfil), D.visitas && puedeVer("visitas") && D.visitas(...rangoHoy()), D.programacion && puedeVer("programacion") && D.programacion(...rangoHoy()), sesion.perfil.rol === "gerencia" && D.usuarios()].forEach(p => { if (p && p.catch) p.catch(() => {}); });
     const vO = puedeVer("obras"), vCot = puedeVer("cotizaciones"), vCat = puedeVer("catalogo");
     const c = await D.catalogo();
     const sinPrecio = c.materiales.filter(m => m.activo !== false && m.costo == null).length;
@@ -449,13 +469,13 @@
     const fTxt = f => { const [y, m, d] = String(f).split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-GT", { day: "numeric", month: "short" }); };
     avisosC.unshift(...pagarL.map(c => ({ c: c.vencido ? "ambar" : "laton", i: "clock", t: `Pagar: ${c.nombre}`, d: `${c.ambito === "personal" ? "Personal · " : ""}${c.monto != null ? Q(c.monto) : "monto variable"} · ${c.vencido ? "venció el" : "vence el"} ${fTxt(c.proximo)}`, chip: c.vencido ? "Vencido" : "Pronto", accion: "Pagar", h: c.ambito === "personal" ? "#/personal" : "#/finanzas" })));
     const presL = D.presupuestosAlLimite && (D.puede(sesion.perfil, "verFinanzas") || D.puede(sesion.perfil, "finanzasPersonales")) ? await D.presupuestosAlLimite().catch(() => []) : [];
-    avisosC.push(...presL.map(x => ({ c: x.pasa ? "ambar" : "laton", i: "chart", t: `${x.ambito === "personal" ? "Límite" : "Presupuesto"}: ${x.nombre}`, d: `${x.ambito === "personal" ? "Personal · " : ""}lleva ${Q(x.gastado)} de ${Q(x.monto)} este mes`, chip: x.pasa ? "Se pasó" : "Casi", accion: "Ver", h: x.ambito === "personal" ? "#/personal" : "#/finanzas" })));
+    avisosC.push(...presL.map(x => ({ c: x.pasa ? "ambar" : "laton", i: "medidor", t: `${x.ambito === "personal" ? "Límite" : "Presupuesto"}: ${x.nombre}`, d: `${x.ambito === "personal" ? "Personal · " : ""}lleva ${Q(x.gastado)} de ${Q(x.monto)} este mes`, chip: x.pasa ? "Se pasó" : "Casi", accion: "Ver", h: x.ambito === "personal" ? "#/personal" : "#/finanzas" })));
     const comprarL = tiendaL.filter(x => x.porComprar).map(x => ({ x, l: (x.items || []).filter((it, i) => !x.porComprar[i]) })).filter(y => y.l.length);
     avisosC.push(...comprarL.map(({ x, l }) => ({ c: "laton", i: "cart", t: `Comprar: ${l.length === 1 ? `${l[0].cant} × ${l[0].nombre}` : `${l.length} cosas vendidas`}`, d: `Tienda · ${x.id}${x.cliente ? " · " + x.cliente.nombre : ""}`, accion: "Comprar", h: `#/tienda/${encodeURIComponent(x.id)}` })));
     avisosC.unshift(...tiendaL.filter(x => x.estado === "comprobante-recibido" || (x.estado === "cotizacion" && !x.cotizacion_id)).map(x => ({ c: x.estado === "cotizacion" ? "azul" : "laton", i: x.estado === "cotizacion" ? "send" : "file", t: `${x.estado === "cotizacion" ? "Cotizar" : "Revisar comprobante"}: ${x.cliente ? x.cliente.nombre : ""}`, d: `Tienda · ${x.id}${x.total ? " · " + Q(x.total) : ""}`, chip: x.estado === "cotizacion" ? "A cotizar" : "Por revisar", h: `#/tienda/${encodeURIComponent(x.id)}` })));
     avisosC.unshift(...enlL.filter(x => x.tipo === "aprobo" || x.tipo === "mensaje" || x.tipo === "datos" || x.tipo === "estimacion" || x.tipo === "cambio" || x.tipo === "contrato"));
     const vistos = enlL.filter(x => x.tipo === "abrio" || x.tipo === "volvio");
-    if (window.EMT_COSTOS && puedeVer("obras")) avisosC.unshift(...await window.EMT_COSTOS.avisos());
+    if (window.EMT_COSTOS && puedeVer("obras")) avisosC.unshift(...await costosHoy());
     if (window.EMT_SEGUIMIENTO && puedeVer("cotizaciones")) avisosC.unshift(...await window.EMT_SEGUIMIENTO.avisos());
     const pend = [];
     if (sinPrecio && vCat && D.puede(sesion.perfil, "verCosto")) pend.push({ c: "ambar", i: "box", t: `Poner el costo a ${sinPrecio} materiales`, d: "Es el precio de compra; la cotización le suma el aumento.", h: "#/catalogo/precios" });
@@ -609,7 +629,7 @@
       if (pestana === "estructuras") {
         const pasa = e => enLinea(e) && (!q || normal(e.nombre + " " + e.codigo + " " + D.lineaDe(e) + " " + (e.voltaje_kv != null ? e.voltaje_kv + " kv " : "") + (e.kva || "") + " kva " + (e.clase === "linea" ? "linea estructura" : e.clase === "transformador" ? "transformador" : e.clase === "servicio" ? "servicio" : "equipo") + " " + (Number(e.fases) === 3 ? "trifasica" : Number(e.fases) === 1 ? "monofasica" : "")).includes(q));
         const act = c.estructuras.filter(e => e.activo !== false), sinMO = act.filter(e => e.mano_obra == null).length;
-        const barra = `<div class="pr-acc ct-barra">${sinMO || soloSinM ? `<button type="button" class="chip-b est ${soloSinM ? "ambar" : ""}" data-solo-sin aria-pressed="${soloSinM}">Solo sin mano de obra · ${sinMO}</button>` : ""}<span class="esp"></span>${tablaMO ? `<span class="guardado ${moPend.size ? "sin" : ""}" data-ct-est>${moPend.size ? `${moPend.size} ${moPend.size === 1 ? "cambio sin guardar" : "cambios sin guardar"}` : "Todo guardado"}</span><button class="s-btn suave-b" type="button" data-tabla-listo>Listo</button><button class="s-btn lleno" type="button" data-mo-guardar ${moPend.size ? "" : "disabled"}>${ico("check", 16)}Guardar mano de obra</button>` : edE ? `<button class="s-btn suave-b" type="button" data-tabla-mo>${ico("pen", 15)}Poner mano de obra en tabla</button>` : ""}</div>`;
+        const barra = `<div class="pr-acc ct-barra">${sinMO || soloSinM ? `<button type="button" class="chip-b est ${soloSinM ? "ambar" : ""}" data-solo-sin aria-pressed="${soloSinM}">Solo sin mano de obra · ${sinMO}</button>` : ""}<span class="esp"></span>${tablaMO ? `<span class="guardado ${moPend.size ? "sin" : ""}" data-ct-est>${moPend.size ? `${moPend.size} ${moPend.size === 1 ? "cambio sin guardar" : "cambios sin guardar"}` : "Todo guardado"}</span><button class="s-btn suave-b" type="button" data-tabla-listo>Listo</button><button class="s-btn lleno" type="button" data-mo-guardar ${moPend.size ? "" : "disabled"}>${ico("guardar", 16)}Guardar mano de obra</button>` : edE ? `<button class="s-btn suave-b" type="button" data-tabla-mo>${ico("pen", 15)}Poner mano de obra en tabla</button>` : ""}</div>`;
         const vis = act.filter(e => pasa(e) && (!soloSinM || e.mano_obra == null));
         if (tablaMO) {
           res.innerHTML = barra + (vis.length ? `<div class="pr-tabla ct-tabla">${vis.map(e => { const x = moPend.has(e.id) ? moPend.get(e.id) : montoTxt(e.mano_obra); return `<div class="ct-fila mo${moPend.has(e.id) ? " cambio" : ""}" data-ct="${e.id}"><span class="pr-nom"><b>${esc(e.nombre)}</b><small>${esc(e.codigo)} · ${cant(e.voltaje_kv)} kV · ${e.materiales.length} materiales</small></span><label class="f-campo"><span class="sr">Mano de obra de ${esc(e.nombre)}</span><span class="f-monto"><span>Q</span><input data-mo-v="${e.id}" inputmode="decimal" value="${esc(x)}" placeholder="0.00" autocomplete="off"></span></label></div>`; }).join("")}</div>` : `<div class="vacio chico"><p>${soloSinM ? "Todas tienen mano de obra." : `Nada con «${esc(busqueda)}».`}</p></div>`);
@@ -649,7 +669,7 @@
         const pasaM = m => enLinea(m) && (!q || normal(m.descripcion + " " + m.codigo + " " + (m.unidad || "") + " " + D.lineaDe(m)).includes(q));
         const act = c.materiales.filter(m => m.activo !== false), sinC = act.filter(m => m.costo == null).length;
         const l = act.filter(m => pasaM(m) && (!soloSinC || m.costo == null));
-        const barra = `<div class="pr-acc ct-barra">${verCosto && (sinC || soloSinC) ? `<button type="button" class="chip-b est ${soloSinC ? "ambar" : ""}" data-solo-sin aria-pressed="${soloSinC}">Solo sin costo · ${sinC}</button>` : ""}<span class="esp"></span>${tablaC ? `<span class="guardado ${costosPend.size ? "sin" : ""}" data-ct-est>${costosPend.size ? `${costosPend.size} ${costosPend.size === 1 ? "cambio sin guardar" : "cambios sin guardar"}` : "Todo guardado"}</span><button class="s-btn suave-b" type="button" data-tabla-listo>Listo</button><button class="s-btn lleno" type="button" data-ct-guardar ${costosPend.size ? "" : "disabled"}>${ico("check", 16)}Guardar costos</button>` : edM ? `${verCosto ? `<button class="s-btn suave-b" type="button" data-tabla-c>${ico("pen", 15)}Poner costos en tabla</button>` : ""}<button class="s-btn suave-b" type="button" data-excel-sub>${ico("download", 15)}Cargar desde Excel</button><button class="e-btn e-btn-salida chico-e" type="button" data-excel-baj>${ico("file", 15)}Lista en Excel</button>` : ""}</div>`;
+        const barra = `<div class="pr-acc ct-barra">${verCosto && (sinC || soloSinC) ? `<button type="button" class="chip-b est ${soloSinC ? "ambar" : ""}" data-solo-sin aria-pressed="${soloSinC}">Solo sin costo · ${sinC}</button>` : ""}<span class="esp"></span>${tablaC ? `<span class="guardado ${costosPend.size ? "sin" : ""}" data-ct-est>${costosPend.size ? `${costosPend.size} ${costosPend.size === 1 ? "cambio sin guardar" : "cambios sin guardar"}` : "Todo guardado"}</span><button class="s-btn suave-b" type="button" data-tabla-listo>Listo</button><button class="s-btn lleno" type="button" data-ct-guardar ${costosPend.size ? "" : "disabled"}>${ico("guardar", 16)}Guardar costos</button>` : edM ? `${verCosto ? `<button class="s-btn suave-b" type="button" data-tabla-c>${ico("pen", 15)}Poner costos en tabla</button>` : ""}<button class="s-btn suave-b" type="button" data-excel-sub>${ico("subir", 15)}Cargar desde Excel</button><button class="e-btn e-btn-salida chico-e" type="button" data-excel-baj>${ico("hoja", 15)}Lista en Excel</button>` : ""}</div>`;
         if (tablaC) {
           res.innerHTML = barra + `<datalist id="unidades-c">${UNIDADES.map(u => `<option value="${u}">`).join("")}</datalist>` + (l.length ? `<div class="pr-tabla ct-tabla">${l.map(m => { const x = costosPend.get(m.id) || {}; return `<div class="ct-fila${costosPend.has(m.id) ? " cambio" : ""}" data-ct="${m.id}"><span class="pr-nom"><b>${esc(m.descripcion)}</b><small>${esc(m.codigo)}</small></span><label class="f-campo"><span class="sr">Unidad de ${esc(m.descripcion)}</span><input data-ct-u="${m.id}" list="unidades-c" value="${esc(x.unidad ?? (m.unidad || ""))}" placeholder="unidad" autocomplete="off"></label><label class="f-campo"><span class="sr">Costo de ${esc(m.descripcion)}</span><span class="f-monto"><span>Q</span><input data-ct-c="${m.id}" inputmode="decimal" value="${esc(x.costo ?? montoTxt(m.costo))}" placeholder="0.00" autocomplete="off"></span></label></div>`; }).join("")}</div>` : `<div class="vacio chico"><p>${soloSinC ? "Todos tienen costo." : `Nada con «${esc(busqueda)}».`}</p></div>`);
           return;
@@ -777,7 +797,7 @@
     };
     const n = preciosPend.size;
     res.innerHTML = `<div class="pr-nota"><span>${ico("ojoNo", 15)}Solo lo ve gerencia. Cada material puede llevar su propio precio al cliente: un precio fijo o un % sobre el costo. Si lo deja en «Aumento de la cotización», usa el % que se ponga en cada cotización.</span></div>
-      <div class="pr-acc"><span class="grupo-t" style="margin:0">${l.length} ${l.length === 1 ? "material" : "materiales"} · ${c.materiales.filter(m => m.venta_modo).length} con precio propio</span><span class="esp"></span><span class="guardado ${n ? "sin" : ""}" data-pr-est>${n ? `${n} ${n === 1 ? "cambio sin guardar" : "cambios sin guardar"}` : "Todo guardado"}</span><button class="s-btn lleno" type="button" data-pr-guardar ${n ? "" : "disabled"}>${ico("check", 16)}Guardar precios</button></div>
+      <div class="pr-acc"><span class="grupo-t" style="margin:0">${l.length} ${l.length === 1 ? "material" : "materiales"} · ${c.materiales.filter(m => m.venta_modo).length} con precio propio</span><span class="esp"></span><span class="guardado ${n ? "sin" : ""}" data-pr-est>${n ? `${n} ${n === 1 ? "cambio sin guardar" : "cambios sin guardar"}` : "Todo guardado"}</span><button class="s-btn lleno" type="button" data-pr-guardar ${n ? "" : "disabled"}>${ico("guardar", 16)}Guardar precios</button></div>
       ${l.length ? `<div class="pr-tabla"><div class="pr-cab"><span>Material</span><span>Costo</span><span>Forma</span><span>Valor</span><span>Al cliente</span><span>Gana c/u</span></div>${l.map(fila).join("")}</div>` : `<div class="vacio"><h2>Nada con «${esc(busqueda)}»</h2><p>Pruebe con otra palabra o con el código.</p></div>`}`;
   }
 
@@ -1048,7 +1068,7 @@
     const kvs = [...new Set([13.2, 34.5, ...c.estructuras.filter(x => x.voltaje_kv != null).map(x => Number(x.voltaje_kv))])].sort((a, b) => a - b);
     modal({
       titulo: copia ? "Copia de estructura" : nuevo ? "Estructura nueva" : "Editar estructura",
-      extra: !nuevo ? `<button class="s-btn suave-b" type="button" data-archivar-x>${ico("box", 15)}${est.activo === false ? "Volver a activar" : "Archivar"}</button><button class="s-btn suave-b" type="button" data-duplicar>${ico("layers", 15)}Duplicar</button>` : "",
+      extra: !nuevo ? `<button class="s-btn suave-b" type="button" data-archivar-x>${ico("box", 15)}${est.activo === false ? "Volver a activar" : "Archivar"}</button><button class="s-btn suave-b" type="button" data-duplicar>${ico("copiar", 15)}Duplicar</button>` : "",
       cuerpo: `
         <div class="f-fila"><label class="f-campo">Código<input name="codigo" value="${esc(e0.codigo)}" autocomplete="off"></label>
         ${selLinea(e0.linea, c)}</div>
@@ -1157,7 +1177,7 @@
     pop.innerHTML = `
       <div class="pop-cab"><span class="av" style="cursor:default">${avatar(p)}</span><span><b>${esc(p.nombre)}</b><small>${esc(D.ROLES[p.rol] || p.rol)} · ${esc(sesion.correo)}</small></span></div>
       <div class="pop-sec"><small class="suave" style="font-size:12.5px;font-weight:600">Modo</small><div class="seg" role="group" aria-label="Modo de la pantalla">${[["oscuro", "Oscuro"], ["claro", "Claro"], ["auto", "Automático"]].map(([k, n]) => `<button type="button" data-modo="${k}" aria-pressed="${modo === k}">${n}</button>`).join("")}</div></div>
-      <div style="padding:6px 0 0"><a class="pop-item" href="#/perfil" data-a-empresa>${ico("pen", 18)}Mi perfil</a>${p.probando ? `<button class="pop-item" type="button" data-volver-rol>${ico("shield", 18)}Volver a gerencia</button>` : ""}${D.nube ? "" : `<button class="pop-item" type="button" data-borrar-prueba>${ico("trash", 18)}Borrar los datos de prueba</button>`}${D.appInstalada && !D.appInstalada() ? `<button class="pop-item" type="button" data-instalar>${ico("phone", 18)}Instalar en el teléfono</button>` : ""}<button class="pop-item peligro" type="button" data-salir>${ico("salir", 18)}Cerrar sesión</button></div>`;
+      <div style="padding:6px 0 0"><a class="pop-item" href="#/perfil" data-a-empresa>${ico("persona", 18)}Mi perfil</a>${p.probando ? `<button class="pop-item" type="button" data-volver-rol>${ico("atras", 18)}Volver a gerencia</button>` : ""}${D.nube ? "" : `<button class="pop-item" type="button" data-borrar-prueba>${ico("trash", 18)}Borrar los datos de prueba</button>`}${D.appInstalada && !D.appInstalada() ? `<button class="pop-item" type="button" data-instalar>${ico("phone", 18)}Instalar en el teléfono</button>` : ""}<button class="pop-item peligro" type="button" data-salir>${ico("salir", 18)}Cerrar sesión</button></div>`;
     document.body.appendChild(pop);
     const velo = document.createElement("div"); velo.className = "velo"; velo.style.background = "transparent"; velo.addEventListener("click", cerrarCapas);
     document.body.insertBefore(velo, pop);
@@ -1206,6 +1226,6 @@
     D.alCambiarSesion(ev => { if (ev === "SIGNED_OUT") { sesion = null; pintarEntrada(); } });
     if (sesion) arrancarApp(); else pintarEntrada();
   }
-  window.EMT_APP = { marcarInsignia, pintarAvatar, iniciales, $, $$, esc, ico, Q, cant, aviso, modal, cerrarCapas, numero, montoTxt, campoMonto, formatoAlSalir, ir, guardia, quieto, sostener, filtrar, normal, chipsASelect, ponerTema, temaActual, muestraTema, FAMILIAS_TEMA, sesion: () => sesion, recargarHoy: () => { const v = document.getElementById("vista"); return v && /^#\/hoy$|^#?\/?$/.test(location.hash) ? quieto(() => vHoy(v)) : null; } };
+  window.EMT_APP = { libre: () => !document.querySelector(".modal, .pop, .velo") && !(guardiaAct && !guardiaAct.limpio()), marcarInsignia, pintarAvatar, iniciales, $, $$, esc, ico, Q, cant, aviso, modal, cerrarCapas, numero, montoTxt, campoMonto, formatoAlSalir, ir, guardia, quieto, sostener, filtrar, normal, chipsASelect, ponerTema, temaActual, muestraTema, FAMILIAS_TEMA, sesion: () => sesion, recargarHoy: () => { const v = document.getElementById("vista"); return v && /^#\/hoy$|^#?\/?$/.test(location.hash) ? quieto(() => vHoy(v)) : null; } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar); else arrancar();
 })();

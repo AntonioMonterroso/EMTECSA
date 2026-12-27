@@ -30,7 +30,7 @@ window.EMT_PROGRAMACION = (() => {
     const pestG = v.querySelector(".pest-grupo");
     v.innerHTML = `<div class="cuerpo prog">
       <div class="cab-v"><div><h1 class="t">Programación</h1><p class="desc">Qué cuadrilla y qué vehículos van a cada obra, día por día. No deja poner el mismo recurso en dos obras a la vez.</p></div>${ed ? `<button class="s-btn suave-b" type="button" data-recursos>${ico("users", 15)}Cuadrillas y vehículos</button>` : ""}</div>
-      <div class="prog-nav"><button class="s-ib" type="button" aria-label="Semana anterior" data-sem="-7">${ico("chev", 16, 2.2)}</button><b>${esc(fDia(dias[0].f))} – ${esc(fDia(dias[5].f))}</b><button class="s-ib prog-sig" type="button" aria-label="Semana siguiente" data-sem="7">${ico("chev", 16, 2.2)}</button>${semana !== semanaActual() ? `<button class="s-btn suave-b chico" type="button" data-sem-hoy>Esta semana</button>` : ""}${ed && !prog.length && activos.length ? `<button class="s-btn suave-b chico" type="button" data-copiar>${ico("layers", 14)}Copiar la semana pasada</button>` : ""}</div>
+      <div class="prog-nav"><button class="s-ib" type="button" aria-label="Semana anterior" data-sem="-7">${ico("chev", 16, 2.2)}</button><b>${esc(fDia(dias[0].f))} – ${esc(fDia(dias[5].f))}</b><button class="s-ib prog-sig" type="button" aria-label="Semana siguiente" data-sem="7">${ico("chev", 16, 2.2)}</button>${semana !== semanaActual() ? `<button class="s-btn suave-b chico" type="button" data-sem-hoy>Esta semana</button>` : ""}${ed && !prog.length && activos.length ? `<button class="s-btn suave-b chico" type="button" data-copiar>${ico("copiar", 14)}Copiar la semana pasada</button>` : ""}</div>
       ${!activos.length ? `<div class="vacio"><span class="icono gris">${ico("users", 22)}</span><h2>Todavía no hay cuadrillas ni vehículos</h2><p>Agréguelos una vez y después se programan cada semana.</p>${ed ? `<button class="s-btn lleno" type="button" data-recursos>${ico("plus", 15)}Agregar cuadrillas y vehículos</button>` : ""}</div>` : `
       <div class="prog-grid" style="--dias:${dias.length}">
         <div class="prog-h"></div>${dias.map(d => `<div class="prog-h ${d.f === hoyISO() ? "hoy" : ""}"><b>${d.n}</b><small>${esc(fDia(d.f))}</small></div>`).join("")}
@@ -115,7 +115,7 @@ window.EMT_PROGRAMACION = (() => {
     const rp = Object.fromEntries(rec.map(r => [r.id, r]));
     const porDia = {}; prog.forEach(p => { (porDia[p.fecha] = porDia[p.fecha] || []).push(p); });
     const dia = f => deIso(f).toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short" });
-    box.innerHTML = `<div class="sub"><h2>Programado</h2><a class="s-btn suave-b" href="#/programacion">${ico("clock", 15)}Ver la agenda</a></div>
+    box.innerHTML = `<div class="sub"><h2>Programado</h2><a class="s-btn suave-b" href="#/programacion">${ico("calendario", 15)}Ver la agenda</a></div>
       <div class="lista sin-chip">${Object.keys(porDia).sort().map(f => `<div class="fila" style="cursor:default"><span class="icono ${f === desde ? "azul" : "gris"}">${ico("clock", 16)}</span><span><b>${esc(dia(f))}${f === desde ? " · hoy" : ""}</b><small>${porDia[f].map(p => `${esc(rp[p.recurso_id] ? rp[p.recurso_id].nombre : "Recurso")}${TURNO_C[p.turno] ? ` (${TURNO_C[p.turno].toLowerCase()})` : ""}`).join(" · ")}</small></span><span></span></div>`).join("")}</div>`;
   }
 

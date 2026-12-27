@@ -3,7 +3,7 @@ window.EMT_FINANZAS = (() => {
   const D = window.EMT_DATOS;
   const A = () => window.EMT_APP;
   const P = () => window.EMT_PERSONAL;
-  const ICONO_C = { banco: "building", caja: "wallet", efectivo: "wallet", tarjeta: "sheet" };
+  const ICONO_C = { banco: "banco", caja: "wallet", efectivo: "billete", tarjeta: "tarjeta" };
   const TIPOS_M = [["gasto", "Gasto"], ["ingreso", "Ingreso"], ["transferencia", "Pasar entre cuentas"]];
   const FILTROS = [["", "Todo"], ["gasto", "Gastos"], ["ingreso", "Ingresos"], ["transferencia", "Entre cuentas"]];
   const est = { empresa: { filtro: "", cuenta: "", mes: "", busca: "" }, personal: { filtro: "", cuenta: "", mes: "", busca: "", pest: "resumen" } };
@@ -21,10 +21,10 @@ window.EMT_FINANZAS = (() => {
     const p = A().sesion().perfil, per = ambito === "personal";
     if (ambito === "personal" ? !D.puede(p, "finanzasPersonales") : !D.puede(p, "verFinanzas")) { v.innerHTML = `<div class="vacio"><h2>Sin acceso</h2><p>${ambito === "personal" ? "Las finanzas personales son solo de gerencia." : "Las finanzas de la empresa las ven gerencia y administración."}</p><a class="s-btn suave-b" href="#/hoy">Regresar a Hoy</a></div>`; return; }
     const pg = v.querySelector(".pest-grupo");
-    const f = await D.finanzas(ambito);
-    if (per) [f.emp, f.notif] = await Promise.all([P().datosEmpresa(), window.EMT_PERFIL.estadoAvisos().catch(() => "no")]);
+    const E = window.EMT_ESTADOS;
+    const [f, x, emp, notif] = await Promise.all([D.finanzas(ambito), per && E ? D.finExtra(ambito) : null, per ? P().datosEmpresa() : null, per ? window.EMT_PERFIL.estadoAvisos().catch(() => "no") : null]);
+    if (per) { f.emp = emp; f.notif = notif; }
     f.socios = f.cuentas.filter(c => c.tipo === "socio"); const todasC = f.cuentas; f.cuentas = f.cuentas.filter(c => c.tipo !== "socio");
-    const E = window.EMT_ESTADOS, x = ambito === "personal" && E ? await D.finExtra(ambito) : null;
     if (x) f.proyectos = x.proyectos;
     const e = est[ambito];
     if (!e.mes) e.mes = hoy().slice(0, 7);
@@ -49,8 +49,8 @@ window.EMT_FINANZAS = (() => {
     const secWid = `
         <div class="widgets">
           <div class="w"><span class="w-cab"><span class="icono laton">${ico("wallet", 18)}</span></span><span class="l">Disponible</span><b>${esc(Q(disponible))}</b><small>${deuda < 0 ? `Tarjetas: debe ${esc(Q(-deuda))}` : `${activas.length} ${activas.length === 1 ? "cuenta" : "cuentas"}`}</small></div>
-          <div class="w"><span class="w-cab"><span class="icono verde">${ico("download", 18)}</span></span><span class="l">Entró en ${esc(mesTxt(mesV).split(" ")[0])}</span><b>${esc(Q(entro))}</b><small>${(n => n + (n === 1 ? " ingreso" : " ingresos"))(delMes.filter(m => suyo(m, "ingreso")).length)}</small></div>
-          <div class="w"><span class="w-cab"><span class="icono gris">${ico("arrowR", 18)}</span></span><span class="l">Salió en ${esc(mesTxt(mesV).split(" ")[0])}</span><b>${esc(Q(salio))}</b><small>${entro - salio >= 0 ? "Quedan " + esc(Q(entro - salio)) : "Faltan " + esc(Q(salio - entro))}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono verde">${ico("entra", 18)}</span></span><span class="l">Entró en ${esc(mesTxt(mesV).split(" ")[0])}</span><b>${esc(Q(entro))}</b><small>${(n => n + (n === 1 ? " ingreso" : " ingresos"))(delMes.filter(m => suyo(m, "ingreso")).length)}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono gris">${ico("sale", 18)}</span></span><span class="l">Salió en ${esc(mesTxt(mesV).split(" ")[0])}</span><b>${esc(Q(salio))}</b><small>${entro - salio >= 0 ? "Quedan " + esc(Q(entro - salio)) : "Faltan " + esc(Q(salio - entro))}</small></div>
         </div>`;
     const secCuentas = `
         <section class="caja"><div class="caja-cab"><h2>Cuentas</h2><button class="s-btn suave-b" type="button" data-nueva-cuenta>${ico("plus", 15)}Agregar cuenta</button></div>
@@ -79,7 +79,7 @@ window.EMT_FINANZAS = (() => {
     } : null;
     v.innerHTML = `
       <div class="cuerpo">
-        <div class="cab-v"><div><h1 class="t">${titulo}</h1><p class="desc">${ambito === "personal" ? "Sus cuentas, ingresos y gastos personales. Solo usted los ve: ni el resto del equipo ni la empresa." : "Las cuentas de ENVOLT con su saldo, y cada ingreso y gasto con su categoría. Lo ven gerencia y administración."}</p></div><div class="fila-b">${D.puede(p, "finanzasPersonales") ? `<button class="s-btn suave-b" type="button" data-retiro>${ico("layers", 15)}Sacar para mí</button>` : ""}${activas.length ? `<button class="s-btn lleno" type="button" data-nuevo-mov>${ico("plus", 16)}Registrar movimiento</button>` : ""}</div></div>
+        <div class="cab-v"><div><h1 class="t">${titulo}</h1><p class="desc">${ambito === "personal" ? "Sus cuentas, ingresos y gastos personales. Solo usted los ve: ni el resto del equipo ni la empresa." : "Las cuentas de ENVOLT con su saldo, y cada ingreso y gasto con su categoría. Lo ven gerencia y administración."}</p></div><div class="fila-b">${D.puede(p, "finanzasPersonales") ? `<button class="s-btn suave-b" type="button" data-retiro>${ico("billete", 15)}Sacar para mí</button>` : ""}${activas.length ? `<button class="s-btn lleno" type="button" data-nuevo-mov>${ico("plus", 16)}Registrar movimiento</button>` : ""}</div></div>
         ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: lo que anote se queda en esta computadora.</span></div>`}
         ${per ? P().pestanas(e.pest, f, x) + tabs[e.pest]() : `${secWid}
         ${pintarPorPagar(f, ambito)}
@@ -104,7 +104,7 @@ window.EMT_FINANZAS = (() => {
         const titulo2 = m.descripcion || (m.tipo === "transferencia" ? `A ${dest ? dest.nombre : "otra cuenta"}` : cat ? cat.nombre : "Sin descripción");
         const sub = m.tipo === "transferencia" ? `${c.nombre || ""} → ${dest ? dest.nombre : ""}` : [m.empresa ? "De la empresa" : prsId[m.prestamo_id] || "", cat && m.descripcion ? cat.nombre : "", pryId[m.proyecto_id], c.nombre, m.referencia].filter(Boolean).join(" · ");
         const signo = m.tipo === "ingreso" ? "+" : m.tipo === "gasto" ? "−" : "";
-        return `<div class="fila con-lapiz fin-mov ${m.anulado ? "anulado" : ""}" style="cursor:default"><span class="icono ${m.tipo === "ingreso" ? "verde" : m.tipo === "gasto" ? "gris" : "azul"} chico">${ico(m.tipo === "ingreso" ? "download" : m.tipo === "gasto" ? "arrowR" : "layers", 15)}</span><span><b>${esc(titulo2)}</b><small>${esc(sub)}${m.foto ? " · con recibo" : ""}${ORIGEN[m.origen] ? " · " + ORIGEN[m.origen] : ""}${m.anulado ? " · anulado: " + esc(m.motivo_anulado || "") : ""}</small></span><span class="der"><b class="e-cifra ${m.tipo === "ingreso" ? "fin-mas" : ""}">${signo}${esc(dinero(m.monto, c.moneda))}</b></span><button class="s-ib" type="button" aria-label="Abrir ${esc(titulo2)}" data-ed-mov="${m.id}">${ico("pen", 15)}</button></div>`;
+        return `<div class="fila con-lapiz fin-mov ${m.anulado ? "anulado" : ""}" style="cursor:default"><span class="icono ${m.tipo === "ingreso" ? "verde" : m.tipo === "gasto" ? "gris" : "azul"} chico">${ico(cat && m.tipo !== "transferencia" ? EMT_ICONOS.de(cat.nombre, "gasto") : m.tipo === "ingreso" ? "entra" : m.tipo === "gasto" ? "sale" : "mover", 15)}</span><span><b>${esc(titulo2)}</b><small>${esc(sub)}${m.foto ? " · con recibo" : ""}${ORIGEN[m.origen] ? " · " + ORIGEN[m.origen] : ""}${m.anulado ? " · anulado: " + esc(m.motivo_anulado || "") : ""}</small></span><span class="der"><b class="e-cifra ${m.tipo === "ingreso" ? "fin-mas" : ""}">${signo}${esc(dinero(m.monto, c.moneda))}</b></span><button class="s-ib" type="button" aria-label="Abrir ${esc(titulo2)}" data-ed-mov="${m.id}">${ico("pen", 15)}</button></div>`;
       }).join("")}</div>`).join("");
     };
     pintarMovs();
@@ -183,7 +183,7 @@ window.EMT_FINANZAS = (() => {
     const cats = tp => f.categorias.filter(c => c.tipo === tp && (c.activo !== false || (m0 && c.id === m0.categoria_id)));
     const m = modal({
       titulo: m0 ? (m0.anulado ? "Movimiento anulado" : "Movimiento") : "Registrar movimiento", guardarTxt: solo ? "Cerrar" : "Guardar",
-      extra: m0 && (!solo || ((ret || m0.origen === "prestamo") && !m0.anulado)) ? `<button class="s-btn suave-b" type="button" data-anular>${ico("trash", 15)}Anular</button>` : "",
+      extra: m0 && (!solo || ((ret || m0.origen === "prestamo") && !m0.anulado)) ? `<button class="s-btn suave-b" type="button" data-anular>${ico("deshacer", 15)}Anular</button>` : "",
       cuerpo: `<fieldset class="bloq" ${solo ? "disabled" : ""} style="border:0;padding:0;margin:0;display:grid;gap:14px">
         <div class="seg ancho" role="group" aria-label="Tipo de movimiento">${TIPOS_M.map(([k, n]) => `<button type="button" data-tm="${k}" aria-pressed="${tipo === k}">${n}</button>`).join("")}</div>
         <div class="f-fila">${campoMonto("monto", "Monto", m0 ? m0.monto : pre && pre.monto || null)}<label class="f-campo">Fecha<input type="date" name="fecha" value="${esc(m0 ? m0.fecha : hoy())}" max="${hoy()}"></label></div>
@@ -312,7 +312,7 @@ window.EMT_FINANZAS = (() => {
     const { modal, esc, campoMonto, formatoAlSalir, numero, cerrarCapas, aviso, ico } = A();
     modal({
       titulo: m0 ? "Editar meta" : "Meta nueva",
-      extra: m0 ? `<button class="s-btn suave-b" type="button" data-arch-meta>${ico("box", 15)}Archivar</button>` : "",
+      extra: m0 ? `<button class="s-btn suave-b" type="button" data-arch-meta>${ico("archivo", 15)}Archivar</button>` : "",
       cuerpo: `<label class="f-campo">Para qué<input name="nombre" value="${esc(m0 ? m0.nombre : "")}" placeholder="Ej. Fondo de emergencia" autocomplete="off"></label>
         <div class="f-fila">${campoMonto("objetivo", "Cuánto quiere juntar", m0 ? m0.objetivo : null)}<label class="f-campo">Para cuándo <small class="suave">opcional</small><input type="date" name="para" value="${esc(m0 && m0.para || "")}"></label></div>
         ${m0 ? "" : campoMonto("ya", "Ya tiene ahorrado", null, "Opcional.")}`,
@@ -407,7 +407,7 @@ window.EMT_FINANZAS = (() => {
     const mm = modal({
       titulo: `Cuadrar ${c.nombre}`, guardarTxt: "Guardar el cuadre",
       cuerpo: `<div class="f-fila"><label class="f-campo">Mes<input type="month" name="mes" value="${mes}" max="${hoy().slice(0, 7)}"></label><label class="f-campo">Saldo del banco al fin del mes<span class="f-monto"><span>Q</span><input name="saldo_banco" inputmode="decimal" value="${esc(c.cuadre && c.cuadre.mes === mes ? montoTxt(c.cuadre.saldo_banco) : "")}" placeholder="Del estado de cuenta" autocomplete="off"></span></label></div>
-        <div class="fila-b"><label class="s-btn suave-b chico">${ico("download", 14)}Subir estado de cuenta (Excel o CSV)<input type="file" accept=".xlsx,.csv,text/csv" hidden data-banco-arch></label><button class="s-btn suave-b chico" type="button" data-marcar-todo>Marcar todo</button></div>
+        <div class="fila-b"><label class="s-btn suave-b chico">${ico("subir", 14)}Subir estado de cuenta (Excel o CSV)<input type="file" accept=".xlsx,.csv,text/csv" hidden data-banco-arch></label><button class="s-btn suave-b chico" type="button" data-marcar-todo>Marcar todo</button></div>
         <div data-cuadre-res></div><div data-cuadre-l></div><div data-cuadre-banco></div>`,
       alAbrir: (fm, m2) => {
         const pintar = () => {
@@ -518,7 +518,7 @@ window.EMT_FINANZAS = (() => {
         <div class="f-fila">${campoMonto("monto", "Monto pagado", c.monto)}<label class="f-campo">Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}"></label></div>
         <label class="f-campo">Sale de la cuenta<select name="cuenta">${cuentas.map(x => `<option value="${x.id}" ${x.id === c.cuenta_id ? "selected" : ""}>${esc(x.nombre)}${x.moneda === "USD" ? " (US$)" : ""}</option>`).join("")}</select></label>
         <label class="f-campo">Referencia<input name="ref" autocomplete="off" placeholder="No. de boleta, cheque o transferencia"></label>
-        <div class="f-campo"><span>Recibo <small class="suave">opcional</small></span><div class="ficha-fila"><span data-foto-est><small>Sin recibo</small></span><span class="acc"><label class="s-btn suave-b chico">${ico("plus", 14)}Foto<input type="file" accept="image/*,application/pdf" hidden data-foto></label></span></div></div>`,
+        <div class="f-campo"><span>Recibo <small class="suave">opcional</small></span><div class="ficha-fila"><span data-foto-est><small>Sin recibo</small></span><span class="acc"><label class="s-btn suave-b chico">${ico("foto", 14)}Foto<input type="file" accept="image/*,application/pdf" hidden data-foto></label></span></div></div>`,
       alAbrir: fm => { formatoAlSalir(fm); fm.addEventListener("change", ev => { if (ev.target.matches("[data-foto]") && ev.target.files[0]) { archivo = ev.target.files[0]; fm.querySelector("[data-foto-est]").innerHTML = `${ico("file", 15)}<b>${esc(archivo.name)}</b>`; } }); },
       alGuardar: async fm => { await D.pagarCompromiso(ambito, c, { monto: numero(fm.monto.value), fecha: fm.fecha.value, cuenta_id: fm.cuenta.value, referencia: fm.ref.value }, archivo); cerrarCapas(); aviso(c.tipo === "fijo" ? "Pago anotado. El próximo ya quedó en su fecha." : "Pago anotado."); await recargar(); }
     });
@@ -534,7 +534,7 @@ window.EMT_FINANZAS = (() => {
     const cuentas = f.cuentas.filter(x => x.activo !== false || x.id === c.cuenta_id);
     modal({
       titulo: c0 ? "Editar pago" : "Agregar a Por pagar",
-      extra: c0 ? `<button class="s-btn suave-b" type="button" data-pp-fin>${ico("box", 15)}Ya no se paga</button>` : "",
+      extra: c0 ? `<button class="s-btn suave-b" type="button" data-pp-fin>${ico("no", 15)}Ya no se paga</button>` : "",
       cuerpo: `<div class="seg ancho" role="group" aria-label="Cada cuánto">${[["fijo", "Se repite"], ["unico", "Una sola vez"]].map(([k, n]) => `<button type="button" data-ppt="${k}" aria-pressed="${tipo === k}">${n}</button>`).join("")}</div>
         <label class="f-campo">Qué se paga<input name="nombre" value="${esc(c.nombre || "")}" placeholder="${ambito === "personal" ? "Ej. Colegio de los niños" : "Ej. Alquiler de la bodega"}" autocomplete="off"></label>
         <label class="f-campo">A quién<input name="a_quien" list="pp-provs" value="${esc(c.a_quien || "")}" autocomplete="off"></label>${provs.length ? `<datalist id="pp-provs">${provs.map(p => `<option value="${esc(p.nombre)}">`).join("")}</datalist>` : ""}

@@ -80,14 +80,24 @@
     return l.map(x => ({ ...x, cliente: x.clientes, etapas: x.obra_etapas || [], avance: avance(x.obra_etapas), etapa_actual: siguiente(x.obra_etapas) }));
   }
 
-  async function obra(id) {
-    if (!nube) { const x = leer().obras.find(z => z.id === id); return x ? JSON.parse(JSON.stringify(x)) : null; }
-    const x = await ok(await sb.from("obras").select("*, obra_etapas (*), obra_bitacora (*), obra_previstos (*), obra_movimientos (*), obra_tramites (*)").eq("id", id).maybeSingle(), "No se pudo leer la obra.");
-    if (!x) return null;
+  function armarObra(x) {
     const n = v => v == null ? v : Number(v);
     const r = { ...x, etapas: x.obra_etapas.sort((a, b) => a.orden - b.orden), bitacora: x.obra_bitacora, previstos: x.obra_previstos.map(p => ({ ...p, cantidad: n(p.cantidad) })), movimientos: x.obra_movimientos.map(m => ({ ...m, cantidad: n(m.cantidad) })), tramites: x.obra_tramites };
     ["obra_etapas", "obra_bitacora", "obra_previstos", "obra_movimientos", "obra_tramites"].forEach(k => delete r[k]);
     return r;
+  }
+  async function obrasEnteras() {
+    if (!nube) return null;
+    const r = await sb.from("obras").select("*, obra_etapas (*), obra_bitacora (*), obra_previstos (*), obra_movimientos (*), obra_tramites (*), obra_compras (id)").order("numero", { ascending: false });
+    if (r.error || !r.data) return null;
+    return r.data.map(({ obra_compras, ...x }) => ({ o: armarObra(x), conCompras: !Array.isArray(obra_compras) || obra_compras.length > 0 }));
+  }
+
+  async function obra(id) {
+    if (!nube) { const x = leer().obras.find(z => z.id === id); return x ? JSON.parse(JSON.stringify(x)) : null; }
+    const x = await ok(await sb.from("obras").select("*, obra_etapas (*), obra_bitacora (*), obra_previstos (*), obra_movimientos (*), obra_tramites (*)").eq("id", id).maybeSingle(), "No se pudo leer la obra.");
+    if (!x) return null;
+    return armarObra(x);
   }
 
   async function obraDeCotizacion(cotId) {
@@ -243,5 +253,5 @@
     await ok(await sb.from(T[tabla]).delete().eq("id", id), "No se pudo quitar.");
   }
 
-  Object.assign(D, { habilesEntre, armarFechas, armarCronograma, moverSiguientes, estadoEtapa, sumarHabiles, ESTADOS_OBRA, PASOS, ESTADOS_TRAMITE, plantillas, guardarPlantillas, obras, obra, obraDeCotizacion, crearObra, guardarObra, guardarEtapa, guardarBitacora, quitarFoto, fotoUrl, registrarMovimientos, guardarMovimiento, guardarTramite, quitarObraItem });
+  Object.assign(D, { habilesEntre, armarFechas, armarCronograma, moverSiguientes, estadoEtapa, sumarHabiles, ESTADOS_OBRA, PASOS, ESTADOS_TRAMITE, plantillas, guardarPlantillas, obras, obrasEnteras, obra, obraDeCotizacion, crearObra, guardarObra, guardarEtapa, guardarBitacora, quitarFoto, fotoUrl, registrarMovimientos, guardarMovimiento, guardarTramite, quitarObraItem });
 })();

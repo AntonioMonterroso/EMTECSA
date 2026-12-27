@@ -5,7 +5,15 @@ window.EMT_DATOS = (() => {
   const DEV = (() => { try { return JSON.parse(sessionStorage.getItem(CLAVE_DEV)); } catch (e) { return null; } })();
   const conectado = !!(CFG.url && CFG.llave && window.supabase);
   const nube = conectado && !DEV;
-  const cliente = () => window.supabase.createClient(CFG.url, CFG.llave, { auth: { persistSession: true, autoRefreshToken: true } });
+  const alEscribir = [];
+  const SOLO_LEE = /\/rest\/v1\/rpc\/(privado_|precios_venta|cotizacion_bajo_minimo|expandir_mapa|anotar_error)/;
+  const pedir = async (u, o) => {
+    const dir = typeof u === "string" ? u : (u && u.url) || "", met = ((o && o.method) || (u && u.method) || "GET").toUpperCase();
+    const cambia = met !== "GET" && met !== "HEAD" && dir.includes("/rest/v1/") && !SOLO_LEE.test(dir);
+    if (!cambia) return fetch(u, o);
+    try { return await fetch(u, o); } finally { alEscribir.forEach(f => f()); }
+  };
+  const cliente = () => window.supabase.createClient(CFG.url, CFG.llave, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: pedir } });
   const sb = nube ? cliente() : null;
   const sbErrores = sb || (DEV && conectado ? cliente() : null);
   const CLAVE_PRUEBA = "emtecsa.sistema.prueba";
@@ -98,14 +106,19 @@ window.EMT_DATOS = (() => {
     const { data } = await sb.auth.getSession();
     const u = data.session && data.session.user;
     if (!u) return null;
-    const { data: perfil, error } = await sb.from("perfiles").select("id, nombre, rol, modo, tema, activo, aprobado, telefono, puesto, foto").eq("id", u.id).maybeSingle();
+    const [{ data: perfil, error }] = await Promise.all([sb.from("perfiles").select("id, nombre, rol, modo, tema, activo, aprobado, telefono, puesto, foto").eq("id", u.id).maybeSingle(), cargarPermisos()]);
     if (error && !navigator.onLine) { try { const g = JSON.parse(localStorage.getItem("emtecsa.sistema.perfil")); if (g && g.id === u.id) return { correo: u.email, perfil: g }; } catch (e) {} }
     if (!error && perfil && !perfil.activo && !perfil.aprobado) { await sb.auth.signOut(); throw new Error("Su cuenta está esperando que gerencia la apruebe. Le avisarán cuando ya pueda entrar."); }
     if (error || !perfil || !perfil.activo) { await sb.auth.signOut(); throw new Error("Su usuario no tiene acceso. Pídale a gerencia que lo active."); }
     if (perfil.rol === "desarrollo") { try { sessionStorage.setItem(CLAVE_DEV, JSON.stringify({ id: perfil.id, nombre: perfil.nombre, correo: u.email, modo: perfil.modo, tema: perfil.tema })); } catch (e) {} location.reload(); return new Promise(() => {}); }
-    await cargarPermisos();
     try { localStorage.setItem("emtecsa.sistema.perfil", JSON.stringify(perfil)); } catch (e) {}
     return { correo: u.email, perfil };
+  }
+
+  async function miId() {
+    if (!nube) return null;
+    const { data } = await sb.auth.getSession();
+    return data.session && data.session.user ? data.session.user.id : undefined;
   }
 
   async function entrar(correo, clave) {
@@ -322,5 +335,5 @@ window.EMT_DATOS = (() => {
 
   function alCambiarSesion(fn) { if (nube) sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" || ev === "PASSWORD_RECOVERY") fn(ev); }); }
 
-  return { PANTALLAS, ROL_COLOR, ROL_DESC, lineaDe, nube, sb, sbErrores, DEV: !!DEV, conectado, ROLES, PERMISOS, CLAVE_EQUIPO, puede, cargarPermisos, registrarse, sesion, entrar, entrarPrueba, salir, recuperar, guardarModo, guardarTema, temasOcultos, guardarTemasOcultos, guardarMiPerfil, miFirma, guardarFirma, cambiarClave, catalogo, guardarMaterial, guardarEstructura, activarCatalogo, guardarManoObra, siguienteCodigo, cambiosLocales, alCambiarSesion };
+  return { miId, alEscribir, PANTALLAS, ROL_COLOR, ROL_DESC, lineaDe, nube, sb, sbErrores, DEV: !!DEV, conectado, ROLES, PERMISOS, CLAVE_EQUIPO, puede, cargarPermisos, registrarse, sesion, entrar, entrarPrueba, salir, recuperar, guardarModo, guardarTema, temasOcultos, guardarTemasOcultos, guardarMiPerfil, miFirma, guardarFirma, cambiarClave, catalogo, guardarMaterial, guardarEstructura, activarCatalogo, guardarManoObra, siguienteCodigo, cambiosLocales, alCambiarSesion };
 })();

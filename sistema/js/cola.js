@@ -151,7 +151,20 @@
   }
 
   if ("serviceWorker" in navigator && /^(https:|http:\/\/(localhost|127\.0\.0\.1))/.test(location.href)) {
-    addEventListener("load", () => { navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => {}); });
+    const habia = !!navigator.serviceWorker.controller, inicio = Date.now();
+    let tocado = false, nueva = false;
+    ["pointerdown", "keydown"].forEach(t => addEventListener(t, () => { tocado = true; }, { once: true, capture: true }));
+    const libre = () => !(A() && A().libre && !A().libre()) && !pendientes.length && !subiendo;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!habia || nueva) return;
+      nueva = true;
+      if (!tocado && Date.now() - inicio < 20000 && libre()) location.reload();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { if (nueva && libre()) location.reload(); }
+      else navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+    });
+    addEventListener("load", () => { navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {}); });
   }
 
   Object.assign(D, { subirPendientes: subir, pedirInstalar, appInstalada: yaInstalada });

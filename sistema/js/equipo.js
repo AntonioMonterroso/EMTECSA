@@ -83,7 +83,7 @@ window.EMT_EQUIPO = (() => {
         <div class="eq-rcs" role="group" aria-label="Rol">${["gerencia", ...roles].map(tarjeta).join("")}</div>
         <p class="eq-cuenta"><b>${esc(D.ROLES[rolSel])}</b> puede ${n} de ${D.ACCIONES_EQ.flatMap(([, l]) => l).length} cosas.${D.nube ? "" : ` <button class="s-link" type="button" data-ver-como="${rolSel}">Ver el sistema como ${esc(D.ROLES[rolSel])}</button>`}</p>
         ${D.ACCIONES_EQ.map(([g, l]) => `<section class="caja eq-grupo"><h2>${esc(g)}</h2>${l.map(([k, nombre]) => `<label class="sw-fila"><span>${esc(nombre)}<small>${esc(ef[k].length ? "Pueden: Gerencia, " + ef[k].map(r => D.ROLES[r]).join(", ") : "Solo gerencia")}</small></span><input type="checkbox" class="sw" data-perm="${k}" ${ef[k].includes(rolSel) ? "checked" : ""}></label>`).join("")}</section>`).join("")}
-        <div class="fila-b"><button class="s-btn suave-b" type="button" data-fabrica>${ico("layers", 15)}Dejar como venía</button></div>`;
+        <div class="fila-b"><button class="s-btn suave-b" type="button" data-fabrica>${ico("deshacer", 15)}Dejar como venía</button></div>`;
     };
     pintar();
     box.onchange = async e => {

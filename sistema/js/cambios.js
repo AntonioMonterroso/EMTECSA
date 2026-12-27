@@ -200,7 +200,7 @@ window.EMT_CAMBIOS = (() => {
     modal({
       titulo: "Orden de cambio lista para el cliente", guardarTxt: "Listo", soloUno: true,
       cuerpo: `<p class="suave" style="font-size:15px">Ya aparece en el enlace del cliente. Mándele el aviso para que la revise y la firme.</p>
-        <div class="fila-b">${dst.tel ? `<a class="s-btn suave-b" href="${esc(`https://wa.me/${dst.tel}?text=${encodeURIComponent(txt)}`)}" target="_blank" rel="noopener">${ico("chat", 15)}WhatsApp</a>` : ""}<button class="s-btn suave-b" type="button" data-copiar>${ico("link", 15)}Copiar el mensaje</button></div>`,
+        <div class="fila-b">${dst.tel ? `<a class="s-btn suave-b" href="${esc(`https://wa.me/${dst.tel}?text=${encodeURIComponent(txt)}`)}" target="_blank" rel="noopener">${ico("chat", 15)}WhatsApp</a>` : ""}<button class="s-btn suave-b" type="button" data-copiar>${ico("copiar", 15)}Copiar el mensaje</button></div>`,
       alAbrir: (f, mm) => mm.addEventListener("click", async ev => { if (!ev.target.closest("[data-copiar]")) return; try { await navigator.clipboard.writeText(txt); aviso("Mensaje copiado."); } catch (er) { aviso("No se pudo copiar.", "mal"); } }),
       alGuardar: async () => cerrarCapas()
     });

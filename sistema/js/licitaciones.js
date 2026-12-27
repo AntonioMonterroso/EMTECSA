@@ -146,10 +146,10 @@ window.EMT_LICITACIONES = (() => {
       <div class="cab-v"><div><h1 class="t">${esc(x.titulo)}</h1><p class="desc">${esc(x.entidad)}${x.nog ? ` · NOG ${esc(x.nog)}` : ""} · ${esc(D.MODALIDADES_LIC[x.modalidad])}</p></div>
         <div class="fila-b">${principal ? `<button class="s-btn lleno" type="button" data-lf="${principal[0]}">${ico(principal[2], 16)}${principal[1]}</button>` : ""}<button class="s-ib" type="button" aria-label="Cambiar la licitación" data-lf="editar">${ico("pen", 16)}</button></div></div>
       <p class="est-estado"><span class="chip ${CHIP[x.estado]}">${esc(D.ESTADOS_LIC[x.estado])}</span><span class="suave">${esc(x.responsable_nombre || "Nadie la lleva todavía")}</span></p>
-      <div class="fila-b lic-acc">${x.nog ? `<a class="s-btn suave-b chico" href="${esc(guate(x.nog))}" target="_blank" rel="noopener">${ico("link", 14)}Ver en Guatecompras</a>` : ""}
+      <div class="fila-b lic-acc">${x.nog ? `<a class="s-btn suave-b chico" href="${esc(guate(x.nog))}" target="_blank" rel="noopener">${ico("abrir", 14)}Ver en Guatecompras</a>` : ""}
         ${cotId ? `<a class="s-btn suave-b chico" href="#/cotizaciones/${cotId}">${ico("file", 14)}Abrir la oferta económica</a>` : activa && op ? `<button class="s-btn suave-b chico" type="button" data-lf="cotizar">${ico("file", 14)}Armar la oferta económica</button>` : ""}
         ${op ? `<a class="s-btn suave-b chico" href="#/oportunidades" data-lf-op>${ico("chart", 14)}Oportunidad: ${esc(D.ETAPAS_OP[op.etapa].n)}</a>` : ""}
-        ${!activa ? `<button class="s-btn suave-b chico" type="button" data-lf="reabrir">${ico("clock", 14)}Volver a abrir</button>` : ""}</div>
+        ${!activa ? `<button class="s-btn suave-b chico" type="button" data-lf="reabrir">${ico("refrescar", 14)}Volver a abrir</button>` : ""}</div>
       <div class="lic-grid">
         <section class="caja"><div class="caja-cab"><h2>Montos</h2></div><div class="vm-prev">
           <div><span>Monto base</span><b class="nw">${x.monto_base != null ? esc(Q(x.monto_base)) : "—"}</b></div>
@@ -166,7 +166,7 @@ window.EMT_LICITACIONES = (() => {
           <label class="lic-chk"><input type="checkbox" data-pap="${i}" ${z.listo ? "checked" : ""}><span><b>${esc(z.nombre)}</b>${e && (e.k === "vencido" || e.k === "falta") ? `<small class="${e.k === "vencido" ? "falta" : ""}">${esc(e.k === "falta" ? "Sin archivo guardado" : e.n)}${d.vence ? " (" + esc(fCorta(d.vence)) + ")" : ""}</small>` : d ? `<small>De los papeles de la empresa</small>` : ""}</span></label>
           <span class="der">${d && d.archivo ? `<button class="s-ib" type="button" aria-label="Ver ${esc(z.nombre)}" data-pap-ver="${d.id}">${ico("eye", 15)}</button>` : ""}<button class="s-ib" type="button" aria-label="Quitar ${esc(z.nombre)} de esta licitación" data-pap-q="${i}">${ico("pen", 15)}</button></span></div>`; }).join("")}</div>
         <form class="lic-add" data-pap-add><label class="f-campo"><span class="sr">Otro papel que piden</span><input name="nuevo" autocomplete="off" placeholder="Otro papel que piden las bases"></label><button class="s-btn suave-b" type="submit">${ico("plus", 15)}Agregar</button></form></section>
-      <section class="caja"><div class="caja-cab"><h2>Archivos</h2><label class="s-btn suave-b chico vis-subir">${ico("plus", 14)}Subir archivo<input type="file" data-arch-in hidden></label></div>
+      <section class="caja"><div class="caja-cab"><h2>Archivos</h2><label class="s-btn suave-b chico vis-subir">${ico("subir", 14)}Subir archivo<input type="file" data-arch-in hidden></label></div>
         ${(x.archivos || []).length ? `<div class="lista">${x.archivos.map(a => `<div class="fila lic-doc"><span class="icono gris">${ico("file", 18)}</span><span><b>${esc(a.nombre)}</b><small>${esc(a.tipo)} · ${esc(fCorta(a.fecha))}</small></span><span class="der"><button class="s-ib" type="button" aria-label="Ver ${esc(a.nombre)}" data-arch-ver="${esc(a.ref)}">${ico("eye", 15)}</button><button class="s-ib" type="button" aria-label="Opciones de ${esc(a.nombre)}" data-arch-q="${esc(a.ref)}">${ico("pen", 15)}</button></span></div>`).join("")}</div>` : `<p class="suave" style="margin:0;font-size:14px">Suba las bases, las aclaraciones y la oferta que se entregó.</p>`}</section>
       ${x.notas ? `<p class="suave" style="font-size:14px">${esc(x.notas)}</p>` : ""}
     </div>`;

@@ -38,7 +38,7 @@
     const o = base && base.o || await D.obra(obraId);
     if (!o) return null;
     const cat0 = base && base.cat || await D.catalogo();
-    const [cot, jor, comp, r, emp] = await Promise.all([o.cotizacion_id ? D.cotizacion(o.cotizacion_id) : null, base && base.jor ? base.jor.filter(x => x.obra_id === obraId) : jornadas(obraId), D.filasCompras ? D.filasCompras(obraId).catch(() => []) : [], base && base.r || D.resumenCobros().catch(() => null), base && base.emp || D.empresa()]);
+    const [cot, jor, comp, r, emp] = await Promise.all([o.cotizacion_id ? D.cotizacion(o.cotizacion_id) : null, base && base.jor ? base.jor.filter(x => x.obra_id === obraId) : jornadas(obraId), base && base.sinCompras ? [] : D.filasCompras ? D.filasCompras(obraId).catch(() => []) : [], base && base.r || D.resumenCobros().catch(() => null), base && base.emp || D.empresa()]);
     const cat = cot ? await D.catalogoParaCotizacion(cat0, cot.id) : cat0;
     const k = cot ? D.calcularCotizacion(cot, cat) : null;
     const porMat = Object.fromEntries(cat.materiales.map(m => [m.id, m]));
@@ -79,9 +79,11 @@
   }
 
   async function resumenCostos() {
-    const [obras, cat, jor, r, emp] = await Promise.all([D.obras(), D.catalogo(), jornadas(null), D.resumenCobros().catch(() => null), D.empresa()]);
+    const [enteras, cat, jor, r, emp] = await Promise.all([D.obrasEnteras ? D.obrasEnteras().catch(() => null) : null, D.catalogo(), jornadas(null), D.resumenCobros().catch(() => null), D.empresa()]);
     const l = [];
-    const res = await Promise.all(obras.map(async ob => { const o = await D.obra(ob.id); return o ? costosObra(ob.id, { o, cat, jor, r, emp }) : null; }));
+    const res = await Promise.all(enteras
+      ? enteras.map(({ o, conCompras }) => costosObra(o.id, { o, cat, jor, r, emp, sinCompras: !conCompras }))
+      : (await D.obras()).map(async ob => { const o = await D.obra(ob.id); return o ? costosObra(ob.id, { o, cat, jor, r, emp }) : null; }));
     res.forEach(c => { if (c) l.push(c); });
     return l;
   }

@@ -106,9 +106,9 @@ window.EMT_OPORTUNIDADES = (() => {
     const l = (t2, v2) => `<div><span>${t2}</span><b>${v2}</b></div>`;
     const extras = [`<button class="s-btn suave-b" type="button" data-ov="editar">${ico("pen", 15)}Cambiar</button>`];
     if (tel) extras.push(`<a class="s-btn suave-b" href="https://wa.me/${tel.length === 8 ? "502" + tel : tel}" target="_blank" rel="noopener">${ico("chat", 15)}WhatsApp</a>`);
-    if (abierta && window.EMT_VISITAS) extras.push(`<button class="s-btn suave-b" type="button" data-ov="visita">${ico("map", 15)}Agendar visita</button>`);
-    if (abierta) extras.push(`<button class="s-btn suave-b" type="button" data-ov="ganada">${ico("check", 15)}Ganada</button><button class="s-btn suave-b" type="button" data-ov="perdida">${ico("x", 15)}Perdida</button>`);
-    else extras.push(`<button class="s-btn suave-b" type="button" data-ov="reabrir">${ico("clock", 15)}Volver a abrir</button>`);
+    if (abierta && window.EMT_VISITAS) extras.push(`<button class="s-btn suave-b" type="button" data-ov="visita">${ico("calendario", 15)}Agendar visita</button>`);
+    if (abierta) extras.push(`<button class="s-btn suave-b" type="button" data-ov="ganada">${ico("check", 15)}Ganada</button><button class="s-btn suave-b" type="button" data-ov="perdida">${ico("no", 15)}Perdida</button>`);
+    else extras.push(`<button class="s-btn suave-b" type="button" data-ov="reabrir">${ico("refrescar", 15)}Volver a abrir</button>`);
     const principal = x.cotizacion_id ? "Abrir la cotización" : abierta ? "Cotizar" : "Listo";
     const m = modal({
       titulo: x.titulo, guardarTxt: principal, extra: extras.join(""), soloUno: true,

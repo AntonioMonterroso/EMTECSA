@@ -82,7 +82,7 @@ window.EMT_DEV = (() => {
           <div class="ancho2"><small>Versiones</small><span>${lista(x.versiones)}</span></div>
           ${x.en ? `<div class="ancho2"><small>${x.pend ? "Se había resuelto" : "Resuelto"}</small><span>${esc(new Date(x.en).toLocaleDateString("es-GT"))}${x.por ? " · " + esc(x.por) : ""}${x.nota ? " · " + esc(x.nota) : ""}</span></div>` : ""}
         </div>
-        <button class="s-btn lleno ancho-b" type="button" data-dev-copiar>${A().ico("file", 16)}Copiar el reporte</button>
+        <button class="s-btn lleno ancho-b" type="button" data-dev-copiar>${A().ico("copiar", 16)}Copiar el reporte</button>
         ${x.pila ? `<details class="dev-pila"><summary>Ver dónde falló en el código</summary><pre>${esc(x.pila)}</pre></details>` : ""}
         ${x.pend ? `<label class="f-campo">Qué se arregló<textarea name="nota" rows="2" placeholder="Se corrigió la lectura de…"></textarea></label>` : ""}`,
       alGuardar: async f => {

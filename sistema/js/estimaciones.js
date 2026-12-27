@@ -19,7 +19,7 @@ window.EMT_ESTIMACIONES = (() => {
     }
     if (!x.cfg) {
       box.innerHTML = edC ? `<div class="sub"><h2>Estimaciones de avance</h2></div>
-        <div class="vacio chico est-vacio"><p>Para obras que se cobran según lo avanzado. Cada estimación descuenta su parte del anticipo y la garantía retenida, y el cliente la aprueba con su firma en su enlace.</p><button class="s-btn suave-b" type="button" data-est-activar>${ico("chart", 15)}Cobrar por estimaciones</button></div>` : "";
+        <div class="vacio chico est-vacio"><p>Para obras que se cobran según lo avanzado. Cada estimación descuenta su parte del anticipo y la garantía retenida, y el cliente la aprueba con su firma en su enlace.</p><button class="s-btn suave-b" type="button" data-est-activar>${ico("dinero", 15)}Cobrar por estimaciones</button></div>` : "";
       box.onclick = e => { if (e.target.closest("[data-est-activar]")) configurar(o, x, ctx); };
       return;
     }
@@ -34,7 +34,7 @@ window.EMT_ESTIMACIONES = (() => {
       return `<div class="fila cobro est-f${e.estado === "anulada" ? " est-anulada" : ""}" data-est-ver="${e.id}"><span class="icono ${e.estado === "aprobada" ? "verde" : e.estado === "enviada" ? "azul" : "gris"}">${ico(e.estado === "aprobada" ? "check" : e.estado === "enviada" ? "send" : "file", 18)}</span><span><b>Estimación ${esc(e.correlativo)} · <span class="nw">${esc(e.numero)}</span></b><small>${esc(fCorta(e.fecha))} · avance ${esc(pctTxt(e.pct_acum))}${p && p.saldo > 0 && p.vence ? " · vence " + esc(fCorta(p.vence)) : ""}</small></span><span class="der"><b class="e-cifra">${esc(Q(e.neto))}</b><small>${chip}</small></span>${cobrar ? `<button class="s-btn suave-b chico" type="button" data-est-cobrar="${p.id}">Cobrar</button>` : `<button class="s-ib" type="button" aria-label="Abrir la ${esc(nombreEst(e))}" data-est-ver="${e.id}">${ico("pen", 15)}</button>`}</div>`;
     };
     const filaGar = gar ? `<div class="fila cobro"><span class="icono ${gar.saldo <= 0 ? "verde" : "laton"}">${ico("shield", 18)}</span><span><b>Devolución de garantía retenida</b><small>${gar.saldo > 0 ? "en Por cobrar" : "cobrada"}</small></span><span class="der"><b class="e-cifra">${esc(Q(gar.monto))}</b><small>${gar.saldo <= 0 ? '<span class="chip verde">Pagada</span>' : '<span class="chip ambar">Por cobrar</span>'}</small></span>${edC && gar.saldo > 0 ? `<button class="s-btn suave-b chico" type="button" data-est-cobrar="${gar.id}">Cobrar</button>` : "<span></span>"}</div>` : "";
-    const principal = x.pendiente ? "" : puedeGar ? `<button class="s-btn suave-b" type="button" data-est-gar>${ico("shield", 15)}Cobrar la garantía retenida</button>` : edC && x.pctAcum < 100 ? `<button class="s-btn suave-b" type="button" data-est-nueva>${ico("plus", 15)}Nueva estimación</button>` : "";
+    const principal = x.pendiente ? "" : puedeGar ? `<button class="s-btn suave-b" type="button" data-est-gar>${ico("dinero", 15)}Cobrar la garantía retenida</button>` : edC && x.pctAcum < 100 ? `<button class="s-btn suave-b" type="button" data-est-nueva>${ico("plus", 15)}Nueva estimación</button>` : "";
     box.innerHTML = `
       <div class="sub"><h2>Estimaciones de avance</h2><span class="fila-b est-acc">${principal}${edC && !x.vigentes.length ? `<button class="s-ib" type="button" aria-label="Cambiar cómo se cobra por estimaciones" data-est-cfg>${ico("pen", 15)}</button>` : ""}</span></div>
       <div class="datos-cli est-res-o">
@@ -205,7 +205,7 @@ window.EMT_ESTIMACIONES = (() => {
     modal({
       titulo: "Estimación lista para el cliente", guardarTxt: "Listo", soloUno: true,
       cuerpo: `<p class="suave" style="font-size:15px">Ya aparece en el enlace del cliente. Mándele el aviso para que la revise y la firme.</p>
-        <div class="fila-b">${dst.tel ? `<a class="s-btn suave-b" href="${esc(`https://wa.me/${dst.tel}?text=${encodeURIComponent(txt)}`)}" target="_blank" rel="noopener">${ico("chat", 15)}WhatsApp</a>` : ""}<button class="s-btn suave-b" type="button" data-copiar>${ico("link", 15)}Copiar el mensaje</button></div>`,
+        <div class="fila-b">${dst.tel ? `<a class="s-btn suave-b" href="${esc(`https://wa.me/${dst.tel}?text=${encodeURIComponent(txt)}`)}" target="_blank" rel="noopener">${ico("chat", 15)}WhatsApp</a>` : ""}<button class="s-btn suave-b" type="button" data-copiar>${ico("copiar", 15)}Copiar el mensaje</button></div>`,
       alAbrir: (f, mm) => mm.addEventListener("click", async ev => { if (!ev.target.closest("[data-copiar]")) return; try { await navigator.clipboard.writeText(txt); aviso("Mensaje copiado."); } catch (er) { aviso("No se pudo copiar.", "mal"); } }),
       alGuardar: async () => cerrarCapas()
     });

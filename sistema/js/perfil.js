@@ -117,7 +117,7 @@ window.EMT_PERFIL = (() => {
           <label class="f-campo">Puesto<input data-pf="puesto" value="${esc(p.puesto || "")}" maxlength="60" placeholder="Jefe de obra"></label></div>
           <div class="f-fila"><div class="f-campo"><span>Correo</span><p class="pf-fijo">${esc(s.correo)}</p><small>Para entrar al sistema. Lo cambia gerencia.</small></div>
           <div class="f-campo"><span>Rol</span><p class="pf-fijo">${esc(D.ROLES[p.rol] || p.rol)}</p><small>Lo asigna gerencia.</small></div></div>
-          <div class="fila-b"><button class="s-btn lleno" type="button" data-pf-guardar>${ico("check", 16)}Guardar</button><span class="guardado" data-pf-est>Todo guardado</span></div>
+          <div class="fila-b"><button class="s-btn lleno" type="button" data-pf-guardar>${ico("guardar", 16)}Guardar</button><span class="guardado" data-pf-est>Todo guardado</span></div>
         </section>
         <section class="caja">
           <div class="sub" style="margin:0"><h2>Color del sistema</h2><span class="suave" data-tema-res></span></div>
@@ -149,7 +149,7 @@ window.EMT_PERFIL = (() => {
       const st = await estadoAvisos().catch(() => "no");
       const T = { activo: ["Activados", "Le llegan avisos aunque el sistema esté cerrado."], apagado: ["Apagados", "Actívelos para enterarse al momento de pedidos, comprobantes y lo que el cliente haga en su enlace."], bloqueado: ["Bloqueados", "El navegador tiene bloqueados los avisos de esta página. Permítalos en sus ajustes y vuelva aquí."], instalar: ["Falta instalar", "En iPhone los avisos llegan solo con la app instalada: Compartir › Agregar a pantalla de inicio. Luego ábrala desde el ícono."], no: ["No disponibles", D.nube || D.sbErrores ? "Este navegador no recibe avisos. Pruebe con Chrome o Safari actualizados." : "Los avisos funcionan con la base de ENVOLT conectada."] }[st];
       res.textContent = T[0];
-      box.innerHTML = `<p class="suave" style="margin:0;font-size:13.5px">${esc(T[1])}</p><div class="fila-b">${st === "apagado" ? `<button class="s-btn lleno" type="button" data-av-on>${ico("check", 15)}Activar avisos</button>` : st === "activo" ? `<button class="s-btn suave-b" type="button" data-av-prueba>Mandar un aviso de prueba</button><button class="s-btn suave-b" type="button" data-av-off>Apagar en este teléfono</button>` : st === "instalar" && D.pedirInstalar ? `<button class="s-btn suave-b" type="button" data-av-inst>Cómo instalar</button>` : ""}</div>`;
+      box.innerHTML = `<p class="suave" style="margin:0;font-size:13.5px">${esc(T[1])}</p><div class="fila-b">${st === "apagado" ? `<button class="s-btn lleno" type="button" data-av-on>${ico("campana", 15)}Activar avisos</button>` : st === "activo" ? `<button class="s-btn suave-b" type="button" data-av-prueba>Mandar un aviso de prueba</button><button class="s-btn suave-b" type="button" data-av-off>Apagar en este teléfono</button>` : st === "instalar" && D.pedirInstalar ? `<button class="s-btn suave-b" type="button" data-av-inst>Cómo instalar</button>` : ""}</div>`;
     };
     pintarAvisos();
     v.addEventListener("click", async ev => {

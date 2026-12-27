@@ -26,8 +26,8 @@
       return lista.map(u => ({ ...u, yo: u.id === "prueba" }));
     }
     const r = await sb.from("perfiles").select("id, nombre, correo, rol, activo, aprobado, creado").order("creado");
-    const me = (await sb.auth.getUser()).data.user;
-    return (await ok(r, "No se pudo leer el equipo.")).map(u => ({ ...u, yo: me && u.id === me.id }));
+    const mio = await D.miId();
+    return (await ok(r, "No se pudo leer el equipo.")).map(u => ({ ...u, yo: !!mio && u.id === mio }));
   }
 
   async function guardarUsuario(u) {

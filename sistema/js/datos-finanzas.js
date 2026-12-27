@@ -136,19 +136,20 @@
   }
 
   async function finanzas(ambito) {
-    let cuentas, categorias, movimientos, cambio, compromisos, presupuestos, metas, prestamos, reglas = [];
+    let cuentas, categorias, movimientos, cambio, compromisos, presupuestos, metas, prestamos, reglas = [], socio = null;
     if (!nube) {
       let d = leer();
       if (!delAmbito(d.categorias, ambito).length) { await sembrar(ambito); d = leer(); }
       cuentas = delAmbito(d.cuentas, ambito); categorias = delAmbito(d.categorias, ambito); movimientos = delAmbito(d.movimientos, ambito); cambio = Number(d.cambio) || 7.75; compromisos = delAmbito(d.compromisos, ambito); presupuestos = delAmbito(d.presupuestos, ambito); metas = delAmbito(d.metas, ambito); prestamos = delAmbito(d.prestamos, ambito); reglas = delAmbito(d.reglas, ambito);
     } else {
-      const uid = (await sb.auth.getUser()).data.user?.id;
+      const uid = await D.miId();
       const filtro = q => ambito === "personal" ? q.eq("ambito", "personal").eq("dueno", uid) : q.eq("ambito", "empresa");
-      let cat = await ok(await filtro(sb.from("fin_categorias").select("*")).order("orden"), "No se pudieron leer las categorías.");
-      if (!cat.length) { await sembrar(ambito); cat = await ok(await filtro(sb.from("fin_categorias").select("*")).order("orden"), "No se pudieron leer las categorías."); }
-      const [cu, mv, aj, cm, pr, mt, pt, rg] = await Promise.all([
-        ok(await filtro(sb.from("fin_cuentas").select("*")).order("orden").order("id"), "No se pudieron leer las cuentas."),
-        ok(await filtro(sb.from("fin_movimientos").select("*")).order("fecha", { ascending: false }).order("id", { ascending: false }).limit(5000), "No se pudieron leer los movimientos."),
+      const leerCat = () => filtro(sb.from("fin_categorias").select("*")).order("orden").then(r => ok(r, "No se pudieron leer las categorías."));
+      const [cat0, soc, cu, mv, aj, cm, pr, mt, pt, rg] = await Promise.all([
+        leerCat(),
+        ambito === "personal" ? socioMio() : null,
+        filtro(sb.from("fin_cuentas").select("*")).order("orden").order("id").then(r => ok(r, "No se pudieron leer las cuentas.")),
+        filtro(sb.from("fin_movimientos").select("*")).order("fecha", { ascending: false }).order("id", { ascending: false }).limit(5000).then(r => ok(r, "No se pudieron leer los movimientos.")),
         sb.from("ajustes").select("valor").eq("clave", "tipo_cambio").maybeSingle(),
         filtro(sb.from("fin_compromisos").select("*")).order("proximo"),
         filtro(sb.from("fin_presupuestos").select("*")),
@@ -156,6 +157,9 @@
         filtro(sb.from("fin_prestamos").select("*")).order("id"),
         ambito === "personal" ? filtro(sb.from("fin_reglas").select("*")).order("id") : { data: [] }
       ]);
+      let cat = cat0;
+      if (!cat.length) { await sembrar(ambito); cat = await leerCat(); }
+      socio = soc;
       reglas = rg.error ? [] : rg.data;
       presupuestos = pr.error ? [] : pr.data; metas = mt.error ? [] : mt.data; prestamos = pt.error ? [] : pt.data;
       cuentas = cu; categorias = cat; movimientos = mv; cambio = Number(aj.data && aj.data.valor && aj.data.valor.usd) || 7.75; compromisos = cm.error ? [] : cm.data;
@@ -175,7 +179,7 @@
       const rg = m.cuenta === "gasto" && reglas.length ? reglaDe([m.descripcion, textoBanco(m)], reglas, "gasto") : null;
       m.regla_id = rg ? rg.id : null;
     });
-    const conEmpresa = ambito === "personal" ? cuentaConEmpresa(movimientos, monDe, cambio, fechaO(((await socioMio()) || {}).deuda_desde)) : null;
+    const conEmpresa = ambito === "personal" ? cuentaConEmpresa(movimientos, monDe, cambio, fechaO(((nube ? socio : await socioMio()) || {}).deuda_desde)) : null;
     return { reglas, conEmpresa, prestamos, presupuestos, metas, compromisos, cuentas, categorias: categorias.sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, "es")), movimientos, cambio };
   }
 
@@ -562,7 +566,7 @@
     if (!ambs.length) return [];
     let l;
     if (!nube) l = ambs.flatMap(a => delAmbito(leer().compromisos, a));
-    else { const uid = (await sb.auth.getUser()).data.user?.id; const r = await sb.from("fin_compromisos").select("*").eq("activo", true).lte("proximo", siguiente(hoy(), "bimestral")); l = r.error ? [] : r.data.filter(c => ambs.includes(c.ambito) && (c.ambito === "empresa" || c.dueno === uid)); }
+    else { const uid = await D.miId(); const r = await sb.from("fin_compromisos").select("*").eq("activo", true).lte("proximo", siguiente(hoy(), "bimestral")); l = r.error ? [] : r.data.filter(c => ambs.includes(c.ambito) && (c.ambito === "empresa" || c.dueno === uid)); }
     const h = hoy();
     return l.filter(c => c.activo !== false).filter(c => { const lim = new Date(Date.UTC(...c.proximo.split("-").map((n, i) => i === 1 ? n - 1 : Number(n)))); lim.setUTCDate(lim.getUTCDate() - (Number(c.aviso_dias) || 0)); return lim.toISOString().slice(0, 10) <= h; }).map(c => ({ ...c, monto: c.monto == null ? null : Number(c.monto), vencido: c.proximo < h }));
   }
@@ -571,7 +575,7 @@
     const p = yo();
     if (!p || (ambito === "personal" ? !D.puede(p, "finanzasPersonales") : !D.puede(p, "verFinanzas"))) return [];
     if (!nube) return delAmbito(leer().cuentas, ambito).filter(c => c.activo !== false && c.tipo !== "socio");
-    const uid = (await sb.auth.getUser()).data.user?.id;
+    const uid = await D.miId();
     let q = sb.from("fin_cuentas").select("id, nombre, tipo, moneda, activo, ambito, dueno").eq("ambito", ambito).eq("activo", true).neq("tipo", "socio");
     if (ambito === "personal") q = q.eq("dueno", uid);
     const r = await q.order("orden").order("id");
@@ -582,7 +586,7 @@
     if (!nombre) return null;
     let l;
     if (!nube) l = delAmbito(leer().categorias, ambito);
-    else { const uid = (await sb.auth.getUser()).data.user?.id; let q = sb.from("fin_categorias").select("id, nombre, tipo").eq("ambito", ambito); if (ambito === "personal") q = q.eq("dueno", uid); const r = await q; l = r.error ? [] : r.data; }
+    else { const uid = await D.miId(); let q = sb.from("fin_categorias").select("id, nombre, tipo").eq("ambito", ambito); if (ambito === "personal") q = q.eq("dueno", uid); const r = await q; l = r.error ? [] : r.data; }
     const x = l.find(c => c.tipo === tipo && c.nombre.toLowerCase() === nombre.toLowerCase());
     return x ? x.id : null;
   }
@@ -611,7 +615,7 @@
   }
 
 
-  const uidActual = async () => nube ? (await sb.auth.getUser()).data.user?.id : yoId();
+  const uidActual = async () => nube ? await D.miId() : yoId();
   const filtroA = (q, ambito, uid) => ambito === "personal" ? q.eq("ambito", "personal").eq("dueno", uid) : q.eq("ambito", "empresa");
   const COLS_ESTADO = "id, ambito, dueno, cuenta_id, mes, desde, hasta, archivo, nombre_archivo, banco, saldo_anterior, saldo_final, datos, pendientes, total, subido";
   const numE = e => ({ ...e, saldo_anterior: e.saldo_anterior == null ? null : Number(e.saldo_anterior), saldo_final: e.saldo_final == null ? null : Number(e.saldo_final), datos: e.datos || {} });

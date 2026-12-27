@@ -101,7 +101,7 @@ window.EMT_EMPRESA = (() => {
           </div></details>
           <details class="caja plegable"><summary><span class="pl-t"><h2>Checklists de cada obra</h2><span class="suave">Cada obra nueva los trae</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo" data-ck-pl></div></details>
         </fieldset>
-        ${puede ? `<div class="fila-b guardar-emp"><button class="s-btn lleno" type="button" data-guardar-emp>${ico("check", 16)}Guardar</button><span class="guardado" data-est-emp style="margin:0;align-self:center">Todo guardado</span></div>` : ""}
+        ${puede ? `<div class="fila-b guardar-emp"><button class="s-btn lleno" type="button" data-guardar-emp>${ico("guardar", 16)}Guardar</button><span class="guardado" data-est-emp style="margin:0;align-self:center">Todo guardado</span></div>` : ""}
       </div>`;
     v.querySelector("[data-compartir-emp]").addEventListener("click", async ev => {
       if (sucio) { A().aviso("Primero guarde los cambios para que salgan en lo que comparte.", "mal"); return; }
@@ -267,7 +267,7 @@ window.EMT_EMPRESA = (() => {
       caja.innerHTML = `${D.CONTRATOS_EN_REVISION ? `<div class="nota-local">${ico("shield", 18)}<span style="display:block">Los contratos están en revisión legal. El texto solo se puede ver hasta cargar el nuevo.</span></div>` : ""}<div class="seg ancho" role="group" aria-label="Qué contrato"><button type="button" data-tipo-pl="formal" aria-pressed="${tipoPl === "formal"}">Formal · 6 hojas</button><button type="button" data-tipo-pl="informal" aria-pressed="${tipoPl === "informal"}">Informal · 2 hojas</button></div>
         <p class="suave" style="margin:0;font-size:13.5px">Cada obra llena sola lo que va entre llaves: ${D.CAMPOS_CONTRATO.map(k => `<code>{${esc(k)}}</code>`).join(" ")}. Conviene que lo revise su abogado.</p>
         <label class="f-campo"><span class="sr">Texto del contrato</span><textarea data-contrato-txt rows="16" class="contrato-t" ${puede && !D.CONTRATOS_EN_REVISION ? "" : "readonly"}>${esc(txt)}</textarea></label>
-        ${puede && !D.CONTRATOS_EN_REVISION ? `<div class="fila-b"><button class="s-btn suave-b" type="button" data-contrato-base>Volver al texto base</button><button class="s-btn lleno" type="button" data-contrato-guardar>${ico("check", 15)}Guardar el contrato</button></div>` : ""}`;
+        ${puede && !D.CONTRATOS_EN_REVISION ? `<div class="fila-b"><button class="s-btn suave-b" type="button" data-contrato-base>Volver al texto base</button><button class="s-btn lleno" type="button" data-contrato-guardar>${ico("guardar", 15)}Guardar el contrato</button></div>` : ""}`;
       caja.onclick = async ev => {
         const tp = ev.target.closest("[data-tipo-pl]"); if (tp) { if (tp.dataset.tipoPl !== tipoPl) { tipoPl = tp.dataset.tipoPl; await A().quieto(pintarContrato); } return; }
         if (ev.target.closest("[data-contrato-base]")) { caja.querySelector("[data-contrato-txt]").value = D.PLANTILLAS_CONTRATO[tipoPl]; A().aviso("Se puso el texto base. Toque «Guardar el contrato» para quedarse con él."); return; }

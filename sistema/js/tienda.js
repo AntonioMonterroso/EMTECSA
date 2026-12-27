@@ -91,10 +91,10 @@ window.EMT_TIENDA = (() => {
     if (puede && p.estado === "cotizacion" && p.cotizacion_id) accion.push(`<button class="s-btn lleno" type="button" data-precio>${ico("send", 16)}Enviar el precio al cliente</button>`);
     if (puede && p.estado === "en-marcha") accion.push(`<button class="s-btn lleno" type="button" data-entregado>${ico("check", 16)}Marcar entregado</button>`);
     if (p.pagoId && D.puede(perfil, "verCobros")) accion.push(`<button class="s-btn suave-b" type="button" data-recibo>${ico("eye", 15)}Ver el recibo</button>`);
-    if (puede && p.estado === "comprobante-recibido") accion.push(`<button class="s-btn lleno" type="button" data-confirmar>${ico("check", 16)}Confirmar pago y arrancar</button>`, `<button class="s-btn suave-b" type="button" data-rechazar>${ico("bell", 15)}Pedir otro comprobante</button>`);
+    if (puede && p.estado === "comprobante-recibido") accion.push(`<button class="s-btn lleno" type="button" data-confirmar>${ico("check", 16)}Confirmar pago y arrancar</button>`, `<button class="s-btn suave-b" type="button" data-rechazar>${ico("mensaje", 15)}Pedir otro comprobante</button>`);
     if (cotizar && (p.estado === "cotizacion" || p.items.some(i => i.precio == null) || p.cotizacion_id)) accion.push(p.cotizacion_id ? `<a class="s-btn suave-b" href="#/cotizaciones/${p.cotizacion_id}">${ico("file", 15)}Ver la cotización</a>` : `<button class="s-btn ${p.estado === "cotizacion" ? "lleno" : "suave-b"}" type="button" data-cotizar>${ico("file", 15)}Hacer la cotización</button>`);
     const faltaComprar = porComprar(p);
-    if (wa) accion.push(`<a class="s-btn suave-b" href="https://wa.me/${wa}?text=${encodeURIComponent(`Hola, le escribimos de ENVOLT por su pedido ${p.id}.`)}" target="_blank" rel="noopener">${ico("send", 15)}WhatsApp</a>`);
+    if (wa) accion.push(`<a class="s-btn suave-b" href="https://wa.me/${wa}?text=${encodeURIComponent(`Hola, le escribimos de ENVOLT por su pedido ${p.id}.`)}" target="_blank" rel="noopener">${ico("mensaje", 15)}WhatsApp</a>`);
     v.innerHTML = `
       <div class="cuerpo">
         <a class="volver" href="#/tienda">${ico("chev", 16, 2.2)}Tienda</a>
