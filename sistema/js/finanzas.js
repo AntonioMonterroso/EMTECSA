@@ -46,12 +46,14 @@ window.EMT_FINANZAS = (() => {
       const n = sum(m => m.tipo === "gasto" && cu(m)) + sum(m => m.tipo === "transferencia" && m.cuenta_id === c.id) - sum(m => m.tipo === "ingreso" && cu(m)) - sum(m => m.tipo === "transferencia" && m.cuenta_destino_id === c.id);
       return `<div class="fila fin-socio" style="cursor:default"><span class="icono mezcla">${ico("persona", 18)}</span><span><b>${esc(c.nombre)}</b><small>De la empresa entró ${esc(Q(sum(m => m.tipo === "ingreso")))} · gastó ${esc(Q(sum(m => m.tipo === "gasto")))}</small></span><span class="der">${Math.abs(n) < 0.005 ? "" : `<b class="e-cifra">${esc(Q(Math.abs(n)))}</b><small>${n > 0 ? "le debe la empresa" : "le debe a la empresa"}</small>`}</span></div>`;
     };
+    const wMes = `<div class="w"><span class="w-cab"><span class="icono verde">${ico("entra", 18)}</span></span><span class="l">Entró en ${esc(mesTxt(mesV).split(" ")[0])}</span><b>${esc(Q(entro))}</b><small>${(n => n + (n === 1 ? " ingreso" : " ingresos"))(delMes.filter(m => suyo(m, "ingreso")).length)}</small></div>
+          <div class="w"><span class="w-cab"><span class="icono gris">${ico("sale", 18)}</span></span><span class="l">Salió en ${esc(mesTxt(mesV).split(" ")[0])}</span><b>${esc(Q(salio))}</b><small>${entro - salio >= 0 ? "Quedan " + esc(Q(entro - salio)) : "Faltan " + esc(Q(salio - entro))}</small></div>`;
     const secWid = `
         <div class="widgets">
           <div class="w"><span class="w-cab"><span class="icono laton">${ico("wallet", 18)}</span></span><span class="l">Disponible</span><b>${esc(Q(disponible))}</b><small>${deuda < 0 ? `Tarjetas: debe ${esc(Q(-deuda))}` : `${activas.length} ${activas.length === 1 ? "cuenta" : "cuentas"}`}</small></div>
-          <div class="w"><span class="w-cab"><span class="icono verde">${ico("entra", 18)}</span></span><span class="l">Entró en ${esc(mesTxt(mesV).split(" ")[0])}</span><b>${esc(Q(entro))}</b><small>${(n => n + (n === 1 ? " ingreso" : " ingresos"))(delMes.filter(m => suyo(m, "ingreso")).length)}</small></div>
-          <div class="w"><span class="w-cab"><span class="icono gris">${ico("sale", 18)}</span></span><span class="l">Salió en ${esc(mesTxt(mesV).split(" ")[0])}</span><b>${esc(Q(salio))}</b><small>${entro - salio >= 0 ? "Quedan " + esc(Q(entro - salio)) : "Faltan " + esc(Q(salio - entro))}</small></div>
+          ${wMes}
         </div>`;
+    const secMes = activas.length ? `<div class="widgets ag-mes">${wMes}</div>` : "";
     const secCuentas = `
         <section class="caja"><div class="caja-cab"><h2>Cuentas</h2><button class="s-btn suave-b" type="button" data-nueva-cuenta>${ico("plus", 15)}Agregar cuenta</button></div>
           ${activas.length ? `<div class="lista">${activas.map(filaCuenta).join("")}</div>` : `<div class="vacio chico"><p>${ambito === "personal" ? "Agregue sus cuentas: banco, efectivo y tarjetas." : "Agregue las cuentas de la empresa: bancos, caja chica y tarjetas."} Cada una con lo que tiene hoy.</p></div>`}
@@ -72,7 +74,7 @@ window.EMT_FINANZAS = (() => {
           ${["gasto", "ingreso"].map(tp => `<div class="fin-cats"><div class="caja-cab"><h3>${tp === "gasto" ? "De gastos" : "De ingresos"}</h3><button class="s-btn suave-b chico" type="button" data-nueva-cat="${tp}">${ico("plus", 14)}Agregar</button></div><div class="lista">${f.categorias.filter(c => c.tipo === tp).map(c => `<div class="fila con-lapiz ${c.activo === false ? "anulado" : ""}" style="cursor:default"><span><b>${esc(c.nombre)}</b>${c.activo === false ? "<small>Archivada</small>" : ""}</span><span></span><button class="s-ib" type="button" aria-label="Editar ${esc(c.nombre)}" data-ed-cat="${c.id}">${ico("pen", 15)}</button></div>`).join("")}</div></div>`).join("")}
         </div></details>`;
     const tabs = per ? {
-      resumen: () => P().loQueToca(f, x) + secWid + E.seccionTarjetas(f, x) + secCuentas + pintarPorPagar(f, ambito, true) + pintarMetas(f) + E.seccionProyectos(f, x),
+      resumen: () => P().resumen(f, x) + secMes + E.seccionTarjetas(f, x) + secCuentas + pintarPorPagar(f, ambito, true) + pintarMetas(f) + E.seccionProyectos(f, x),
       movimientos: () => E.seccionEstados(f, x) + secMovs + pintarCuadreYReportes(f, ambito) + secCats,
       limites: () => P().limites(f, e.mes),
       prestamos: () => P().prestamos(f, ambito)

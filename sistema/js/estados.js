@@ -693,5 +693,5 @@ window.EMT_ESTADOS = (() => {
     return false;
   }
 
-  return { seccionEstados, seccionTarjetas, seccionProyectos, clic, cambio, pagarTarjeta, abrir };
+  return { ultimoEstado, seccionEstados, seccionTarjetas, seccionProyectos, clic, cambio, pagarTarjeta, abrir };
 })();
