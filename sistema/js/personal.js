@@ -19,7 +19,7 @@ window.EMT_PERSONAL = (() => {
 
   function pestanas(act, f, x) {
     const { esc, ico } = A(), mes = hoy().slice(0, 7);
-    const pend = x ? x.estados.reduce((a, e) => a + (e.pendientes || 0), 0) : 0, z = medir(f, mes), pas = z.l.filter(l => l.est === "pasa").length, pr = prestVivos(f);
+    const pend = (x ? x.estados.reduce((a, e) => a + (e.pendientes || 0), 0) : 0) + sinCat(f, mes).length, z = medir(f, mes), pas = z.l.filter(l => l.est === "pasa").length, pr = prestVivos(f);
     const venc = pr.filter(p => { const c = f.compromisos.find(q => q.id === p.compromiso_id && q.activo !== false), d = c ? c.proximo : p.proxima; return d && faltanDias(d) < 0; }).length;
     const delMes = f.movimientos.filter(m => !m.anulado && String(m.fecha).slice(0, 7) === mes).length;
     const P = {
@@ -143,6 +143,113 @@ window.EMT_PERSONAL = (() => {
     c.querySelector("[data-ag-rango]").hidden = !!d; c.querySelector('[data-ag-dia=""]').hidden = !d;
     c.querySelector("[data-ag-filas]").innerHTML = filasAgenda(agenda(f, x), d);
     if (foco) c.querySelector(".ag-dias button").focus({ preventScroll: true });
+  }
+
+  const FILTROS_MV = [["", "Todo"], ["gasto", "Gastos"], ["ingreso", "Ingresos"], ["transferencia", "Entre cuentas"], ["emp", "De la empresa"], ["sincat", "Sin categoría"]];
+  const ORIGEN_MV = { retiro: "sacado de la empresa", estado: "del estado de cuenta" };
+  const DIAS_MV = 7, FIJOS_MV = ["pago", "gasto_obra", "socio", "prestamo", "retiro"];
+  const mv = { salta: new Set(), ult: null };
+  const mayus = t => t.replace(/^./, c => c.toUpperCase());
+  const faltaCat = m => !!m.cuenta && !m.categoria_id && !m.empresa && !m.prestamo_id && !FIJOS_MV.includes(m.origen);
+  const sinCat = (f, mes) => f.movimientos.filter(m => faltaCat(m) && String(m.fecha).slice(0, 7) === mes).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id);
+  const dineroMv = (n, moneda) => moneda === "USD" ? "US$ " + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : A().Q(n);
+  const signoMv = m => m.tipo === "ingreso" ? "+" : m.tipo === "gasto" ? "−" : "";
+
+  function catsPara(m, f) {
+    const L = window.EMT_LECTOR, llave = z => L ? L.comercio(D.finTextoBanco(z) || z.descripcion || "") : D.finPlano(z.descripcion || ""), k = llave(m), corte = mesMas(hoy().slice(0, 7), -3), usos = {};
+    const vivas = f.categorias.filter(c => c.tipo === m.tipo && c.activo !== false && c.nombre !== "Cuotas de préstamos"), ids = new Set(vivas.map(c => c.id));
+    let igual = null;
+    f.movimientos.forEach(z => {
+      if (z.anulado || z.tipo !== m.tipo || !ids.has(z.categoria_id) || z.prestamo_id || z.empresa) return;
+      if (String(z.fecha).slice(0, 7) >= corte) usos[z.categoria_id] = (usos[z.categoria_id] || 0) + 1;
+      if (k.length >= 4 && (!igual || z.fecha > igual.fecha) && llave(z) === k) igual = z;
+    });
+    const l = vivas.slice().sort((a, b) => (usos[b.id] || 0) - (usos[a.id] || 0)).slice(0, 4);
+    if (igual && !l.some(c => c.id === igual.categoria_id)) l.splice(Math.min(3, l.length), 1, vivas.find(c => c.id === igual.categoria_id));
+    return { l, sug: igual ? igual.categoria_id : null };
+  }
+
+  function queFue(f, mes) {
+    const { esc, ico } = A(), todos = sinCat(f, mes), l = todos.filter(m => !mv.salta.has(m.id)), m = l[0] || todos[0];
+    if (!l.length) mv.salta.clear();
+    const u = mv.ult && mv.ult.mes === mes ? `<p class="mv-ult"><span>${esc(mv.ult.t)} quedó en <b>${esc(mv.ult.c)}</b></span><button class="s-btn suave-b chico" type="button" data-mv-deshacer>${ico("deshacer", 14)}Deshacer</button></p>` : "";
+    if (!m) return u ? `<section class="caja mv-que listo"><h2>${ico("check", 17)}Todo clasificado</h2>${u}</section>` : "";
+    const c = f.cuentas.find(z => z.id === m.cuenta_id) || {}, { l: cs, sug } = catsPara(m, f);
+    return `<section class="caja mv-que"><div class="mv-que-c"><span><h2>¿Qué fue ${m.descripcion ? esc(m.descripcion) : m.tipo === "ingreso" ? "este ingreso" : "este gasto"}?</h2><small><b>${signoMv(m)}${esc(dineroMv(m.monto, c.moneda))}</b> · ${esc(fCorta(m.fecha))}${c.nombre ? " · " + esc(c.nombre) : ""}</small></span><span class="suave">${todos.length === 1 ? "falta 1" : `faltan ${todos.length}`}</span></div>
+      <div class="mv-cats" role="group" aria-label="Escoja la categoría" data-sin-ico>${cs.map(z => `<button type="button" class="${z.id === sug ? "sug" : ""}" data-mv-cat="${m.id}:${z.id}" title="Ponerlo en ${esc(z.nombre)}${z.id === sug ? ": así lo puso la vez pasada" : ""}">${EMT_ICONOS.svg(EMT_ICONOS.de(z.nombre, "gasto"), 15)}<span>${esc(z.nombre)}</span></button>`).join("")}<button type="button" data-mv-otra="${m.id}" title="Escoger otra categoría o cambiar el movimiento">${ico("mas", 15)}<span>Otra</span></button>${todos.length > 1 ? `<button type="button" class="luego" data-mv-salta="${m.id}" title="Dejar este para después y ver el siguiente"><span>Después</span></button>` : ""}</div>${u}</section>`;
+  }
+
+  const hayFiltro = e => (e.filtro ? 1 : 0) + (e.cuenta ? 1 : 0);
+
+  function movimientos(f, x, e, otros) {
+    const { esc, ico } = A(), act = f.cuentas.filter(c => c.activo !== false), n = hayFiltro(e), tope = hoy().slice(0, 7);
+    if (!act.length) return `${window.EMT_ESTADOS.seccionEstados(f, x)}${otros}`;
+    return `<div class="mv">
+      <div class="mv-a"><div data-mv-que>${queFue(f, e.mes)}</div>${window.EMT_ESTADOS.seccionEstados(f, x)}</div>
+      <div class="mv-l">
+        <div class="mv-herr">
+          <div class="mv-mes" role="group" aria-label="Mes"><button class="s-ib" type="button" data-mv-mes="-1" aria-label="Mes anterior" title="Ver ${esc(mesTxt(mesMas(e.mes, -1)))}">${ico("chev", 17, 2.2)}</button><b aria-live="polite">${esc(mayus(mesTxt(e.mes).replace(" de ", " ")))}</b><button class="s-ib" type="button" data-mv-mes="1" aria-label="Mes siguiente" title="Mes siguiente" ${e.mes >= tope ? "disabled" : ""}>${ico("chev", 17, 2.2)}</button></div>
+          <button class="s-btn suave-b" type="button" data-mv-filtros aria-expanded="${!!e.filtros}" title="Ver solo gastos, ingresos, una cuenta u otro mes">${ico("ajustes", 15)}<span>Filtros</span><b class="mv-n" data-mv-n ${n ? "" : "hidden"}>${n}</b></button>
+          <label class="busca-v"><span class="sr">Buscar en los movimientos</span>${ico("search", 16)}<input type="search" data-f-busca placeholder="Nombre, categoría o monto" value="${esc(e.busca)}" autocomplete="off"></label>
+        </div>
+        <div class="caja mv-filtros" data-mv-panel ${e.filtros ? "" : "hidden"}>
+          <div class="mv-tipos" role="group" aria-label="Qué movimientos ver">${FILTROS_MV.map(([k, t]) => `<button type="button" data-f="${k}" aria-pressed="${e.filtro === k}">${t}</button>`).join("")}</div>
+          <div class="mv-campos"><label class="f-campo">Cuenta<select data-f-cuenta><option value="">Todas</option>${act.map(c => `<option value="${c.id}" ${String(e.cuenta) === String(c.id) ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label>
+          <label class="f-campo">Ir a otro mes<input type="month" data-f-mes value="${e.mes}" max="${tope}"></label></div>
+          <button class="s-btn suave-b chico" type="button" data-mv-limpiar ${n ? "" : "hidden"}>${ico("deshacer", 14)}Quitar filtros</button>
+        </div>
+        <div class="mv-dias" data-movs></div>
+      </div>
+      <div class="mv-o">${otros}</div>
+    </div>`;
+  }
+
+  function diasMov(f, e, v) {
+    const { esc, ico, normal } = A(), q = normal(e.busca), por = Object.fromEntries(f.cuentas.concat(f.socios || []).map(c => [c.id, c])), cat = Object.fromEntries(f.categorias.map(c => [c.id, c.nombre])), pry = Object.fromEntries((f.proyectos || []).map(p => [p.id, p.nombre])), prs = Object.fromEntries(f.prestamos.map(p => [p.id, "Préstamo: " + p.nombre])), n = hayFiltro(e);
+    v.querySelector("[data-mv-n]").textContent = n; v.querySelector("[data-mv-n]").hidden = !n; v.querySelector("[data-mv-limpiar]").hidden = !n;
+    const l = f.movimientos.filter(m => String(m.fecha).slice(0, 7) === e.mes && (!e.filtro || (e.filtro === "sincat" ? faltaCat(m) : e.filtro === "emp" ? !!m.empresa && !m.anulado : m.tipo === e.filtro)) && (!e.cuenta || String(m.cuenta_id) === String(e.cuenta) || String(m.cuenta_destino_id) === String(e.cuenta)) && (!q || normal([m.descripcion, m.referencia, cat[m.categoria_id] || (faltaCat(m) ? "sin categoría" : ""), (por[m.cuenta_id] || {}).nombre, m.monto, dineroMv(m.monto, (por[m.cuenta_id] || {}).moneda)].join(" ")).includes(q)));
+    if (!l.length) return `<div class="vacio chico"><p>${!f.movimientos.length ? "Todavía no hay movimientos. Toque «Registrar movimiento»." : q ? `Nada con «${esc(e.busca)}» en ${esc(mesSolo(e.mes))}.` : n ? `Nada en ${esc(mesSolo(e.mes))} con ese filtro.` : `No hay movimientos en ${esc(mesSolo(e.mes))}.`}</p></div>`;
+    const g = new Map(); l.forEach(m => { const d = String(m.fecha).slice(0, 10); if (!g.has(d)) g.set(d, []); g.get(d).push(m); });
+    const ds = [...g.keys()].sort((a, b) => b.localeCompare(a)), corta = !e.todo && !q && !n && ds.length > DIAS_MV + 1;
+    const fila = m => {
+      const c = por[m.cuenta_id] || {}, k = cat[m.categoria_id], dest = por[m.cuenta_destino_id], falta = faltaCat(m), tr = m.tipo === "transferencia";
+      const t = m.descripcion || (tr ? `A ${dest ? dest.nombre : "otra cuenta"}` : k || "Sin descripción");
+      const s = tr ? `${c.nombre || ""} → ${dest ? dest.nombre : ""}` : [m.empresa ? "De la empresa" : prs[m.prestamo_id] || "", k && m.descripcion ? k : "", pry[m.proyecto_id], c.nombre, m.referencia].filter(Boolean).join(" · ");
+      const mas = `${m.foto ? " · con recibo" : ""}${ORIGEN_MV[m.origen] ? " · " + ORIGEN_MV[m.origen] : ""}`;
+      return `<div class="fila con-lapiz mv-f ${m.anulado ? "anulado" : ""}" style="cursor:default"><span class="icono ${falta ? "ambar" : m.tipo === "ingreso" ? "verde" : tr ? "azul" : "gris"} chico">${falta ? EMT_ICONOS.svg("ayuda", 16) : ico(k && !tr ? EMT_ICONOS.de(k, "gasto") : m.tipo === "ingreso" ? "entra" : tr ? "mover" : "sale", 16)}</span><span class="mv-t"><b>${esc(t)}</b><small title="${esc(s + mas)}">${m.anulado ? "Anulado: " + esc(m.motivo_anulado || "") + " · " : ""}${falta ? `<span class="falta">Sin categoría</span> · ` : ""}${esc(s + mas)}</small></span><span class="der"><b class="e-cifra ${m.tipo === "ingreso" ? "fin-mas" : ""}">${signoMv(m)}${esc(dineroMv(m.monto, c.moneda))}</b></span><button class="s-ib" type="button" aria-label="Abrir ${esc(t)}" title="Ver o corregir ${esc(t)}" data-ed-mov="${m.id}">${ico("pen", 15)}</button></div>`;
+    };
+    const dia = d => {
+      const z = g.get(d), k = faltanDias(d), vale = z.filter(m => !m.anulado && m.tipo !== "transferencia"), s = r2(vale.reduce((a, m) => a + (m.tipo === "ingreso" ? 1 : -1) * D.enQ(m.monto, (por[m.cuenta_id] || {}).moneda, f.cambio), 0));
+      return `<section class="lista mv-dia"><div class="mv-dc"><h2 title="${esc(mayus(fecha(d).toLocaleDateString("es-GT", { weekday: "long", day: "numeric", month: "long" })))}">${k === 0 ? "Hoy" : k === -1 ? "Ayer" : esc(fCorta(d))}</h2>${vale.length > 1 ? `<span class="e-cifra" title="Lo que entró menos lo que salió ese día">${s > 0 ? "+" : s < 0 ? "−" : ""}${esc(A().Q(Math.abs(s)))}</span>` : ""}</div>${z.map(fila).join("")}</section>`;
+    };
+    return (corta ? ds.slice(0, DIAS_MV) : ds).map(dia).join("") + (corta ? `<button class="s-btn suave-b mv-todo" type="button" data-mv-todo>${ico("lista", 15)}Ver los otros ${ds.length - DIAS_MV} días de ${esc(mesSolo(e.mes))}</button>` : "");
+  }
+
+  async function ponerCat(b, ctx, m, cid, deshacer) {
+    const { f, ambito, recargar } = ctx, caja = b.closest(".mv-que"), cat = f.categorias.find(c => c.id === cid);
+    if (!m || caja.dataset.guarda) return;
+    caja.dataset.guarda = "1"; caja.querySelectorAll("button").forEach(z => { z.disabled = true; }); b.classList.add("va");
+    try {
+      await D.guardarMovimientoFin(ambito, { ...m, categoria_id: cid });
+      mv.ult = deshacer ? null : { id: m.id, mes: String(m.fecha).slice(0, 7), t: m.descripcion || (m.tipo === "ingreso" ? "El ingreso" : "El gasto"), c: cat ? cat.nombre : "" };
+      mv.salta.delete(m.id);
+      await recargar();
+      const n = document.querySelector(".mv-que button"); if (n) n.focus({ preventScroll: true });
+    } catch (err) { delete caja.dataset.guarda; caja.querySelectorAll("button").forEach(z => { z.disabled = false; }); b.classList.remove("va"); A().aviso(err.message, "mal"); }
+  }
+
+  function clicMov(ev, ctx) {
+    const t = ev.target, { f, e, v } = ctx, busca = id => f.movimientos.find(m => m.id === Number(id));
+    let b;
+    if ((b = t.closest("[data-mv-cat]"))) { const [id, c] = b.dataset.mvCat.split(":"); ponerCat(b, ctx, busca(id), Number(c)); return true; }
+    if ((b = t.closest("[data-mv-deshacer]"))) { if (mv.ult) ponerCat(b, ctx, busca(mv.ult.id), null, true); return true; }
+    if ((b = t.closest("[data-mv-otra]"))) { ctx.abrirMov(Number(b.dataset.mvOtra)); return true; }
+    if ((b = t.closest("[data-mv-salta]"))) { mv.salta.add(Number(b.dataset.mvSalta)); v.querySelector("[data-mv-que]").innerHTML = queFue(f, e.mes); const n = v.querySelector("[data-mv-salta]"); if (n) n.focus({ preventScroll: true }); return true; }
+    if ((b = t.closest("[data-mv-mes]"))) { const k = b.dataset.mvMes; e.mes = mesMas(e.mes, Number(k)); e.todo = false; ctx.recargar().then(() => { const n = v.querySelector(`[data-mv-mes="${k}"]:not(:disabled)`) || v.querySelector("[data-mv-mes]"); if (n) n.focus({ preventScroll: true }); }); return true; }
+    if ((b = t.closest("[data-mv-filtros]"))) { e.filtros = !e.filtros; b.setAttribute("aria-expanded", String(e.filtros)); v.querySelector("[data-mv-panel]").hidden = !e.filtros; return true; }
+    if ((b = t.closest("[data-mv-limpiar]"))) { e.filtro = ""; e.cuenta = ""; v.querySelectorAll("[data-f]").forEach(z => z.setAttribute("aria-pressed", String(!z.dataset.f))); v.querySelector("[data-f-cuenta]").value = ""; ctx.pintarMovs(); v.querySelector("[data-mv-filtros]").focus({ preventScroll: true }); return true; }
+    if ((b = t.closest("[data-mv-todo]"))) { e.todo = true; const y = scrollY; ctx.pintarMovs(); scrollTo({ top: y, behavior: "instant" }); const n = v.querySelectorAll(".mv-dia")[DIAS_MV]; if (n) { n.tabIndex = -1; n.focus({ preventScroll: true }); } return true; }
+    return false;
   }
 
   function frecuentes(f) {
@@ -720,6 +827,7 @@ window.EMT_PERSONAL = (() => {
   function clic(ev, ctx) {
     const { ambito, f, recargar, mes } = ctx, t = ev.target, b = (sel, k) => { const z = t.closest(sel); return z ? z.dataset[k] : null; };
     let v;
+    if (clicMov(ev, ctx)) return true;
     if ((v = t.closest("[data-ag-dia]"))) { verDia(v, f, ctx.x); return true; }
     if ((v = b("[data-lim]", "lim"))) { verLimite(ambito, v, f, t.closest(".fin-toca") ? hoy().slice(0, 7) : mes, recargar); return true; }
     if ((v = t.closest("[data-regla-nueva]"))) { editarRegla(ambito, null, f, recargar, { palabra: v.dataset.reglaNueva, nombre: v.dataset.nom }); return true; }
@@ -743,5 +851,5 @@ window.EMT_PERSONAL = (() => {
     return true;
   }
 
-  return { PEST, pestanas, resumen, limites, prestamos, detalle, resumenPrestamos, clic, escribir, abonar, editarPrestamo, datosEmpresa, campoEmp, pintarEmp, leerEmp, cambioEmp, campoPrest, campoAvisos, montarAvisos, leerAvisos };
+  return { PEST, pestanas, resumen, movimientos, diasMov, limites, prestamos, detalle, resumenPrestamos, clic, escribir, abonar, editarPrestamo, datosEmpresa, campoEmp, pintarEmp, leerEmp, cambioEmp, campoPrest, campoAvisos, montarAvisos, leerAvisos };
 })();

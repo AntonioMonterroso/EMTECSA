@@ -62,8 +62,8 @@ window.EMT_FINANZAS = (() => {
           ${archivadas.length ? `<details class="plegable-l"><summary>Archivadas · ${archivadas.length}</summary><div class="lista">${archivadas.map(filaCuenta).join("")}</div></details>` : ""}
         </section>`;
     const secMovs = `
-        ${activas.length ? `<div class="herr fin-herr ${per ? "per" : ""}">
-          <div class="chips-f" role="group" aria-label="Tipo de movimiento">${(per ? [...FILTROS, ["emp", "De la empresa"], ["sincat", "Sin categoría"]] : FILTROS).map(([k, n]) => `<button type="button" data-f="${k}" aria-pressed="${e.filtro === k}">${n}</button>`).join("")}</div>
+        ${activas.length ? `<div class="herr fin-herr">
+          <div class="chips-f" role="group" aria-label="Tipo de movimiento">${FILTROS.map(([k, n]) => `<button type="button" data-f="${k}" aria-pressed="${e.filtro === k}">${n}</button>`).join("")}</div>
           <label class="f-campo fin-sel"><span class="sr">Cuenta</span><select data-f-cuenta><option value="">Todas las cuentas</option>${activas.map(c => `<option value="${c.id}" ${String(e.cuenta) === String(c.id) ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label>
           <label class="f-campo fin-sel"><span class="sr">Mes</span><input type="month" data-f-mes value="${e.mes}" max="${hoy().slice(0, 7)}"></label>
           <label class="busca-v"><span class="sr">Buscar</span>${ico("search", 16)}<input type="search" data-f-busca placeholder="Buscar en los movimientos" value="${esc(e.busca)}" autocomplete="off"></label>
@@ -75,7 +75,7 @@ window.EMT_FINANZAS = (() => {
         </div></details>`;
     const tabs = per ? {
       resumen: () => P().resumen(f, x) + secMes + E.seccionTarjetas(f, x) + secCuentas + pintarPorPagar(f, ambito, true) + pintarMetas(f) + E.seccionProyectos(f, x),
-      movimientos: () => E.seccionEstados(f, x) + secMovs + pintarCuadreYReportes(f, ambito) + secCats,
+      movimientos: () => P().movimientos(f, x, e, pintarCuadreYReportes(f, ambito) + secCats),
       limites: () => P().limites(f, e.mes),
       prestamos: () => P().prestamos(f, ambito)
     } : null;
@@ -99,8 +99,9 @@ window.EMT_FINANZAS = (() => {
     const box = v.querySelector("[data-movs]");
     const pintarMovs = () => {
       if (!box) return;
+      if (per) { box.innerHTML = P().diasMov(f, e, v); return; }
       const q = A().normal(e.busca);
-      const l = f.movimientos.filter(m => String(m.fecha).slice(0, 7) === e.mes && (!e.filtro || (e.filtro === "sincat" ? m.cuenta && !m.categoria_id : e.filtro === "emp" ? !!m.empresa && !m.anulado : m.tipo === e.filtro)) && (!e.cuenta || String(m.cuenta_id) === String(e.cuenta) || String(m.cuenta_destino_id) === String(e.cuenta)) && (!q || A().normal([m.descripcion, m.referencia, (catId[m.categoria_id] || {}).nombre, (porId[m.cuenta_id] || {}).nombre, m.monto].join(" ")).includes(q)));
+      const l = f.movimientos.filter(m => String(m.fecha).slice(0, 7) === e.mes && (!e.filtro || m.tipo === e.filtro) && (!e.cuenta || String(m.cuenta_id) === String(e.cuenta) || String(m.cuenta_destino_id) === String(e.cuenta)) && (!q || A().normal([m.descripcion, m.referencia, (catId[m.categoria_id] || {}).nombre, (porId[m.cuenta_id] || {}).nombre, m.monto].join(" ")).includes(q)));
       if (!l.length) { box.innerHTML = `<div class="vacio chico"><p>${f.movimientos.length ? `Nada en ${esc(mesTxt(e.mes))} con ese filtro.` : "Todavía no hay movimientos. Toque «Registrar movimiento»."}</p></div>`; return; }
       const dias = [...new Set(l.map(m => m.fecha))];
       box.innerHTML = dias.map(d => `<div class="grupo-t">${esc(fLarga(d))}</div><div class="lista">${l.filter(m => m.fecha === d).map(m => {
@@ -117,9 +118,9 @@ window.EMT_FINANZAS = (() => {
     v.onchange = ev => {
       if (x && E.cambio(ev, { ambito, f, x, recargar })) return;
       if (ev.target.matches("[data-f-cuenta]")) { e.cuenta = ev.target.value; pintarMovs(); }
-      if (ev.target.matches("[data-f-mes]") && ev.target.value) { e.mes = ev.target.value; recargar(); }
+      if (ev.target.matches("[data-f-mes]") && ev.target.value) { e.mes = ev.target.value; e.todo = false; recargar(); }
     };
-    const ctxP = { ambito, f, x, recargar, mes: e.mes, abrirMov: id => editarMov(ambito, f.movimientos.find(z => z.id === id), f, recargar) };
+    const ctxP = { ambito, f, x, recargar, v, e, pintarMovs, mes: e.mes, abrirMov: id => editarMov(ambito, f.movimientos.find(z => z.id === id), f, recargar) };
     v.onclick = async ev => {
       const tb = ev.target.closest("[data-pest-p]"); if (tb) { e.pest = tb.dataset.pestP; await recargar(); const nb = v.querySelector(`[data-pest-p="${e.pest}"]`); if (nb) nb.focus({ preventScroll: true }); return; }
       if (P().clic(ev, ctxP)) return;
