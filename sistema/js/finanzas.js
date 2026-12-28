@@ -22,7 +22,9 @@ window.EMT_FINANZAS = (() => {
     if (ambito === "personal" ? !D.puede(p, "finanzasPersonales") : !D.puede(p, "verFinanzas")) { v.innerHTML = `<div class="vacio"><h2>Sin acceso</h2><p>${ambito === "personal" ? "Las finanzas personales son solo de gerencia." : "Las finanzas de la empresa las ven gerencia y administración."}</p><a class="s-btn suave-b" href="#/hoy">Regresar a Hoy</a></div>`; return; }
     const pg = v.querySelector(".pest-grupo");
     const E = window.EMT_ESTADOS;
-    const [f, x, emp, notif] = await Promise.all([D.finanzas(ambito), per && E ? D.finExtra(ambito) : null, per ? P().datosEmpresa() : null, per ? window.EMT_PERFIL.estadoAvisos().catch(() => "no") : null]);
+    const mio = !per && D.puede(p, "finanzasPersonales");
+    const [f, x, emp, notif, fp] = await Promise.all([D.finanzas(ambito), per && E ? D.finExtra(ambito) : null, per || mio ? P().datosEmpresa() : null, per ? window.EMT_PERFIL.estadoAvisos().catch(() => "no") : null, mio ? D.finanzas("personal").catch(() => null) : null]);
+    if (fp) fp.emp = emp;
     if (per) { f.emp = emp; f.notif = notif; }
     f.socios = f.cuentas.filter(c => c.tipo === "socio"); const todasC = f.cuentas; f.cuentas = f.cuentas.filter(c => c.tipo !== "socio");
     if (x) f.proyectos = x.proyectos;
@@ -83,13 +85,14 @@ window.EMT_FINANZAS = (() => {
     const abrePl = !uno && e.verPrest; if (!uno) e.verPrest = false;
     v.innerHTML = uno ? P().detalle(f.prestamos.find(z => z.id === Number(sub)), f, ambito) : `
       <div class="cuerpo">
-        <div class="cab-v"><div><h1 class="t">${titulo}</h1><p class="desc">${ambito === "personal" ? "Sus cuentas, ingresos y gastos personales. Solo usted los ve: ni el resto del equipo ni la empresa." : "Las cuentas de ENVOLT con su saldo, y cada ingreso y gasto con su categoría. Lo ven gerencia y administración."}</p></div><div class="fila-b">${D.puede(p, "finanzasPersonales") ? `<button class="s-btn suave-b" type="button" data-retiro>${ico("billete", 15)}Sacar para mí</button>` : ""}${per && e.pest === "prestamos" ? `<button class="s-btn lleno" type="button" data-nuevo-prest>${ico("plus", 16)}Agregar préstamo</button>` : activas.length ? `<button class="s-btn lleno" type="button" data-nuevo-mov>${ico("plus", 16)}Registrar movimiento</button>` : ""}</div></div>
+        <div class="cab-v"><div><h1 class="t">${titulo}</h1><p class="desc">${ambito === "personal" ? "Sus cuentas, ingresos y gastos personales. Solo usted los ve: ni el resto del equipo ni la empresa." : "Las cuentas de ENVOLT con su saldo, y cada ingreso y gasto con su categoría. Lo ven gerencia y administración."}</p></div><div class="fila-b">${mio ? `<button class="s-btn suave-b" type="button" data-retiro>${ico("billete", 15)}Sacar para mí</button>` : ""}${per && e.pest === "prestamos" ? `<button class="s-btn lleno" type="button" data-nuevo-prest>${ico("plus", 16)}Agregar préstamo</button>` : activas.length ? `<button class="s-btn lleno" type="button" data-nuevo-mov>${ico("plus", 16)}Registrar movimiento</button>` : ""}</div></div>
         ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: lo que anote se queda en esta computadora.</span></div>`}
         ${per ? P().pestanas(e.pest, f, x) + tabs[e.pest]() : `${secWid}
         ${pintarPorPagar(f, ambito)}
         ${pintarPresupuesto(f, e.mes, porId)}
         ${await pintarFlujo(f, porId)}
         ${pintarPrestamos(f, ambito, abrePl)}
+        ${fp ? P().conEmpresa(fp, e.verEmp) : ""}
         ${pintarCuadreYReportes(f, ambito)}
         ${secCuentas}
         ${secMovs}
@@ -123,6 +126,7 @@ window.EMT_FINANZAS = (() => {
     const ctxP = { ambito, f, x, recargar, v, e, pintarMovs, mes: e.mes, abrirMov: id => editarMov(ambito, f.movimientos.find(z => z.id === id), f, recargar) };
     v.onclick = async ev => {
       const tb = ev.target.closest("[data-pest-p]"); if (tb) { e.pest = tb.dataset.pestP; await recargar(); const nb = v.querySelector(`[data-pest-p="${e.pest}"]`); if (nb) nb.focus({ preventScroll: true }); return; }
+      const ce = fp && ev.target.closest("[data-con-emp]"); if (ce) { if (ev.target.closest("summary")) { e.verEmp = !ce.open; return; } P().clic(ev, { ambito: "personal", f: fp, x: null, recargar, v, e: est.personal, mes: e.mes, abrirMov: async id => { const ex = E ? await D.finExtra("personal") : null; if (ex) fp.proyectos = ex.proyectos; editarMov("personal", fp.movimientos.find(z => z.id === id), fp, recargar); } }); return; }
       if (P().clic(ev, ctxP)) return;
       if (x && E.clic(ev, { ambito, f, x, recargar })) return;
       const fb = ev.target.closest("[data-f]"); if (fb) { e.filtro = fb.dataset.f; v.querySelectorAll("[data-f]").forEach(b => b.setAttribute("aria-pressed", String(b === fb))); pintarMovs(); return; }
@@ -147,15 +151,15 @@ window.EMT_FINANZAS = (() => {
     };
   }
 
-  function editarCuenta(ambito, c0, f, recargar) {
+  function editarCuenta(ambito, c0, f, recargar, pre) {
     const { modal, esc, campoMonto, formatoAlSalir, numero, cerrarCapas, aviso, ico } = A();
     const c = c0 || { tipo: "banco", moneda: "GTQ", saldo_inicial: 0, fecha_inicial: hoy() };
     const usada = c0 && f.movimientos.some(m => m.cuenta_id === c0.id || m.cuenta_destino_id === c0.id);
     modal({
-      titulo: c0 ? "Editar cuenta" : "Cuenta nueva", guardarTxt: "Guardar",
+      titulo: c0 ? "Editar cuenta" : pre ? pre.titulo : "Cuenta nueva", guardarTxt: pre ? "Guardar y seguir" : "Guardar",
       extra: c0 ? `<button class="s-btn suave-b" type="button" data-arch-c>${ico("box", 15)}${c0.activo === false ? "Volver a activar" : "Archivar"}</button>` : "",
-      cuerpo: `<label class="f-campo">Nombre<input name="nombre" value="${esc(c.nombre || "")}" placeholder="${ambito === "personal" ? "Ej. Mi cuenta del BI" : "Ej. Monetaria BI"}" autocomplete="off"></label>
-        <div class="f-fila"><label class="f-campo">Tipo<select name="tipo">${Object.entries(D.FIN_TIPOS_CUENTA).map(([k, n]) => `<option value="${k}" ${c.tipo === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      cuerpo: `${pre ? `<p class="suave" style="font-size:14px;margin:0">${esc(pre.nota)}</p>` : ""}<label class="f-campo">Nombre<input name="nombre" value="${esc(c.nombre || "")}" placeholder="${ambito === "personal" ? "Ej. Mi cuenta del BI" : "Ej. Monetaria BI"}" autocomplete="off"></label>
+        <div class="f-fila"><label class="f-campo">Tipo<select name="tipo">${Object.entries(D.FIN_TIPOS_CUENTA).filter(([k]) => !pre || k !== "tarjeta").map(([k, n]) => `<option value="${k}" ${c.tipo === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <label class="f-campo">Moneda<select name="moneda" ${usada ? "disabled" : ""}>${Object.entries(D.FIN_MONEDAS).map(([k, n]) => `<option value="${k}" ${c.moneda === k ? "selected" : ""}>${n}</option>`).join("")}</select>${usada ? "<small>Ya tiene movimientos: la moneda no se cambia.</small>" : ""}</label></div>
         <div class="f-fila" data-banco><label class="f-campo">Banco<input name="banco" value="${esc(c.banco || "")}" autocomplete="off"></label><label class="f-campo">Número<input name="numero" value="${esc(c.numero || "")}" inputmode="numeric" autocomplete="off"></label></div>
         <div class="f-fila">${campoMonto("saldo", c.tipo === "tarjeta" ? "Lo que debe hoy" : "Lo que tiene hoy", c.tipo === "tarjeta" ? -Math.min(0, c.saldo_inicial) : c.saldo_inicial, "Con esto empieza el saldo.")}<label class="f-campo">Desde el día<input type="date" name="fecha" value="${esc(c.fecha_inicial || hoy())}"></label></div>`,
@@ -568,7 +572,12 @@ window.EMT_FINANZAS = (() => {
     const { modal, esc, campoMonto, formatoAlSalir, numero, cerrarCapas, aviso } = A();
     const [ce, cp] = await Promise.all([D.cuentasFin("empresa"), D.cuentasFin("personal")]);
     const ceOk = ce.filter(c => c.tipo !== "tarjeta"), cpOk = cp.filter(c => c.tipo !== "tarjeta");
-    if (!ceOk.length || !cpOk.length) { modal({ titulo: "Falta una cuenta", guardarTxt: "Entendido", soloUno: true, cuerpo: `<p class="suave" style="font-size:15px">Para sacar dinero de la empresa hace falta ${!ceOk.length ? "una cuenta de la empresa (Finanzas › Empresa)" : ""}${!ceOk.length && !cpOk.length ? " y " : ""}${!cpOk.length ? "una cuenta personal (Finanzas › Personal)" : ""}.</p>`, alGuardar: async () => cerrarCapas() }); return; }
+    const falta = !ceOk.length ? "empresa" : !cpOk.length ? "personal" : "";
+    if (falta) {
+      const deEmp = falta === "empresa";
+      editarCuenta(falta, null, { movimientos: [] }, async () => { await recargar(); await retiro(recargar); }, { titulo: deEmp ? "Primero, la cuenta de la empresa" : "Ahora, su cuenta personal", nota: `${deEmp ? "Es la cuenta de donde sale el dinero." : "Es la cuenta a donde entra el dinero."} Al guardarla seguimos con «Sacar para mí».` });
+      return;
+    }
     const TIPOS_R = [["sueldo", "Sueldo", "Planilla y sueldos", "Sueldo"], ["retiro", "Retiro de ganancias", "Retiros del dueño", "Retiro de la empresa"], ["prestamo", "Préstamo de la empresa", "Retiros del dueño", "Retiro de la empresa"]];
     let tr = "retiro";
     const porId = Object.fromEntries([...ce, ...cp].map(c => [c.id, c]));
@@ -580,7 +589,7 @@ window.EMT_FINANZAS = (() => {
         <label class="f-campo">Sale de la empresa<select name="de">${ceOk.map(c => `<option value="${c.id}">${esc(c.nombre)}${c.moneda === "USD" ? " (US$)" : ""}</option>`).join("")}</select></label>
         <label class="f-campo">Entra a su cuenta<select name="a">${cpOk.map(c => `<option value="${c.id}">${esc(c.nombre)}${c.moneda === "USD" ? " (US$)" : ""}</option>`).join("")}</select></label>
         <div data-r-cambio hidden>${campoMonto("monto_a", "Lo que entra a su cuenta", null, "Las dos cuentas tienen distinta moneda.")}</div>
-        <label class="f-campo">Nota<input name="nota" autocomplete="off" placeholder="Ej. Sueldo de noviembre"></label><p class="suave fin-ex" data-r-ex hidden>No cuenta como ingreso suyo ni como gasto de la empresa: queda en Préstamos como dinero que usted le debe, hasta que lo devuelva.</p>`,
+        <label class="f-campo">Nota<input name="nota" autocomplete="off" placeholder="Ej. Sueldo de noviembre"></label><p class="suave fin-ex" data-r-ex hidden>No cuenta como ingreso suyo ni como gasto de la empresa: queda aquí, en Finanzas de la empresa, como dinero que usted le debe hasta que lo devuelva.</p>`,
       alAbrir: (fm, mm) => {
         formatoAlSalir(fm);
         const mon = () => { const a = porId[Number(fm.de.value)], b = porId[Number(fm.a.value)]; fm.querySelector("[data-r-cambio]").hidden = !(a && b && a.moneda !== b.moneda); };

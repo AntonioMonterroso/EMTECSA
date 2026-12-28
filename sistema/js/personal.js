@@ -69,7 +69,6 @@ window.EMT_PERSONAL = (() => {
     const legado = sinPoner(f);
     legado.forEach(p => it.push({ i: "alerta", c: "ambar", t: `Poner cuánto debe hoy de ${p.nombre}`, d: "Con ese dato el préstamo queda al día", b: "Poner", a: `data-ed-prest="${p.id}"` }));
     const s = sueltos(f); if (s.length) it.push({ i: "layers", c: "azul", t: `Ligar ${lista(s.length, "pago de préstamo", "pagos de préstamos")}`, d: "Todavía no le bajan a ninguna deuda", b: "Ligar", a: "data-sueltos" });
-    const v = viejos(f); if (v.length) it.push({ i: "building", c: "azul", t: `Pasar ${lista(v.length, "retiro", "retiros")} a préstamo`, d: "Se anotaron como «Préstamo de la empresa», pero contaban como ingreso", b: "Revisar", a: "data-viejos" });
     medir(f, hoy().slice(0, 7)).l.filter(z => z.est === "pasa" || z.est === "casi").forEach(z => it.push({ i: "medidor", c: z.est === "pasa" ? "ambar" : "laton", t: z.est === "pasa" ? `${z.nombre}: se pasó del límite` : `${z.nombre}: ${z.queda <= 0 ? "llegó al límite" : "ya casi llega al límite"}`, d: `Lleva ${Q(z.g)} de ${Q(z.limite)}`, b: "Ver", a: `data-lim="${z.k}"` }));
     if ((f.notif === "apagado" || f.notif === "instalar") && f.compromisos.some(c => c.activo !== false && D.finAvisosDe(c).length)) it.push({ i: "bell", c: "laton", t: f.notif === "instalar" ? "Instalar la app para recibir recordatorios" : "Activar las notificaciones", d: "Para recordarle sus pagos antes de que venzan", b: f.notif === "instalar" ? "Ver cómo" : "Activar", a: "data-notif" });
     if (!it.length && !x.estados.length) it.push({ i: "file", c: "azul", t: "Subir su estado de cuenta", d: "El PDF o el Excel del banco: el sistema anota los movimientos", b: "Subir", a: 'data-pest-p="movimientos"' });
@@ -468,15 +467,14 @@ window.EMT_PERSONAL = (() => {
 
   function prestamos(f, ambito) {
     const { esc, ico, Q } = A(), per = ambito === "personal", ruta = `#/${per ? "personal" : "finanzas"}/`;
-    const vivos = prestVivos(f), fin = f.prestamos.filter(p => p.activo === false || !(p.saldo > 0)), e = f.conEmpresa, faltos = sinPoner(f);
+    const vivos = prestVivos(f), fin = f.prestamos.filter(p => p.activo === false || !(p.saldo > 0)), faltos = sinPoner(f);
     const debo = vivos.filter(p => p.sentido === "debo").map(p => ({ p, z: termina(p, f), prox: proxDe(p, f) })).sort((a, b) => (a.z ? a.z.mes : "9") < (b.z ? b.z.mes : "9") ? -1 : 1), meD = vivos.filter(p => p.sentido === "me_deben");
-    const act = hoy().slice(0, 7), con = debo.filter(d => d.z), ult = con[con.length - 1], tope = Math.max(12, ...con.map(d => mesesA(act, d.z.mes))), total = r2(debo.reduce((a, d) => a + d.p.saldo, 0) + (e ? e.leDebo : 0)), alMes = r2(debo.reduce((a, d) => a + (d.p.cuota || 0), 0));
+    const act = hoy().slice(0, 7), con = debo.filter(d => d.z), ult = con[con.length - 1], tope = Math.max(12, ...con.map(d => mesesA(act, d.z.mes))), total = r2(debo.reduce((a, d) => a + d.p.saldo, 0)), alMes = r2(debo.reduce((a, d) => a + (d.p.cuota || 0), 0));
     const viene = debo.filter(d => d.p.cuota && d.prox && !faltos.includes(d.p)).sort((a, b) => a.prox.localeCompare(b.prox));
-    const s = sueltos(f), v = per ? viejos(f) : [], debeEmp = e && (e.desde || e.meDebe > 0 || e.leDebo > 0), sinFac = e ? e.movs.filter(m => m.empresa === "gasto" && !m.foto).length : 0;
+    const s = sueltos(f);
     const sub = ({ p, z }) => faltos.includes(p) ? `<span class="falta">Falta poner cuánto debe hoy</span>` : z ? `${p.lleva ? `Lleva ${p.lleva} de ${cuotas(p.lleva + z.n)}` : `Faltan ${cuotas(z.n)}`} · termina en ${esc(mesAnio(z.mes))}` : p.cuota ? `<span class="falta">Con esa cuota la deuda no baja</span>` : "Sin cuota fija: abone cuando pueda";
     return `${faltos.length ? `<div class="aviso-cot fin-av">${ico("alerta", 15)}<span>${esc(faltos[0].nombre)}: ponga cuánto debe hoy y la fecha de la próxima cuota. <button class="chip-b" type="button" data-ed-prest="${faltos[0].id}">Poner</button></span></div>` : ""}
       ${s.length ? `<div class="aviso-cot fin-av">${ico("alerta", 15)}<span>${s.length === 1 ? "Hay 1 pago de préstamo que no le baja" : `Hay ${s.length} pagos de préstamos que no le bajan`} a ninguna deuda. <button class="chip-b" type="button" data-sueltos>Ligar</button></span></div>` : ""}
-      ${v.length ? `<div class="aviso-cot fin-av">${ico("alerta", 15)}<span>${v.length === 1 ? "1 préstamo de la empresa está anotado" : `${v.length} préstamos de la empresa están anotados`} como ingreso. <button class="chip-b" type="button" data-viejos>Revisar</button></span></div>` : ""}
       ${per ? "" : `<div class="fila-b"><button class="s-btn suave-b chico" type="button" data-nuevo-prest>${ico("plus", 14)}Agregar préstamo</button></div>`}
       ${debo.length || meD.length ? `<div class="pr-dos">
       ${debo.length ? `<section class="caja pr-caminos"><div class="pr-gran"><span><small>${ult ? (con.every(d => d.p.clase === "banco") ? "Sin deudas del banco en" : "Termina sus cuotas en") : per ? "Usted debe" : "La empresa debe"}</small><b class="pr-n">${esc(ult ? mesAnio(ult.z.mes) : Q(total))}</b></span>${ult ? `<span class="der"><small>${per ? "Debe hoy" : "La empresa debe"}</small><b class="e-cifra">${esc(Q(total))}</b></span>` : ""}</div>
@@ -484,11 +482,17 @@ window.EMT_PERSONAL = (() => {
         ${ult ? `<div class="pr-eje" aria-hidden="true">${[0, .5, 1].map(k => `<span>${k ? mesMas(act, Math.round(tope * k)).slice(0, 4) : "Hoy"}</span>`).join("")}</div>` : ""}</section>` : ""}
       ${viene.length || meD.length ? `<div class="pr-col">${viene.length ? `<section class="caja"><div class="caja-cab"><h2>Cuotas que vienen</h2><span class="suave">${esc(Q(alMes))} al mes</span></div><div class="lista">${viene.map(d => `<div class="fila pr-viene" style="cursor:default"><span class="pr-dia ${faltanDias(d.prox) < 0 ? "tarde" : ""}"><b>${Number(d.prox.slice(8, 10))}</b><small>${MESES[Number(d.prox.slice(5, 7)) - 1]}</small></span><span><b>${esc(d.p.nombre)}</b><small>${esc(Q(d.p.cuota))} · <span class="${faltanDias(d.prox) < 0 ? "falta" : ""}">${esc(cuandoPaga(d.prox))}</span></small></span><span class="der"><button class="s-btn suave-b chico" type="button" aria-label="Pagar ${esc(d.p.nombre)}" data-abonar="${d.p.id}">${ico("dinero", 14)}Pagar</button></span></div>`).join("")}</div></section>` : ""}
       ${meD.length ? `<section class="caja"><div class="caja-cab"><h2>${per ? "Me deben" : "Le deben a la empresa"}</h2><span class="suave">${esc(Q(r2(meD.reduce((a, p) => a + p.saldo, 0))))}</span></div><div class="lista">${meD.map(p => `<a class="fila pr-me" href="${ruta}${p.id}"><span class="icono verde chico">${ico("persona", 15)}</span><span><b>${esc(p.nombre)}</b><small>${p.pagado_total ? `Ya le pagó ${esc(Q(p.pagado_total))}` : "Todavía no le ha pagado"}</small></span><span class="der"><b class="e-cifra">${esc(Q(p.saldo))}</b></span></a>`).join("")}</div></section>` : ""}</div>` : ""}</div>` : `<div class="vacio chico"><p>${per ? "No tiene préstamos anotados. Toque «Agregar préstamo»: son cuatro preguntas." : "La empresa no tiene préstamos anotados."}</p></div>`}
-      ${e ? `<section class="caja"><div class="caja-cab"><h2>${e.desde ? "Entre la empresa y yo" : "Lo de la empresa en su cuenta"}</h2></div>${e.desde ? "" : `<div class="fin-debe"><span><small>Gastó la empresa este mes</small><b class="e-cifra">${esc(Q(e.salioMes))}</b></span><span class="der"><small>Entró de la empresa</small><b class="e-cifra">${esc(Q(e.entroMes))}</b></span></div>`}
-        ${debeEmp ? `<div class="fin-debe"><span><small>La empresa le debe</small><b class="e-cifra ${e.meDebe ? "fin-mas" : ""}">${esc(Q(e.meDebe))}</b></span><span class="der"><small>Usted le debe a la empresa</small><b class="e-cifra">${esc(Q(e.leDebo))}</b></span></div>` : ""}
-        <p class="suave tj-nota">${e.desde ? `Se lleva desde el ${esc(fCorta(e.desde))}: lo que usted paga por ella, los préstamos y las devoluciones.` : "La empresa usa su misma cuenta: esto se anota en Finanzas de la empresa, no cuenta en lo suyo y nadie le debe a nadie."}${sinFac ? ` ${sinFac === 1 ? "A 1 gasto le falta" : `A ${sinFac} gastos les falta`} la factura.` : ""}</p>
-        <div class="fila-b"><button class="s-btn suave-b chico" type="button" data-emp-anotar>${ico("plus", 14)}Anotar</button>${e.movs.length ? `<button class="s-btn suave-b chico" type="button" data-emp-ver>${ico("lista", 14)}Detalle · ${e.movs.length}</button>` : ""}<button class="s-btn suave-b chico" type="button" data-emp-desde>${ico("building", 14)}${e.desde ? "Cambiar la fecha" : "Cuando exista la S.A."}</button></div></section>` : ""}
       ${fin.length ? `<details class="plegable-l"><summary>Terminados · ${fin.length}</summary><div class="lista">${fin.map(p => `<a class="fila pr-me" href="${ruta}${p.id}"><span class="icono verde chico">${ico("check", 15)}</span><span><b>${esc(p.nombre)}</b><small>${esc(p.acreedor || "")}</small></span><span class="der"><b class="e-cifra">${esc(Q(p.original || p.monto))}</b></span></a>`).join("")}</div></details>` : ""}`;
+  }
+  const TIT_EMP = e => e.desde ? "Entre la empresa y yo" : "La empresa en mi cuenta personal";
+  function conEmpresa(f, abre) {
+    const { esc, ico, Q } = A(), e = f.conEmpresa; if (!e) return "";
+    const v = viejos(f), debeEmp = e.desde || e.meDebe > 0 || e.leDebo > 0, sinFac = e.movs.filter(m => m.empresa === "gasto" && !m.foto).length;
+    const sub = debeEmp ? (e.meDebe > 0 ? `La empresa le debe ${Q(e.meDebe)}` : e.leDebo > 0 ? `Usted le debe ${Q(e.leDebo)}` : "Están a mano") : `Este mes gastó ${Q(e.salioMes)} y entró ${Q(e.entroMes)}`;
+    return `<details class="caja plegable fin-pl" data-con-emp ${abre ? "open" : ""}><summary><span class="pl-t"><h2>${TIT_EMP(e)}</h2><span class="suave">${esc(sub)}</span></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
+        ${v.length ? `<div class="aviso-cot fin-av">${ico("alerta", 15)}<span>${v.length === 1 ? "1 préstamo de la empresa está anotado" : `${v.length} préstamos de la empresa están anotados`} como ingreso. <button class="chip-b" type="button" data-viejos>Revisar</button></span></div>` : ""}
+        <p class="suave tj-nota">${e.desde ? `Se lleva desde el ${esc(fCorta(e.desde))}: lo que usted paga por ella, lo que se prestan y las devoluciones.` : `La empresa usa su misma cuenta. Esto no cuenta en lo suyo${debeEmp ? "" : " y nadie le debe a nadie"}.`}${sinFac ? ` ${sinFac === 1 ? "A 1 gasto le falta" : `A ${sinFac} gastos les falta`} la factura.` : ""} Este cuadro solo lo ve usted.</p>
+        <div class="fila-b"><button class="s-btn suave-b chico" type="button" data-emp-anotar>${ico("plus", 14)}Anotar</button>${e.movs.length ? `<button class="s-btn suave-b chico" type="button" data-emp-ver>${ico("lista", 14)}Detalle · ${e.movs.length}</button>` : ""}<button class="s-btn suave-b chico" type="button" data-emp-desde>${ico("building", 14)}${e.desde ? "Cambiar la fecha" : "Cuando exista la S.A."}</button></div></div></details>`;
   }
   function resumenPrestamos(f) { const { Q } = A(), v = f.prestamos.filter(p => p.activo !== false && p.saldo > 0), d = v.filter(p => p.sentido === "debo"); return v.length ? `Debe ${Q(d.reduce((a, p) => a + p.saldo, 0))} · ${lista(v.length, "préstamo", "préstamos")}` : "Ninguno"; }
 
@@ -747,7 +751,7 @@ window.EMT_PERSONAL = (() => {
     const { modal, esc, Q, ico, cerrarCapas } = A(), e = f.conEmpresa, E = D.FIN_EMPRESA;
     let q = "";
     const mm = modal({
-      titulo: e.desde ? "Entre la empresa y yo" : "Lo de la empresa en su cuenta", guardarTxt: "Cerrar", soloUno: true,
+      titulo: TIT_EMP(e), guardarTxt: "Cerrar", soloUno: true,
       cuerpo: `<div class="fin-debe solo">${e.desde ? `<span><small>La empresa le debe</small><b class="e-cifra">${esc(Q(e.meDebe))}</b></span><span class="der"><small>Usted le debe</small><b class="e-cifra">${esc(Q(e.leDebo))}</b></span>` : `<span><small>Gastó la empresa</small><b class="e-cifra">${esc(Q(e.salio))}</b></span><span class="der"><small>Entró de la empresa</small><b class="e-cifra">${esc(Q(e.entro))}</b></span>`}</div>
         ${e.movs.length > 8 ? `<label class="busca-v"><span class="sr">Buscar</span>${ico("search", 16)}<input type="search" data-b placeholder="Buscar" autocomplete="off"></label>` : ""}<div data-l></div>`,
       alAbrir: fm => {
@@ -858,5 +862,5 @@ window.EMT_PERSONAL = (() => {
     return true;
   }
 
-  return { PEST, pestanas, resumen, movimientos, diasMov, limites, prestamos, detalle, resumenPrestamos, clic, escribir, abonar, editarPrestamo, datosEmpresa, campoEmp, pintarEmp, leerEmp, cambioEmp, campoPrest, campoAvisos, montarAvisos, leerAvisos };
+  return { PEST, pestanas, resumen, movimientos, diasMov, limites, prestamos, detalle, conEmpresa, resumenPrestamos, clic, escribir, abonar, editarPrestamo, datosEmpresa, campoEmp, pintarEmp, leerEmp, cambioEmp, campoPrest, campoAvisos, montarAvisos, leerAvisos };
 })();
