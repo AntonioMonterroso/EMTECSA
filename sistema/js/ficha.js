@@ -51,7 +51,7 @@ window.EMT_FICHA = (() => {
     const hex = h => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
     const doc = await PDFDocument.create();
     doc.registerFontkit(window.fontkit);
-    doc.setTitle(`Datos de ${e.nombre || "ENVOLT"}`);
+    doc.setTitle(`Datos de ${e.nombre || "EMVOLT"}`);
     const F = { r: await doc.embedFont(fR), s: await doc.embedFont(fS), b: await doc.embedFont(fB), x: await doc.embedFont(fX) };
     const { W, H, M, COL } = PDF;
     const pg = doc.addPage([W, H]);
@@ -117,13 +117,13 @@ window.EMT_FICHA = (() => {
     modal({
       titulo: "Compartir los datos de la empresa", guardarTxt: "Ver el PDF",
       extra: `<button class="s-btn suave-b" type="button" data-f-qr>${ico("download", 15)}Bajar el QR</button>`,
-      cuerpo: `<div class="ficha-c"><div class="ficha-qr">${qrSVG(url)}</div><div class="ficha-t"><p class="suave">Datos fiscales, contacto, redes, cuenta para pagos y logo de ${esc(e.nombre || "ENVOLT")}. Lo que esté vacío en Empresa no sale.</p><code class="ficha-url">${esc(url)}</code><div class="fila-b"><button class="s-btn suave-b chico" type="button" data-f-copiar>${ico("copiar", 14)}Copiar el enlace</button><button class="s-btn suave-b chico" type="button" data-f-wa>${ico("chat", 14)}WhatsApp</button><a class="s-btn suave-b chico" href="${esc(url)}" target="_blank" rel="noopener">${ico("eye", 14)}Abrir</a></div></div></div>
+      cuerpo: `<div class="ficha-c"><div class="ficha-qr">${qrSVG(url)}</div><div class="ficha-t"><p class="suave">Datos fiscales, contacto, redes, cuenta para pagos y logo de ${esc(e.nombre || "EMVOLT")}. Lo que esté vacío en Empresa no sale.</p><code class="ficha-url">${esc(url)}</code><div class="fila-b"><button class="s-btn suave-b chico" type="button" data-f-copiar>${ico("copiar", 14)}Copiar el enlace</button><button class="s-btn suave-b chico" type="button" data-f-wa>${ico("chat", 14)}WhatsApp</button><a class="s-btn suave-b chico" href="${esc(url)}" target="_blank" rel="noopener">${ico("eye", 14)}Abrir</a></div></div></div>
         <div class="f-campo"><span>Papeles que van en el PDF</span>${conArch.length ? `<div class="inc-auto">${conArch.map(x => `<label class="inc-f"><input type="checkbox" name="papel" value="${x.id}" ${vencido(x) ? "" : "checked"}><span>${esc(x.nombre)}${vencido(x) ? ' <span class="chip ambar chico-c">Vencido</span>' : ""}</span></label>`).join("")}</div><small>El enlace y el QR muestran los datos. Los papeles solo van en el PDF.</small>` : `<small>Todavía no hay papeles con archivo. Se suben en Ventas › Licitaciones › Papeles de la empresa.</small>`}</div>`,
       alAbrir: (f, m) => {
         m.addEventListener("click", async ev => {
           if (ev.target.closest("[data-f-copiar]")) { try { await navigator.clipboard.writeText(url); aviso("Enlace copiado."); } catch (er) { aviso("No se pudo copiar. Mantenga presionado el enlace para copiarlo.", "mal"); } }
-          if (ev.target.closest("[data-f-wa]")) window.open(`https://wa.me/?text=${encodeURIComponent(`Datos de ${e.nombre || "ENVOLT"}: ${url}`)}`, "_blank", "noopener");
-          if (ev.target.closest("[data-f-qr]")) { const b = await qrPNG(url, 1200); window.EMT_PREVIA.bajar(b, `QR ${e.nombre || "ENVOLT"}.png`); }
+          if (ev.target.closest("[data-f-wa]")) window.open(`https://wa.me/?text=${encodeURIComponent(`Datos de ${e.nombre || "EMVOLT"}: ${url}`)}`, "_blank", "noopener");
+          if (ev.target.closest("[data-f-qr]")) { const b = await qrPNG(url, 1200); window.EMT_PREVIA.bajar(b, `QR ${e.nombre || "EMVOLT"}.png`); }
         });
       },
       alGuardar: async f => {
@@ -131,7 +131,7 @@ window.EMT_FICHA = (() => {
         const r = await pdf(e, conArch.filter(x => ids.has(Number(x.id))));
         cerrarCapas();
         if (r.fallas.length) aviso(`No se pudo agregar: ${r.fallas.join(", ")}.`, "mal");
-        window.EMT_PREVIA.abrir({ titulo: "Datos de la empresa", pdf: r.bytes, nombre: `Datos de ${e.nombre || "ENVOLT"}.pdf` });
+        window.EMT_PREVIA.abrir({ titulo: "Datos de la empresa", pdf: r.bytes, nombre: `Datos de ${e.nombre || "EMVOLT"}.pdf` });
       }
     });
   }

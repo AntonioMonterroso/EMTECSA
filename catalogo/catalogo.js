@@ -542,7 +542,7 @@
     if (!items.length && !usarPedido) { caja.innerHTML = `<div class="res-papel vacio"><span class="eti">Resumen</span><p>Aquí verá el total de su pedido.</p></div>`; return; }
     const abierto = caja.querySelector(".res-papel.abierto") ? " abierto" : "";
     caja.innerHTML = `<div class="res-papel${abierto}">
-      <div class="res-cab"><img src="../logo/envolt-logo.svg" alt="ENVOLT"><span>${usarPedido ? esc(pedido.id) : "Resumen"}</span></div>
+      <div class="res-cab"><img src="../logo/envolt-logo.svg" alt="EMVOLT"><span>${usarPedido ? esc(pedido.id) : "Resumen"}</span></div>
       <div class="res-detalle">
         <div class="res-lineas">${conPrecio.map(i => `<div><span>${i.cant} × ${esc(i.nombre)}</span><span>${i.precio == null ? "Cotizado" : q(i.precio * i.cant)}</span></div>`).join("") || '<div><span>Sin productos con precio</span><span></span></div>'}</div>
         <div class="res-filas">
@@ -629,7 +629,7 @@
     const fecha = new Date(pedido.creado).toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" });
     const pend = !b.numero;
     cuerpo.innerHTML = `<div class="ticket" id="ticket">
-      <div class="ticket-cab"><div class="arriba"><img src="../logo/envolt-logo-blanco.svg" alt="ENVOLT"><span class="ped">${esc(pedido.id)}</span></div>
+      <div class="ticket-cab"><div class="arriba"><img src="../logo/envolt-logo-blanco.svg" alt="EMVOLT"><span class="ped">${esc(pedido.id)}</span></div>
         <div class="monto"><span>Total a transferir</span><b>${q(pedido.total)}</b></div></div>
       <div class="ticket-corte" aria-hidden="true"><i></i><i></i></div>
       <div class="ticket-cuerpo">
@@ -648,7 +648,7 @@
 
   function pasoComprobante(cuerpo, pie) {
     lectura = null; archivoComp = null;
-    const rechazo = pedido.estado === "comprobante-rechazado" && pedido.notaEmtecsa ? `<div class="veredicto ojo" style="margin-bottom:16px">${ico("bell", 18)}<span>ENVOLT dice: ${esc(pedido.notaEmtecsa)}</span></div>` : "";
+    const rechazo = pedido.estado === "comprobante-rechazado" && pedido.notaEmtecsa ? `<div class="veredicto ojo" style="margin-bottom:16px">${ico("bell", 18)}<span>EMVOLT dice: ${esc(pedido.notaEmtecsa)}</span></div>` : "";
     cuerpo.innerHTML = `${rechazo}<label class="zona" id="zona">${ico("download", 30)}<b>Suba la foto o captura</b><span>Imagen o PDF del comprobante de ${esc(pedido.id)} por ${q(pedido.total)}</span><input id="archivo" type="file" accept="image/*,application/pdf"></label><div id="lectura"></div>`;
     pie.innerHTML = `<div class="fila-btn"><button class="e-btn" type="button" data-ir="3">Ver el ticket</button><button class="e-btn e-btn-p" type="button" data-enviar-comp disabled data-i="send">Enviar</button></div>`;
     const zona = $("#zona"), inp = $("#archivo");
@@ -688,7 +688,7 @@
     if (!lectura) return { ok: false, txt: "" };
     if (lectura.monto == null) return { ok: false, txt: "No encontramos el monto. Escríbalo para seguir." };
     if (Math.abs(lectura.monto - pedido.total) < 0.01) return { ok: true, txt: `El monto cuadra con su pedido: ${q(pedido.total)}.` };
-    return { ok: false, txt: `El comprobante dice ${q(lectura.monto)} y su pedido es ${q(pedido.total)}. ENVOLT lo revisará.` };
+    return { ok: false, txt: `El comprobante dice ${q(lectura.monto)} y su pedido es ${q(pedido.total)}. EMVOLT lo revisará.` };
   }
 
   function pintarLeido() {
@@ -735,7 +735,7 @@
     const etapas = [
       ["Pedido recibido", new Date(pedido.creado).toLocaleString("es-GT", { dateStyle: "medium", timeStyle: "short" }), "check"],
       ["Comprobante recibido", pedido.comprobante ? `${q(pedido.comprobante.leido.monto)}${pedido.comprobante.leido.banco ? " · " + pedido.comprobante.leido.banco : ""}` : "Pendiente", "file"],
-      ["Pago confirmado", e === "en-marcha" || e === "entregado" ? "ENVOLT confirmó el depósito" : e === "comprobante-rechazado" ? "Hay que subir otro comprobante" : "ENVOLT lo está revisando", "wallet"],
+      ["Pago confirmado", e === "en-marcha" || e === "entregado" ? "EMVOLT confirmó el depósito" : e === "comprobante-rechazado" ? "Hay que subir otro comprobante" : "EMVOLT lo está revisando", "wallet"],
       ["Trabajo en marcha", e === "en-marcha" ? "Ya estamos preparando su pedido" : e === "entregado" ? "Listo" : "Arrancamos al confirmar", "zap"],
       ["Entregado", e === "entregado" ? "Su pedido ya fue entregado" : "Le avisamos al entregar", "box"]
     ];
@@ -744,8 +744,8 @@
       : e === "en-marcha"
       ? `<div class="listo-grande"><span class="check-grande">${ico("check", 30)}</span><h3>¡Arrancamos!</h3><p>Su pago está confirmado. Le escribimos al ${esc(pedido.cliente.telefono)} para coordinar la entrega.</p></div>`
       : e === "comprobante-rechazado"
-        ? `<div class="veredicto ojo">${ico("bell", 18)}<span>ENVOLT pide otro comprobante${pedido.notaEmtecsa ? ": " + esc(pedido.notaEmtecsa) : "."}</span></div>`
-        : `<div class="listo-grande"><span class="check-grande">${ico("check", 30)}</span><h3>Recibido</h3><p>Le avisamos aquí mismo cuando ENVOLT confirme el depósito. Puede cerrar esta ventana.</p></div>`;
+        ? `<div class="veredicto ojo">${ico("bell", 18)}<span>EMVOLT pide otro comprobante${pedido.notaEmtecsa ? ": " + esc(pedido.notaEmtecsa) : "."}</span></div>`
+        : `<div class="listo-grande"><span class="check-grande">${ico("check", 30)}</span><h3>Recibido</h3><p>Le avisamos aquí mismo cuando EMVOLT confirme el depósito. Puede cerrar esta ventana.</p></div>`;
     cuerpo.innerHTML = `${cab}<ol class="linea-tiempo">${etapas.map(([t, s, i], k) => {
       const cls = k <= nivel && !(e === "comprobante-rechazado" && k === 2) ? "hecho" : (k === nivel + 1 || (e === "comprobante-rechazado" && k === 2)) ? "actual" : "";
       return `<li class="${cls}"><span class="punto">${ico(cls === "hecho" ? "check" : i, 15)}</span><span><b>${t}</b><small>${esc(s)}</small></span></li>`;
@@ -756,7 +756,7 @@
   }
 
   function pasoSolicitud(cuerpo, pie) {
-    cuerpo.innerHTML = `<div class="listo-grande"><span class="check-grande">${ico("check", 30)}</span><h3>Solicitud enviada</h3><p>ENVOLT revisa lo que necesita y le escribe al ${esc(pedido.cliente.telefono)} con el precio. Cuando lo acepte, le damos la cuenta para transferir.</p></div>`;
+    cuerpo.innerHTML = `<div class="listo-grande"><span class="check-grande">${ico("check", 30)}</span><h3>Solicitud enviada</h3><p>EMVOLT revisa lo que necesita y le escribe al ${esc(pedido.cliente.telefono)} con el precio. Cuando lo acepte, le damos la cuenta para transferir.</p></div>`;
     pie.innerHTML = `<button class="e-btn" type="button" data-nuevo>Seguir viendo el catálogo</button>`;
   }
 
@@ -920,10 +920,10 @@
     if (!msg || msg.tipo !== "pedido" || msg.id !== mio) return;
     const p = await A.leer(mio);
     if (!p) return;
-    if (p.estado === "en-marcha") aviso(`ENVOLT confirmó su pago de ${p.id}. Arrancamos.`, "zap");
+    if (p.estado === "en-marcha") aviso(`EMVOLT confirmó su pago de ${p.id}. Arrancamos.`, "zap");
     if (p.estado === "entregado") aviso(`Su pedido ${p.id} quedó entregado.`, "check");
-    if (p.estado === "esperando-pago" && p.total > 0 && (p.historia || []).some(h => h.estado === "cotizacion")) { aviso(`ENVOLT le envió el precio de ${p.id}: ${q(p.total)}.`, "check"); if (!$("#carrito").hidden && pedido && pedido.id === p.id) { pedido = p; paso = 3; pintarPaso(); return; } }
-    if (p.estado === "comprobante-rechazado") aviso(`ENVOLT pide otro comprobante para ${p.id}.`, "bell");
+    if (p.estado === "esperando-pago" && p.total > 0 && (p.historia || []).some(h => h.estado === "cotizacion")) { aviso(`EMVOLT le envió el precio de ${p.id}: ${q(p.total)}.`, "check"); if (!$("#carrito").hidden && pedido && pedido.id === p.id) { pedido = p; paso = 3; pintarPaso(); return; } }
+    if (p.estado === "comprobante-rechazado") aviso(`EMVOLT pide otro comprobante para ${p.id}.`, "bell");
     if (!$("#carrito").hidden && paso >= 5 && pedido && pedido.id === p.id) { pedido = p; pintarPaso(); }
   }
 

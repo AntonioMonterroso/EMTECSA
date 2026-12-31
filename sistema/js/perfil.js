@@ -66,7 +66,7 @@ window.EMT_PERFIL = (() => {
     return sub ? "activo" : "apagado";
   }
   async function activarAvisos() {
-    const sb = clienteSb(); if (!sb) throw new Error("Los avisos funcionan con la base de ENVOLT conectada.");
+    const sb = clienteSb(); if (!sb) throw new Error("Los avisos funcionan con la base de EMVOLT conectada.");
     const per = await Notification.requestPermission(); if (per !== "granted") throw new Error("El teléfono no dio permiso para avisos. Actívelo en los ajustes del navegador.");
     const reg = await navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready);
     let sub = await reg.pushManager.getSubscription();
@@ -147,7 +147,7 @@ window.EMT_PERFIL = (() => {
     const pintarAvisos = async () => {
       const box = v.querySelector("[data-avisos]"), res = v.querySelector("[data-av-res]"); if (!box) return;
       const st = await estadoAvisos().catch(() => "no");
-      const T = { activo: ["Activados", "Le llegan avisos aunque el sistema esté cerrado."], apagado: ["Apagados", "Actívelos para enterarse al momento de pedidos, comprobantes y lo que el cliente haga en su enlace."], bloqueado: ["Bloqueados", "El navegador tiene bloqueados los avisos de esta página. Permítalos en sus ajustes y vuelva aquí."], instalar: ["Falta instalar", "En iPhone los avisos llegan solo con la app instalada: Compartir › Agregar a pantalla de inicio. Luego ábrala desde el ícono."], no: ["No disponibles", D.nube || D.sbErrores ? "Este navegador no recibe avisos. Pruebe con Chrome o Safari actualizados." : "Los avisos funcionan con la base de ENVOLT conectada."] }[st];
+      const T = { activo: ["Activados", "Le llegan avisos aunque el sistema esté cerrado."], apagado: ["Apagados", "Actívelos para enterarse al momento de pedidos, comprobantes y lo que el cliente haga en su enlace."], bloqueado: ["Bloqueados", "El navegador tiene bloqueados los avisos de esta página. Permítalos en sus ajustes y vuelva aquí."], instalar: ["Falta instalar", "En iPhone los avisos llegan solo con la app instalada: Compartir › Agregar a pantalla de inicio. Luego ábrala desde el ícono."], no: ["No disponibles", D.nube || D.sbErrores ? "Este navegador no recibe avisos. Pruebe con Chrome o Safari actualizados." : "Los avisos funcionan con la base de EMVOLT conectada."] }[st];
       res.textContent = T[0];
       box.innerHTML = `<p class="suave" style="margin:0;font-size:13.5px">${esc(T[1])}</p><div class="fila-b">${st === "apagado" ? `<button class="s-btn lleno" type="button" data-av-on>${ico("campana", 15)}Activar avisos</button>` : st === "activo" ? `<button class="s-btn suave-b" type="button" data-av-prueba>Mandar un aviso de prueba</button><button class="s-btn suave-b" type="button" data-av-off>Apagar en este teléfono</button>` : st === "instalar" && D.pedirInstalar ? `<button class="s-btn suave-b" type="button" data-av-inst>Cómo instalar</button>` : ""}</div>`;
     };

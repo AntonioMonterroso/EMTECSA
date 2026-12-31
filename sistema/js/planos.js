@@ -186,7 +186,7 @@ window.EMT_PLANOS = (() => {
     const svgs = hojas(d, mc, await logosDe(mc));
     await window.EMT_PDF.base.preparar();
     const doc = await window.PDFLib.PDFDocument.create();
-    doc.setTitle(nombre); doc.setCreator("Sistema ENVOLT");
+    doc.setTitle(nombre); doc.setCreator("Sistema EMVOLT");
     for (const svg of svgs) {
       const img = new Image();
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
@@ -205,7 +205,7 @@ window.EMT_PLANOS = (() => {
 
   function machoteInicial(base) {
     const hoy = new Date();
-    return { proyecto: "Proyecto introducción energía eléctrica", titulo: "Planta de distribución", subtitulo: "Proyectado", servicio: "120V", tension: "13.8 kV", fecha: `${MES[hoy.getMonth()]} ${hoy.getFullYear()}`, escala: "Indicada", dimensiones: "Mts.", formato: "1/1", levanto: "ENVOLT", mods: [], ...base };
+    return { proyecto: "Proyecto introducción energía eléctrica", titulo: "Planta de distribución", subtitulo: "Proyectado", servicio: "120V", tension: "13.8 kV", fecha: `${MES[hoy.getMonth()]} ${hoy.getFullYear()}`, escala: "Indicada", dimensiones: "Mts.", formato: "1/1", levanto: "EMVOLT", mods: [], ...base };
   }
 
   async function datosBase(tipo, id) {

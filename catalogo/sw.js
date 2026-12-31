@@ -1,4 +1,4 @@
-const CACHE = "envolt-catalogo-v19";
+const CACHE = "envolt-catalogo-v20";
 const BASE = ["./", "index.html", "catalogo.css", "catalogo.js", "almacen.js", "ligado.js", "../sistema/js/config.js", "../envolt-geo.js", "../envolt-errores.js", "datos.js", "comprobante.js", "escena.js", "modelos.js", "ar.js", "vendor/jsm/exporters/USDZExporter.js", "vendor/jsm/libs/fflate.module.js", "vendor/jsm/utils/TextureUtils.js", "vendor/three.module.min.js", "vendor/RoomEnvironment.js", "iconos/icono-192.png", "../envolt-tokens.css", "../envolt-base.css", "../envolt-ui.js", "../logo/envolt-logo-blanco.svg", "../logo/envolt-icono.svg"];
 
 self.addEventListener("install", e => {
@@ -20,8 +20,8 @@ self.addEventListener("fetch", e => {
 
 self.addEventListener("push", e => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: "ENVOLT", cuerpo: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || "ENVOLT", { body: d.cuerpo || "", icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", tag: d.etiqueta || "envolt", data: { url: d.url || "../sistema/#/tienda" } }));
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: "EMVOLT", cuerpo: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || "EMVOLT", { body: d.cuerpo || "", icon: "iconos/icono-192.png", badge: "iconos/icono-192.png", tag: d.etiqueta || "envolt", data: { url: d.url || "../sistema/#/tienda" } }));
 });
 
 self.addEventListener("notificationclick", e => {

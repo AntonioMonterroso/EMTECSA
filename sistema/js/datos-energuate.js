@@ -272,9 +272,9 @@
     const archivos = g.archivos || [];
     const fijos = rq.fijos ? x.fijos.filter(f => rq.fijos.test(f.nombre)) : [];
     if (rq.legal && !g.listo) {
-      if (!archivos.length) return { e: "subir", t: fijos.length ? "Falta subir el RTU y DPI del cliente" : "Falta subir el RTU y DPI del cliente y el RTU de ENVOLT", archivos, fijos, que: fijos.length ? ["RTU y DPI del cliente"] : ["RTU y DPI del cliente", "RTU de ENVOLT (se sube en Empresa)"] };
-      if (!fijos.length) return { e: "subir", t: "Falta el RTU de ENVOLT (se sube en Empresa)", archivos, fijos, que: ["RTU de ENVOLT (se sube en Empresa)"] };
-      return { e: "listo", t: `Del cliente: ${archivos.length} ${archivos.length === 1 ? "archivo" : "archivos"} · de ENVOLT: ${fijos.map(f => f.nombre).join(", ")}`, archivos, fijos };
+      if (!archivos.length) return { e: "subir", t: fijos.length ? "Falta subir el RTU y DPI del cliente" : "Falta subir el RTU y DPI del cliente y el RTU de EMVOLT", archivos, fijos, que: fijos.length ? ["RTU y DPI del cliente"] : ["RTU y DPI del cliente", "RTU de EMVOLT (se sube en Empresa)"] };
+      if (!fijos.length) return { e: "subir", t: "Falta el RTU de EMVOLT (se sube en Empresa)", archivos, fijos, que: ["RTU de EMVOLT (se sube en Empresa)"] };
+      return { e: "listo", t: `Del cliente: ${archivos.length} ${archivos.length === 1 ? "archivo" : "archivos"} · de EMVOLT: ${fijos.map(f => f.nombre).join(", ")}`, archivos, fijos };
     }
     if (rq.fianza && x.fianzaC) return { e: "listo", t: "Fianza registrada" + (archivos.length ? " · documento subido" : ""), archivos, fijos };
     if (rq.doc) {

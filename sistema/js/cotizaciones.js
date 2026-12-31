@@ -29,7 +29,7 @@ window.EMT_COTIZACIONES = (() => {
           <div class="w"><span class="w-cab"><span class="icono verde">${ico("check", 18)}</span></span><span class="l">Aprobadas este mes</span><b>${apr.length}</b><small>${apr.length ? suma(apr) : "Todavía ninguna"}</small></div>
           <div class="w"><span class="w-cab"><span class="icono gris">${ico("pen", 18)}</span></span><span class="l">Borradores</span><b>${bor.length}</b><small>${bor.length ? "Sin enviar al cliente" : "Nada pendiente"}</small></div>
         </div>`; })() : ""}
-        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: las cotizaciones se guardan en esta computadora y se suben a la base de ENVOLT cuando se conecte.</span></div>`}
+        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: las cotizaciones se guardan en esta computadora y se suben a la base de EMVOLT cuando se conecte.</span></div>`}
         <div class="herr">
           <div class="chips-f" role="group" aria-label="Estado">${[["", "Todas"], ...Object.entries(D.ESTADOS)].map(([k, n]) => `<button type="button" data-estado-f="${k}" aria-pressed="${estadoF === k}">${esc(k ? n.replace(/a$/, "as").replace(/r$/, "res") : n)} · ${todas.filter(c => !k || c.estado === k).length}</button>`).join("")}</div>
           <label class="busca-v"><span class="sr">Buscar cotización</span>${ico("search", 16)}<input type="search" placeholder="Buscar por número, cliente o trabajo" value="${esc(buscaQ)}" data-busca-cot></label>
@@ -496,7 +496,7 @@ window.EMT_COTIZACIONES = (() => {
       const m = A().modal({ titulo: pp ? (rap ? "Renglón" : "Material o extra") : `Agregar ${nom}`, guardarTxt: pp ? "Guardar" : "Agregar", quitarTxt: "Quitar de la cotización",
         cuerpo: `<label class="f-campo">Descripción<input name="desc" value="${esc(pp ? pp.descripcion : "")}" autocomplete="off" data-orto placeholder="${rap ? "Por ejemplo: instalación de acometida trifásica" : "Por ejemplo: conector especial que no está en el catálogo"}"></label>
           <div class="f-fila arriba"><label class="f-campo">Cantidad<input name="cant" inputmode="decimal" value="${esc(cant(pp ? pp.cantidad : 1))}" autocomplete="off"></label>${A().campoMonto("precio", "Precio por unidad", pp ? pp.precio_unitario : null, "Lo que se le cobra al cliente por cada una.")}</div>
-          ${verCosto ? A().campoMonto("costo", "Costo por unidad (opcional)", pp && Number(pp.costo_materiales) > 0 ? pp.costo_materiales : null, "Lo que le cuesta a ENVOLT. Solo lo ve gerencia y sirve para la ganancia estimada.") : ""}
+          ${verCosto ? A().campoMonto("costo", "Costo por unidad (opcional)", pp && Number(pp.costo_materiales) > 0 ? pp.costo_materiales : null, "Lo que le cuesta a EMVOLT. Solo lo ve gerencia y sirve para la ganancia estimada.") : ""}
           <div class="f-totales"><div class="g"><span>Total del renglón</span><b data-lb-tot></b></div></div>`,
         quitar: pp ? () => { A().cerrarCapas(); quitarPartida(i); aviso("Se quitó de la cotización."); } : null,
         alAbrir: f => {

@@ -32,8 +32,8 @@ window.EMT_EMPRESA = (() => {
     const area = (k, t, ayuda = "", filas = 3) => `<label class="f-campo">${t}<textarea data-e="${k}" rows="${filas}" ${ORTO_E.includes(k) ? "data-orto" : ""}>${esc(e[k] || "")}</textarea>${ayuda ? `<small>${ayuda}</small>` : ""}</label>`;
     v.innerHTML = `
       <div class="cuerpo">
-        <div class="cab-v"><div><h1 class="t">Empresa</h1><p class="desc">Los datos de ENVOLT que salen en cada propuesta en PDF y los textos que se ponen solos en cada cotización nueva.</p></div><button class="s-btn suave-b" type="button" data-compartir-emp>${ico("chat", 15)}Compartir los datos</button></div>
-        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: estos datos se guardan en esta computadora y se suben a la base de ENVOLT cuando se conecte.</span></div>`}
+        <div class="cab-v"><div><h1 class="t">Empresa</h1><p class="desc">Los datos de EMVOLT que salen en cada propuesta en PDF y los textos que se ponen solos en cada cotización nueva.</p></div><button class="s-btn suave-b" type="button" data-compartir-emp>${ico("chat", 15)}Compartir los datos</button></div>
+        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: estos datos se guardan en esta computadora y se suben a la base de EMVOLT cuando se conecte.</span></div>`}
         <nav class="seg pest-o pest-emp" aria-label="Partes de Empresa">${GRUPOS_E.map(([k, t]) => `<button type="button" data-ge="${k}" aria-pressed="${grupoE === k}">${t}</button>`).join("")}</nav>
         <fieldset class="bloq empresa" data-grupo-act="${grupoE}" ${puede ? "" : "disabled"}>
           <details class="caja plegable" open><summary><span class="pl-t"><h2>Datos de la empresa</h2></span><span class="chev">${ico("chev", 16, 2.2)}</span></summary><div class="pl-cuerpo">
@@ -324,7 +324,7 @@ window.EMT_EMPRESA = (() => {
       $("[data-temas-res]", v).textContent = `${l.length - ocultosT.filter(t => l.some(x => x.id === t)).length} de ${l.length} para escoger · se guarda solo`;
       $("[data-temas-fams]", v).innerHTML = [["todos", "Todos"], ...fams].map(([k, t]) => `<button type="button" data-temas-fam="${k}" aria-pressed="${famE === k}">${t}</button>`).join("");
       const q = A().normal($("[data-temas-busca]", v).value);
-      const op = x => `<label class="tema-o">${x.id === "emtecsa" ? `<input type="checkbox" checked disabled>` : `<input type="checkbox" data-tema-o="${x.id}" ${ocultosT.includes(x.id) ? "" : "checked"} ${puede ? "" : "disabled"}>`}${A().muestraTema(x)}<span><b>${esc(x.n)}</b>${x.id === "emtecsa" ? `<small>El de ENVOLT, siempre queda</small>` : ""}</span></label>`;
+      const op = x => `<label class="tema-o">${x.id === "emtecsa" ? `<input type="checkbox" checked disabled>` : `<input type="checkbox" data-tema-o="${x.id}" ${ocultosT.includes(x.id) ? "" : "checked"} ${puede ? "" : "disabled"}>`}${A().muestraTema(x)}<span><b>${esc(x.n)}</b>${x.id === "emtecsa" ? `<small>El de EMVOLT, siempre queda</small>` : ""}</span></label>`;
       const grupos = fams.filter(([k]) => famE === "todos" || famE === k).map(([k, t]) => [k, t, l.filter(x => x.g === k && (!q || A().normal(x.n).includes(q)))]).filter(g => g[2].length);
       $("[data-temas-op]", v).innerHTML = grupos.length ? grupos.map(([k, t, g]) => `<section class="temas-g"><h3>${t} · ${g.filter(x => !ocultosT.includes(x.id)).length} de ${g.length}</h3>${puede ? `<div class="fila-b" style="margin:0"><button class="s-btn suave-b chico" type="button" data-temas-fam-si="${k}">Marcar la familia</button><button class="s-btn suave-b chico" type="button" data-temas-fam-no="${k}">Quitar la familia</button></div>` : ""}<div class="temas-op">${g.map(op).join("")}</div></section>`).join("") : `<p class="temas-vacio">No hay colores con ese nombre.</p>`;
     };

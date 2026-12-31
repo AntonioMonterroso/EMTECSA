@@ -15,7 +15,7 @@ window.EMT_ENLACES = (() => {
   };
   const telDe = t => { const d = String(t || "").replace(/\D/g, ""); return d ? (d.length === 8 ? "502" + d : d) : ""; };
   const urlEquipo = token => new URL("../propuesta/?equipo#" + token, location.href).href;
-  const textoMensaje = (c, contacto, url) => `Buen día${contacto ? ", " + contacto.nombre.split(/\s+/)[0] : ""}. Le comparto la propuesta ${c.numero} de ENVOLT${c.titulo ? " para " + c.titulo : ""}. Aquí puede verla, descargarla y aprobarla con su firma: ${url}`;
+  const textoMensaje = (c, contacto, url) => `Buen día${contacto ? ", " + contacto.nombre.split(/\s+/)[0] : ""}. Le comparto la propuesta ${c.numero} de EMVOLT${c.titulo ? " para " + c.titulo : ""}. Aquí puede verla, descargarla y aprobarla con su firma: ${url}`;
 
   async function copiar(t) {
     try { await navigator.clipboard.writeText(t); A().aviso("Enlace copiado."); }
@@ -26,7 +26,7 @@ window.EMT_ENLACES = (() => {
     const { ico, esc } = A();
     const dst = destino(contacto, cli), tel = dst.tel;
     const wa = `https://wa.me/${tel}?text=${encodeURIComponent(textoMensaje(c, contacto, url))}`;
-    const mail = `mailto:${dst.correo ? encodeURIComponent(dst.correo) : ""}?subject=${encodeURIComponent(`Propuesta ${c.numero} · ENVOLT`)}&body=${encodeURIComponent(textoMensaje(c, contacto, url))}`;
+    const mail = `mailto:${dst.correo ? encodeURIComponent(dst.correo) : ""}?subject=${encodeURIComponent(`Propuesta ${c.numero} · EMVOLT`)}&body=${encodeURIComponent(textoMensaje(c, contacto, url))}`;
     return `<button class="s-btn suave-b" type="button" data-enl-copiar>${ico("copiar", 15)}Copiar</button>
       <a class="s-btn suave-b" href="${esc(wa)}" target="_blank" rel="noopener">${ico("chat", 15)}WhatsApp</a>
       <a class="s-btn suave-b" href="${esc(mail)}">${ico("mail", 15)}Correo</a>`;

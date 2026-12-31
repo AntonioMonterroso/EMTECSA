@@ -42,7 +42,7 @@ window.EMT_ENERGUATE = (() => {
     lista.slice().forEach(c => { if (c.par && !lista.some(z => z.k === c.par)) { const p2 = D.CAMPOS_EG.find(z => z.k === c.par); if (p2) lista.push(p2); } });
     lista = D.CAMPOS_EG.filter(c => lista.includes(c));
     const otros = doc ? D.faltanEnerguate(doc, x).filter(f => f.k[0] === "_") : [];
-    const grupos = [["sol", "Del cliente"], ["emp", "De ENVOLT"], ["obra", "De la obra"]];
+    const grupos = [["sol", "Del cliente"], ["emp", "De EMVOLT"], ["obra", "De la obra"]];
     modal({
       titulo: todos ? "Datos para Energuate" : "Completar lo que falta", guardarTxt: "Guardar",
       cuerpo: `${otros.length ? `<div class="eg-otros">${otros.map(f => `<p>${A().ico("alerta", 14)}<span>${esc(f.n)}</span></p>`).join("")}</div>` : ""}

@@ -101,7 +101,7 @@ window.EMT_DATOS = (() => {
       if (!p) return null;
       if (!p.probando) { const m = mioPrueba(); p.nombre = m.nombre || "Daniel"; p.telefono = m.telefono || null; p.puesto = m.puesto || null; p.foto = m.foto || null; }
       await cargarPermisos();
-      return { correo: "prueba@envolt", perfil: p };
+      return { correo: "prueba@emvolt", perfil: p };
     }
     const { data } = await sb.auth.getSession();
     const u = data.session && data.session.user;
@@ -122,7 +122,7 @@ window.EMT_DATOS = (() => {
   }
 
   async function entrar(correo, clave) {
-    if (!nube) throw new Error("La base de ENVOLT todavía no está conectada.");
+    if (!nube) throw new Error("La base de EMVOLT todavía no está conectada.");
     const { error } = await sb.auth.signInWithPassword({ email: correo, password: clave });
     if (error) throw new Error(/invalid/i.test(error.message) ? "El correo o la contraseña no coinciden." : "No se pudo entrar. Revise su conexión e intente otra vez.");
     return sesion();
@@ -132,7 +132,7 @@ window.EMT_DATOS = (() => {
     const p = { id: "prueba", nombre: "Daniel", rol: "gerencia", modo: "oscuro", activo: true };
     try { sessionStorage.setItem(CLAVE_PRUEBA, JSON.stringify(p)); } catch (e) {}
     await cargarPermisos();
-    return { correo: "prueba@envolt", perfil: p };
+    return { correo: "prueba@emvolt", perfil: p };
   }
 
   async function registrarse({ nombre, correo, clave }) {
@@ -159,7 +159,7 @@ window.EMT_DATOS = (() => {
   }
 
   async function recuperar(correo) {
-    if (!nube) throw new Error("La base de ENVOLT todavía no está conectada.");
+    if (!nube) throw new Error("La base de EMVOLT todavía no está conectada.");
     const { error } = await sb.auth.resetPasswordForEmail(correo, { redirectTo: location.href.split("#")[0] });
     if (error) throw new Error("No se pudo enviar el correo. Revise la dirección.");
   }

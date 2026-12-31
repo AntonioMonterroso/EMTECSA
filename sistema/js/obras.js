@@ -32,7 +32,7 @@ window.EMT_OBRAS = (() => {
           <div class="w"><span class="w-cab"><span class="icono ambar">${ico("alerta", 18)}</span></span><span class="l">En pausa</span><b>${pau.length}</b><small>${pau.length ? "Revisar qué falta" : "Ninguna detenida"}</small></div>
           <div class="w"><span class="w-cab"><span class="icono verde">${ico("check", 18)}</span></span><span class="l">Terminadas</span><b>${ter.length}</b><small>${ter.length === 1 ? "Obra entregada" : "Obras entregadas"}</small></div>
         </div>`; })() : ""}
-        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: las obras y sus fotos se guardan en esta computadora y se suben a la base de ENVOLT cuando se conecte.</span></div>`}
+        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: las obras y sus fotos se guardan en esta computadora y se suben a la base de EMVOLT cuando se conecte.</span></div>`}
         <div class="herr">
           <div class="chips-f" role="group" aria-label="Estado de la obra">${[["", "Todas"], ...Object.entries(D.ESTADOS_OBRA)].map(([k, n]) => `<button type="button" data-estado-o="${k}" aria-pressed="${estadoF === k}">${esc(n)} · ${todas.filter(o => !k || o.estado === k).length}</button>`).join("")}</div>
           <label class="busca-v"><span class="sr">Buscar obra</span>${ico("search", 16)}<input type="search" placeholder="Número, cliente, NIT, teléfono o trabajo" value="${esc(buscaO)}" data-busca-o></label>

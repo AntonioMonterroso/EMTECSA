@@ -42,7 +42,7 @@ window.EMT_COBROS = (() => {
     v.innerHTML = `
       <div class="cuerpo">
         <div class="cab-v"><div><h1 class="t">Cobros</h1><p class="desc">Lo que falta cobrar de cada obra, los pagos con su recibo, el estado de cuenta de cada cliente y las fianzas.</p></div>${D.puede(p, "registrarPago") ? `<button class="s-btn lleno" type="button" data-reg-pago>${ico("plus", 16)}Registrar pago</button>` : ""}</div>
-        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: los cobros se guardan en esta computadora y se suben a la base de ENVOLT cuando se conecte.</span></div>`}
+        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: los cobros se guardan en esta computadora y se suben a la base de EMVOLT cuando se conecte.</span></div>`}
         <div class="widgets">
           <a class="w" href="#/cobros"><span class="w-cab"><span class="icono laton">${ico("wallet", 18)}</span></span><span class="l">Por cobrar</span><b>${esc(Q(r.porCobrar))}</b><small>${r.pendientes.length} ${r.pendientes.length === 1 ? "cobro pendiente" : "cobros pendientes"}</small></a>
           <a class="w" href="#/cobros"><span class="w-cab"><span class="icono ambar">${ico("alerta", 18)}</span></span><span class="l">Vencido</span><b>${esc(Q(r.vencido))}</b>${r.vencido ? `<small class="aviso-t">${(n => n + (n === 1 ? " cobro vencido" : " cobros vencidos"))(r.pendientes.filter(x => x.venc === "vencido").length)}</small>` : "<small>Nada vencido</small>"}</a>

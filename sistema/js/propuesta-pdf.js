@@ -68,8 +68,8 @@ window.EMT_PDF = (() => {
     const doc = await PDFDocument.create();
     doc.registerFontkit(window.fontkit);
     doc.setTitle(`Propuesta ${c.numero}${cli ? " · " + cli.nombre : ""}`);
-    doc.setAuthor(emp.nombre || "ENVOLT");
-    doc.setCreator("Sistema ENVOLT");
+    doc.setAuthor(emp.nombre || "EMVOLT");
+    doc.setCreator("Sistema EMVOLT");
     const F = { r: await doc.embedFont(fR, { subset: true }), s: await doc.embedFont(fS, { subset: true }), b: await doc.embedFont(fB, { subset: true }), x: await doc.embedFont(fX, { subset: true }) };
     const [fotoB, logoB, logoC] = await Promise.all([bytes(`../img/${(FOTOS.find(f => f[0] === c.foto) || FOTOS[0])[0]}.jpg`), svgAPng("../logo/envolt-logo-blanco.svg", 1200), svgAPng("../logo/envolt-logo.svg", 1200)]);
     const foto = await doc.embedJpg(fotoB), logoBl = await doc.embedPng(logoB), logoCo = await doc.embedPng(logoC);
@@ -142,7 +142,7 @@ window.EMT_PDF = (() => {
       txt(pg, "PROYECTO / REFERENCIA", xd, yd, { f: F.b, s: 7.5, c: COL.latonT }); yd -= 18;
       refL.forEach(l => { txt(pg, l, xd, yd, { f: F.s, s: 11 }); yd -= 14; }); yd -= 8;
       txt(pg, "ELABORADO POR", xd, yd, { f: F.b, s: 7.5, c: COL.gris }); yd -= 14;
-      txt(pg, elaboro || (emp.nombre || "ENVOLT"), xd, yd, { f: F.b, s: 10 });
+      txt(pg, elaboro || (emp.nombre || "EMVOLT"), xd, yd, { f: F.b, s: 10 });
       y -= altoCaja + 14;
       txt(pg, "CARTA DE PRESENTACIÓN", M, y, { f: F.b, s: 8.5, c: COL.latonT }); y -= 8;
       pg.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: hex(COL.laton) }); y -= 22;
@@ -155,7 +155,7 @@ window.EMT_PDF = (() => {
     pg.drawLine({ start: { x: M, y: y + 14 }, end: { x: M + 200, y: y + 14 }, thickness: 0.6, color: hex(COL.linea) });
     if (emp.firma_nombre) parrafo(emp.firma_nombre, { f: F.b });
     if (emp.firma_puesto) parrafo(emp.firma_puesto, { col: COL.gris, s: 10 });
-    parrafo(emp.razon_social || emp.nombre || "ENVOLT", { col: COL.gris, s: 10 });
+    parrafo(emp.razon_social || emp.nombre || "EMVOLT", { col: COL.gris, s: 10 });
 
     const lista = t => String(t || "").split(/\n/).map(x => x.replace(/^[-•·*\s]+/, "").trim()).filter(Boolean);
     const inc = D.incluyeDe(c, es ? es.base : k), exc = lista(c.alcance_excluye), cnd = c.condiciones || {};

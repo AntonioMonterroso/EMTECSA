@@ -29,7 +29,7 @@
     : window.EMT_ICONOS && EMT_ICONOS.dibujos[n] ? EMT_ICONOS.svg(n, w) : window.EMT.ico(n, w);
   const Q = n => (Number(n) < 0 ? "-" : "") + "Q\u00A0" + Math.abs(Number(n)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const cant = n => Number(n).toLocaleString("en-US", { maximumFractionDigits: 3 });
-  const LOGO = '<img class="logo-o" src="../logo/envolt-logo-blanco.svg" alt="ENVOLT" width="137" height="22"><img class="logo-c" src="../logo/envolt-logo.svg" alt="ENVOLT" width="137" height="22">';
+  const LOGO = '<img class="logo-o" src="../logo/envolt-logo-blanco.svg" alt="EMVOLT" width="139" height="22"><img class="logo-c" src="../logo/envolt-logo.svg" alt="EMVOLT" width="139" height="22">';
 
   const SECCIONES = [
     { id: "hoy", n: "Hoy", i: "home", c: "marino" },
@@ -213,7 +213,7 @@
   const pintarAvatar = () => { const b = document.querySelector("[data-cuenta] .av"); if (b && sesion) b.innerHTML = avatar(sesion.perfil); const t = document.querySelector("[data-cuenta] .lat-yo-t b"); if (t && sesion) t.textContent = sesion.perfil.nombre; };
 
   function pintarRegistro() {
-    document.title = "Crear mi cuenta · ENVOLT";
+    document.title = "Crear mi cuenta · EMVOLT";
     app.innerHTML = `
       <section class="entrada">
         <img src="../img/lineas-luna.jpg" alt="">
@@ -245,19 +245,19 @@
   }
 
   function pintarEntrada(recuperar = false) {
-    document.title = "Entrar · ENVOLT";
+    document.title = "Entrar · EMVOLT";
     app.innerHTML = `
       <section class="entrada">
         <img src="../img/lineas-luna.jpg" alt="">
         <form class="entrada-caja" novalidate data-form>
           ${LOGO}
           <div><h1 class="t">${recuperar ? "Nueva contraseña" : "Entrar"}</h1><p style="margin-top:10px">${recuperar ? "Escriba su correo y le mandamos un enlace para crear una contraseña nueva." : "Use el correo y la contraseña que le dio gerencia."}</p></div>
-          ${D.nube ? "" : `<div class="nota-prueba"><span>La base de ENVOLT todavía no está conectada. Mientras tanto puede ver el sistema en modo de prueba, con el catálogo del Excel.</span><button class="s-btn vidrio" type="button" data-prueba>Entrar a la prueba</button></div>`}
+          ${D.nube ? "" : `<div class="nota-prueba"><span>La base de EMVOLT todavía no está conectada. Mientras tanto puede ver el sistema en modo de prueba, con el catálogo del Excel.</span><button class="s-btn vidrio" type="button" data-prueba>Entrar a la prueba</button></div>`}
           <label class="campo">Correo<span class="caja-in"><input type="email" name="correo" autocomplete="username" inputmode="email" required placeholder="nombre@empresa.com"></span></label>
           ${recuperar ? "" : `<label class="campo">Contraseña<span class="caja-in"><input type="password" name="clave" autocomplete="current-password" required><button class="ver-clave" type="button" aria-label="Mostrar la contraseña" data-ver-clave>${ico("ojo", 18)}</button></span></label>`}
           <button class="s-btn lleno" type="submit">${recuperar ? "Enviar enlace" : "Entrar"}</button>
           <button class="enlace-b" type="button" data-otro>${recuperar ? "Regresar a entrar" : "¿Olvidó su contraseña?"}</button>
-          ${recuperar ? "" : `<button class="enlace-b" type="button" data-registro>¿Es nuevo en ENVOLT? Crear mi cuenta</button>`}
+          ${recuperar ? "" : `<button class="enlace-b" type="button" data-registro>¿Es nuevo en EMVOLT? Crear mi cuenta</button>`}
         </form>
       </section>`;
     const f = $("[data-form]");
@@ -287,11 +287,11 @@
     ponerModo(sesion.perfil.modo || "oscuro");
     ponerTema(sesion.perfil.tema || "emtecsa");
     D.temasOcultos().then(o => { if (o.includes(temaActual())) ponerTema("emtecsa"); }).catch(() => {});
-    document.title = "ENVOLT";
+    document.title = "EMVOLT";
     try { document.body.classList.toggle("lat-chica", localStorage.getItem("emtecsa.sistema.lat") === "chica"); } catch (e) {}
     app.innerHTML = `
       <aside class="lat" aria-label="Menú principal">
-        <div class="lat-cab"><a class="marca" href="#/hoy" aria-label="ENVOLT, ir a Hoy">${LOGO}</a><span class="lat-marca-c" aria-hidden="true"><img src="../logo/envolt-icono.svg" alt="" width="28" height="28"></span></div>
+        <div class="lat-cab"><a class="marca" href="#/hoy" aria-label="EMVOLT, ir a Hoy">${LOGO}</a><span class="lat-marca-c" aria-hidden="true"><img src="../logo/envolt-icono.svg" alt="" width="28" height="28"></span></div>
         <label class="lat-buscar" ${puedeVer("catalogo") ? "" : "hidden"}><span class="sr">Buscar en el catálogo</span>${ico("search", 15)}<input type="search" placeholder="Buscar en el catálogo" data-buscar-m></label>
         <nav class="lat-nav" aria-label="Pantallas" data-lat-nav></nav>
         <div class="lat-pie">
@@ -301,7 +301,7 @@
       </aside>
       <div class="principal">
       <header class="barra"><div class="ancho">
-        <a class="marca solo-angosto" href="#/hoy" aria-label="ENVOLT, ir a Hoy">${LOGO}</a>
+        <a class="marca solo-angosto" href="#/hoy" aria-label="EMVOLT, ir a Hoy">${LOGO}</a>
         <label class="buscar" ${puedeVer("catalogo") ? "" : "hidden"}><span class="sr">Buscar en el catálogo</span>${ico("search", 15)}<input type="search" placeholder="Buscar en el catálogo" data-buscar></label>
         <span class="barra-fecha">${esc(fechaLarga())}</span>
         <span class="barra-der solo-angosto">${rolChip(sesion.perfil.rol)}<button class="s-ib" type="button" aria-haspopup="true" aria-label="Agregar" title="Agregar: cotización, oportunidad, visita, cliente o pago" data-fab>${ico("plus", 18)}</button></span>
@@ -482,7 +482,7 @@
     if (sinMano && vCat && D.puede(sesion.perfil, "editarEstructura")) pend.push({ c: "ambar", i: "wrench", t: `Poner la mano de obra de ${sinMano} estructuras`, d: "Se suma a los materiales en cada cotización.", h: "#/catalogo" });
     if (!nClientes && puedeVer("clientes") && D.puede(sesion.perfil, "editarCliente")) pend.push({ c: "azul", i: "building", t: "Agregar sus clientes principales", d: "Con su NIT, sus plantas, contactos y equipos.", h: "#/clientes" });
     const espera = [];
-    if (!D.nube) espera.push({ i: "shield", t: "Conectar la base de ENVOLT", d: "Cuando ENVOLT cree su cuenta de Supabase." });
+    if (!D.nube) espera.push({ i: "shield", t: "Conectar la base de EMVOLT", d: "Cuando EMVOLT cree su cuenta de Supabase." });
     if (D.puede(sesion.perfil, "aprobarCotizacion")) avisosC.unshift(...(await D.cotizaciones().catch(() => [])).filter(x => x.estado === "borrador" && x.aprobacion && x.aprobacion.estado === "pendiente").map(x => ({ c: "laton", i: "check", t: `Aprobar cotización: ${x.cliente ? x.cliente.nombre : ""}`, d: `${x.numero} · la pide ${x.aprobacion.pedido_por || "ventas"} · ${Q(x.aprobacion.total)}`, chip: "Esperando", accion: "Revisar", h: `#/cotizaciones/${x.id}` })));
     if (D.puede(sesion.perfil, "autorizarDescuento")) avisosC.unshift(...(await D.cotizaciones().catch(() => [])).filter(x => x.descuento_aut && x.descuento_aut.estado === "pendiente").map(x => ({ c: "laton", i: "alerta", t: `Autorizar descuento: ${x.cliente ? x.cliente.nombre : ""}`, d: `${x.numero} · lo pide ${x.descuento_aut.pedido_por || "ventas"} · ${x.descuento_aut.tipo === "pct" ? x.descuento_aut.valor + " %" : Q(x.descuento_aut.valor)}`, chip: "Esperando", accion: "Revisar", h: `#/cotizaciones/${x.id}` })));
     if (window.EMT_OPORTUNIDADES && puedeVer("oportunidades")) avisosC.push(...await window.EMT_OPORTUNIDADES.avisosHoy(sesion.perfil));
@@ -614,8 +614,8 @@
     const boton = enTabla ? "" : pestana === "estructuras" ? (edE ? `<button class="s-btn lleno" type="button" data-nueva-est>${ico("plus", 16)}Agregar lo que vende</button>` : "") : (edM ? `<button class="s-btn lleno" type="button" data-nuevo-mat>${ico("plus", 16)}Agregar material</button>` : "");
     v.innerHTML = `
       <div class="cuerpo">
-        <div class="cab-v"><div><h1 class="t">Catálogo</h1><p class="desc">Lo que vende ENVOLT y el material que lleva cada cosa. Aquí va el costo de compra de cada material y la mano de obra; el precio para el cliente se arma en cada cotización con el aumento.</p></div>${boton}</div>
-        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: lo que guarde se queda en esta computadora y se sube a la base de ENVOLT cuando se conecte.</span></div>`}
+        <div class="cab-v"><div><h1 class="t">Catálogo</h1><p class="desc">Lo que vende EMVOLT y el material que lleva cada cosa. Aquí va el costo de compra de cada material y la mano de obra; el precio para el cliente se arma en cada cotización con el aumento.</p></div>${boton}</div>
+        ${D.nube ? "" : `<div class="nota-local">${ico("shield", 18)}<span>Modo de prueba: lo que guarde se queda en esta computadora y se sube a la base de EMVOLT cuando se conecte.</span></div>`}
         <div class="herr">
           <label class="busca-v"><span class="sr">Buscar</span>${ico("search", 16)}<input type="search" placeholder="${pestana === "estructuras" ? "Buscar estructura, kV o kVA" : "Buscar material o código"}" value="${esc(busqueda)}" data-filtro></label>
           <nav class="seg pest-cat" aria-label="Ver"><a href="#/catalogo" ${pestana === "estructuras" ? 'aria-current="page"' : ""}>Lo que vende</a><a href="#/catalogo/materiales" ${pestana === "materiales" ? 'aria-current="page"' : ""}>Materiales</a>${verAum ? `<a href="#/catalogo/precios" ${pestana === "precios" ? 'aria-current="page"' : ""}>Precios</a>` : ""}<a href="#/catalogo/proveedores" ${pestana === "proveedores" ? 'aria-current="page"' : ""}>Proveedores</a></nav>
@@ -921,7 +921,7 @@
       ws.getRow(1).font = { bold: true };
       c.materiales.filter(m => m.activo !== false).forEach(m => ws.addRow({ codigo: m.codigo, descripcion: m.descripcion, unidad: m.unidad || "", ...(verC ? { costo: m.costo } : {}) }));
       const u = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      const a = document.createElement("a"); a.href = u; a.download = "Materiales ENVOLT.xlsx"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
+      const a = document.createElement("a"); a.href = u; a.download = "Materiales EMVOLT.xlsx"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000);
     } catch (err) { aviso(err.message || "No se pudo armar el Excel.", "mal"); }
   }
   function leerExcel(wb) {
@@ -1018,7 +1018,7 @@
         <label class="f-campo">Descripción<input name="descripcion" value="${esc(m0.descripcion)}" autocomplete="off" data-orto></label>
         ${selLinea(m0.linea || lineaCat, c)}
         <label class="f-check"><input type="checkbox" name="publico" ${mat && mat.publico !== false ? "checked" : ""}><span>En el catálogo público</span></label>
-        ${verCosto ? campoMonto("costo", "Costo (precio de compra)", m0.costo, "Lo que le cuesta a ENVOLT.") : ""}
+        ${verCosto ? campoMonto("costo", "Costo (precio de compra)", m0.costo, "Lo que le cuesta a EMVOLT.") : ""}
         ${verAum ? `<div class="f-campo"><span>Precio al cliente</span><div class="seg ancho" role="group" aria-label="Forma del precio al cliente">${MODOS_VENTA.map(([k2, n]) => `<button type="button" data-vm="${k2}" aria-pressed="${(m0.venta_modo || "") === k2}">${n}</button>`).join("")}</div></div>
         <div data-vm-precio ${m0.venta_modo === "precio" ? "" : "hidden"}>${campoMonto("precio", "Precio al cliente por unidad", m0.precio)}</div>
         <label class="f-campo" data-vm-pct ${m0.venta_modo === "pct" ? "" : "hidden"}>Aumento sobre el costo<span class="f-pct"><input name="venta_pct" inputmode="decimal" value="${esc(m0.venta_pct ?? "")}" placeholder="50" autocomplete="off"><span>%</span></span></label>

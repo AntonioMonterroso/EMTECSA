@@ -1,7 +1,7 @@
 {
-  "name": "ENVOLT",
-  "short_name": "ENVOLT",
-  "description": "Clientes, cotizaciones, obras, compras y cobros de ENVOLT.",
+  "name": "EMVOLT",
+  "short_name": "EMVOLT",
+  "description": "Clientes, cotizaciones, obras, compras y cobros de EMVOLT.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "./#/hoy",

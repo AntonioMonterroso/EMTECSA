@@ -35,19 +35,19 @@ window.EMT_CONSTANCIA = (() => {
     const doc = await PDFDocument.create();
     doc.registerFontkit(window.fontkit);
     const emp = d.empresa || {};
-    doc.setTitle(`Constancia de aprobación ${d.numero}`); doc.setAuthor(emp.nombre || "ENVOLT"); doc.setCreator("Sistema ENVOLT");
+    doc.setTitle(`Constancia de aprobación ${d.numero}`); doc.setAuthor(emp.nombre || "EMVOLT"); doc.setCreator("Sistema EMVOLT");
     const F = { r: await doc.embedFont(fR, { subset: true }), s: await doc.embedFont(fS, { subset: true }), b: await doc.embedFont(fB, { subset: true }), x: await doc.embedFont(fX, { subset: true }) };
     const pg = doc.addPage([W, H]);
     const txt = (t, x, y, { f = F.r, s = 10, c = COL.texto, der = false } = {}) => { const tt = String(t == null ? "" : t); pg.drawText(tt, { x: der ? x - f.widthOfTextAtSize(tt, s) : x, y, size: s, font: f, color: hex(c) }); };
     const partir = (texto, f, s, ancho) => { const out = []; let l = ""; String(texto || "").split(/\s+/).filter(Boolean).forEach(p => { const pr = l ? l + " " + p : p; if (f.widthOfTextAtSize(pr, s) <= ancho) l = pr; else { if (l) out.push(l); l = p; } }); if (l) out.push(l); return out; };
 
     pg.drawRectangle({ x: 0, y: H - 6, width: W, height: 6, color: hex(COL.laton) });
-    try { const logo = await doc.embedPng(await svgAPng(`${base}../logo/envolt-logo.svg`, 900)); const h = 30, w = logo.width * h / logo.height; pg.drawImage(logo, { x: M, y: H - 70, width: w, height: h }); } catch (e) { txt(emp.nombre || "ENVOLT", M, H - 62, { f: F.x, s: 18, c: COL.marino }); }
+    try { const logo = await doc.embedPng(await svgAPng(`${base}../logo/envolt-logo.svg`, 900)); const h = 30, w = logo.width * h / logo.height; pg.drawImage(logo, { x: M, y: H - 70, width: w, height: h }); } catch (e) { txt(emp.nombre || "EMVOLT", M, H - 62, { f: F.x, s: 18, c: COL.marino }); }
     txt("CONSTANCIA DE APROBACIÓN", W - M, H - 52, { f: F.b, s: 8.5, c: COL.latonT, der: true });
     txt(d.numero, W - M, H - 68, { f: F.s, s: 10, c: COL.gris, der: true });
 
     txt("Propuesta aprobada", M, H - 132, { f: F.x, s: 28, c: COL.marino });
-    const frase = `${ap.nombre}${ap.puesto ? ", " + ap.puesto + "," : ""} aprobó con su firma la propuesta ${d.numero} de ${emp.nombre || "ENVOLT"}${d.titulo ? " para " + d.titulo : ""}${ap.eleccion_txt ? " (" + ap.eleccion_txt + ")" : ""}, por ${Q(ap.total != null ? ap.total : d.tot.total)}${d.tot && d.tot.con_iva ? " con IVA" : ""}.`;
+    const frase = `${ap.nombre}${ap.puesto ? ", " + ap.puesto + "," : ""} aprobó con su firma la propuesta ${d.numero} de ${emp.nombre || "EMVOLT"}${d.titulo ? " para " + d.titulo : ""}${ap.eleccion_txt ? " (" + ap.eleccion_txt + ")" : ""}, por ${Q(ap.total != null ? ap.total : d.tot.total)}${d.tot && d.tot.con_iva ? " con IVA" : ""}.`;
     let y = H - 162;
     partir(frase, F.r, 11.5, W - 2 * M).forEach(l => { txt(l, M, y, { s: 11.5, c: COL.texto }); y -= 17; });
 
