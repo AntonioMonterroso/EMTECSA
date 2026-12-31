@@ -47,7 +47,9 @@ window.EMT_ORTO = (() => {
 
   function hallazgos(texto, matches) {
     const ign = ignorar();
+    const claves = [...String(texto).matchAll(/\{[^{}\n]*\}/g)].map(x => [x.index, x.index + x[0].length]);
     return matches.filter(m => {
+      if (claves.some(([a, b]) => m.offset < b && m.offset + m.length > a)) return false;
       const tipo = (m.rule && m.rule.issueType) || "";
       if (SALTAR.has(tipo)) return false;
       if (!m.replacements || !m.replacements.length) return false;
